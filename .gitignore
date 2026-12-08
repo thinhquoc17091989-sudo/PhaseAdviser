@@ -1,0 +1,26 @@
+# Doppelgeist: each person's own files (caches, the last request, sketches). The design,
+# its history, the code baselines and the layouts in .doppel/ are shared: commit those.
+.doppel/hashes.json
+.doppel/refs.json
+.doppel/change-note.json
+.doppel/last-request.json
+.doppel/cli-ack.json
+.doppel/cli-stopped.json
+.doppel/change-commits.json
+.doppel/unchanged.json
+.doppel/asked.json
+.doppel/request.md
+.doppel/spec-import.json
+.doppel/pending-build.json
+.doppel/cli-trust.json
+.doppel/layout-auto/
+drafts/
+.kiro/**/*.bak
+.kiro/**/*.bak.*
+
+# Local only: the old handover clone, a Forge tutorial try, tool caches
+handover/
+weather-try/
+.github/.pmind/
+node_modules/
+samples/

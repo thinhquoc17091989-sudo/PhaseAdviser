@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "doppel-drift": {
+      "command": "node",
+      "args": [
+        ".kiro/doppel/run.mjs",
+        "mcp/server.mjs"
+      ],
+      "disabled": false,
+      "autoApprove": [
+        "check_drift",
+        "list_trace",
+        "check_diagrams",
+        "publish_proposal",
+        "confirm_unchanged"
+      ]
+    }
+  }
+}

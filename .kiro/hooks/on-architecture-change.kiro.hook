@@ -1,0 +1,17 @@
+{
+  "enabled": true,
+  "name": "On architecture change",
+  "description": "When an approved architecture file is saved, generate or update code and tests for the changed elements, then record and check them.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "architecture/*.md",
+      "architecture/**/*.md"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "An approved architecture file under architecture/ changed. Read .kiro/steering/architecture.md and the changed file. For each approved element that is new or whose block changed, generate or update its code and its test, built with the technology of its box in architecture/platform.md (TypeScript in src/ and test/ when there is none), wrapped in the @doppel:begin and @doppel:end markers the steering describes. Do not touch unchanged elements. After writing each element's files, run `node .kiro/doppel/run.mjs mcp/update-trace.mjs <element-id>` to record it — never hand-write a trace.json row, its hash must come from that script. Then call the check_drift MCP tool and fix anything it reports."
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "Review what Kiro designed",
+  "description": "When Kiro's turn ends: Kiro is asked to propose the architecture of a spec design it changed, and a draft it did not publish is pointed out.",
+  "version": "1",
+  "when": {
+    "type": "agentStop"
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "node .kiro/doppel/run.mjs bin/cli-hook.mjs stop"
+  }
+}

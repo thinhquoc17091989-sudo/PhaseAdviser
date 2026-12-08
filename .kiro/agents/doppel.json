@@ -1,0 +1,33 @@
+{
+  "name": "doppel",
+  "description": "Kiro's default agent plus Doppelgeist: a drift report before every prompt, and the architecture review opens when Kiro writes a proposal or a spec design.",
+  "tools": [
+    "*"
+  ],
+  "resources": [
+    "file://AGENTS.md",
+    "file://README.md",
+    "file://.kiro/steering/**/*.md",
+    "skill://.kiro/skills/*/SKILL.md",
+    "skill://~/.kiro/skills/*/SKILL.md"
+  ],
+  "includeMcpJson": true,
+  "hooks": {
+    "userPromptSubmit": [
+      {
+        "command": "node .kiro/doppel/run.mjs bin/cli-hook.mjs prompt"
+      }
+    ],
+    "postToolUse": [
+      {
+        "matcher": "*",
+        "command": "node .kiro/doppel/run.mjs bin/cli-hook.mjs after-tool"
+      }
+    ],
+    "stop": [
+      {
+        "command": "node .kiro/doppel/run.mjs bin/cli-hook.mjs stop"
+      }
+    ]
+  }
+}

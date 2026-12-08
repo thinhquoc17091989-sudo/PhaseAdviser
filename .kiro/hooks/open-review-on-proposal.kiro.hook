@@ -1,0 +1,17 @@
+{
+  "enabled": true,
+  "name": "Open review on proposal",
+  "description": "When the agent writes a proposal, open Doppelgeist so the reviewer sees it without being told.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "proposals.md",
+      "doppel/proposals.md"
+    ]
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "node .kiro/doppel/run.mjs bin/open-review.mjs"
+  }
+}

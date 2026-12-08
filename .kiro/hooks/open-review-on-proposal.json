@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Open review on proposal",
+      "description": "When the agent writes a proposal, open Doppelgeist so the reviewer sees it without being told.",
+      "enabled": true,
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)(doppel/)?proposals\\.md$",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/doppel/run.mjs bin/open-review.mjs"
+      },
+      "timeout": 20
+    }
+  ]
+}

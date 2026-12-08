@@ -1,0 +1,11 @@
+{
+ "at": "2026-12-08T04:13:45.760Z",
+ "text": "# platform\n\n```mermaid\nflowchart TB\n  seedtool[Seed tool · Node.js 22, JavaScript modules, node:test with fast-check]\n  files[(Scenario, expected-results and ledger files)]\n  site[[Atlassian Cloud developer site]]\n  advisor[[Phase Advisor Forge app]]\n  pc[Runs on · Developer PC]\n  seedtool -->|read, write| files\n  seedtool -->|REST · HTTPS| site\n  seedtool -->|panel report · HTTPS or stored file| advisor\n```\n\n| Box | Kind | Built with | Holds | Why | Source | Status |\n|---|---|---|---|---|---|---|\n| seedtool | runtime | Node.js 22, JavaScript modules, node:test with fast-check | run-control, seeding, verification | Same language as the Forge app, so judges need no second toolchain; built-in fetch needs no HTTP library | assumed | approved |\n| files | store | JSON and Markdown files | scenario-files, expected-results, ledger, results-store | Readable as a checklist, versioned in the repository except the ledger and run results; test-env/results holds latest.md, latest.json and one folder per run id | assumed | approved |\n| site | external | Atlassian Cloud | jira-api, confluence-api, teamwork-graph | The developer site is the target and is not ours to build | prompt | approved |\n| advisor | external | Forge app | phase-advisor | The app under test, built in spec codegeist-phase-advisor | prompt | approved |\n| pc | host | Developer PC | seedtool, files | The tool runs from the command line; no server is needed | assumed | approved |\n",
+ "request": "Update design for phase-advisor-test-env to cover Requirements 9 (agent-run mode) and 10 (product domain per project, one site).",
+ "why": "Adds agent-run mode (R109) and per-style product domains (R110) to the test environment. Run control gains a run-all orchestrator, report writer, run log with token redaction and a results folder; verification gains an output poller with timeout; seeding creates domain spaces and the cross-domain link. codegeist-phase-advisor diagrams are unchanged.",
+ "approved": {
+  "by": "Thinh Lam",
+  "at": "2026-12-08T04:16:55.623Z",
+  "exact": true
+ }
+}

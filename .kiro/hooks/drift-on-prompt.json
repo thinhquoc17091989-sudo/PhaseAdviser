@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Drift check on every prompt",
+      "description": "File hooks only see agent-made saves, so approvals made in the Doppelgeist UI are picked up here instead: report drift before each prompt.",
+      "enabled": true,
+      "trigger": "UserPromptSubmit",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/doppel/run.mjs mcp/check-drift.mjs --brief"
+      },
+      "timeout": 20
+    }
+  ]
+}

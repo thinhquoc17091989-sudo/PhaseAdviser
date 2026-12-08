@@ -1,0 +1,46 @@
+{
+  "@stub:twg-adapter>jira-api": {
+    "x": 0,
+    "y": 0
+  },
+  "@stub:twg-adapter>verification": {
+    "x": 0,
+    "y": 0
+  },
+  "confluence-api": {
+    "x": 897,
+    "y": 906
+  },
+  "jira-api": {
+    "x": 486.85,
+    "y": 906
+  },
+  "operator": {
+    "x": 320,
+    "y": 12
+  },
+  "phase-advisor": {
+    "x": 86,
+    "y": 906
+  },
+  "run-control": {
+    "x": 320,
+    "y": 246
+  },
+  "seeding": {
+    "x": 672,
+    "y": 480
+  },
+  "teamwork-graph": {
+    "x": 276.7,
+    "y": 906
+  },
+  "twg-adapter": {
+    "x": 1011,
+    "y": 1126
+  },
+  "verification": {
+    "x": 320,
+    "y": 686
+  }
+}
