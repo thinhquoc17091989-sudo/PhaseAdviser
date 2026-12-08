@@ -19,6 +19,7 @@ The earlier rule still holds: the tool must not give generic answers. Each speci
 | Model calls from a function | Forge LLMs API (`@forge/llm`, `llm` manifest module, Claude models, Preview). Apps that use it keep the Runs on Atlassian badge. Adding it needs admin approval on upgrade. [Forge LLMs](https://developer.atlassian.com/platform/forge/runtime-reference/forge-llms-api/) | Each specialist in the unattended run is a Forge function that calls this API. Preview status is a risk. |
 | Call a Rovo agent from a Forge function | **Not supported.** `rovo:agent` modules cannot be invoked from code, and an agent's actions run only for that agent. The community answer is that this is not on the roadmap. [Community: invoke Rovo agents](https://community.developer.atlassian.com/t/invoke-rovo-agents/86453), [Community: trigger an agent from a function](https://community.developer.atlassian.com/t/trigger-a-rovo-agent-from-a-forge-function/87749/3) | The automated run cannot use agents as workers. Specialists are Forge functions with a model call. |
 | Call a Rovo agent from automation | Jira Automation has a **Use agent** action, and an agent can have an automation trigger. The agent's reply is available as `{{agentResponse}}`. [Automate Rovo agents](https://support.atlassian.com/rovo/docs/agents-in-automations/) | An admin can wire an optional rule (status changed, Use agent: Phase advisor agent, add comment `{{agentResponse}}`). This path is configured by an admin in Jira, not shipped by the app. It is a fallback and a demo aid, not the main design. |
+| Sprint start and close | Jira Software events `avi:jira-software:started:sprint` and `avi:jira-software:closed:sprint` exist (payload: sprint id, board id, state, dates; scope `read:sprint:jira-software`). [Jira Software events](https://developer.atlassian.com/platform/forge/events-reference/jira-software/). A community report (May 2026) says `closed:sprint` and `updated:sprint` never fired on a free site. [Community thread](https://community.developer.atlassian.com/t/forge-event-trigger-aviclosed-sprint-never-fires/100717) | Subscribe to both events and also detect sprint state changes in the daily scan, so a missed event costs at most a day. Both paths use the same idempotency key. |
 | Notify | No Forge notification API was found. | Notification is a Jira comment with an @mention of the assignee, which makes Jira send its normal notification. Only for critical findings. |
 
 Assumptions to verify early, because the documentation did not settle them:
@@ -94,15 +95,15 @@ flowchart TD
     ForgeLlm[[Forge LLMs]]
     User -->|asks for advice| AdvisorAgent
     User -->|tool calls| Evidence
-    User -->|opt-out settings| AutoAdvice
+    User -->|opt-out settings, setup| AutoAdvice
     AdvisorAgent -->|action, profile, depth, gap requests| Evidence
     Evidence -->|context, evidence, depth, gap results| AdvisorAgent
     AdvisorAgent -->|latest report request| AutoAdvice
     AutoAdvice -->|latest consolidated report| AdvisorAgent
-    JiraApi -->|issue updated events| AutoAdvice
+    JiraApi -->|issue updated and sprint events| AutoAdvice
     AutoAdvice -->|advisory comments, issue reads| JiraApi
-    AutoAdvice -->|topic evidence and check requests| Evidence
-    Evidence -->|evidence, depth, phase, gap and state findings| AutoAdvice
+    AutoAdvice -->|topic evidence and check requests, detected style request, style and trigger requests, setup save| Evidence
+    Evidence -->|evidence, depth, phase, gap and state findings, detected style and signals, style, strictness and trigger set| AutoAdvice
     AutoAdvice -->|specialist prompts| ForgeLlm
     ForgeLlm -->|findings, replies| AutoAdvice
     Evidence -->|issues, JQL, project and board data| JiraApi
@@ -114,8 +115,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    JiraApi[[Jira Cloud]] -->|issue updated events| EventIntake[Event intake]
-    EventIntake -->|read opt-out, mode| SettingsStore[(Project settings)]
+    JiraApi[[Jira Cloud]] -->|issue updated and sprint events| EventIntake[Event intake]
+    EventIntake -->|style, trigger set request| Evidence
+    Evidence -->|style, strictness, trigger set| EventIntake
+    EventIntake -->|read opt-out, mode, aging thresholds| SettingsStore[(Project settings)]
     EventIntake -->|claim transition key| RunLedger[(Run ledger)]
     EventIntake -->|analysis job| RunQueue>Analysis queue]
     RunQueue -->|analysis job| Coordinator[Coordinator]
@@ -129,7 +132,13 @@ flowchart TD
     Coordinator -->|consolidated report| Publisher[Publisher]
     Publisher -->|cooldown, counters| RunLedger
     Publisher -->|advisory comments| JiraApi
-    SettingsPage[/Project settings page/] -->|save settings| SettingsStore
+    Coordinator -->|style, strictness request| Evidence
+    Evidence -->|style, strictness| Coordinator
+    User[/Jira user/] -->|opt-out settings, setup| SettingsPage[/Project settings page/]
+    SettingsPage -->|save settings, aging thresholds| SettingsStore
+    SettingsPage -->|detected style request| Evidence
+    Evidence -->|detected style, confidence, signals, phase mapping| SettingsPage
+    SettingsPage -->|save setup| Evidence
 ```
 
 ### Specialist panel (inside)
@@ -226,9 +235,14 @@ flowchart TD
     LifecycleModel -->|usual path| StateChecker
     ProfileBuilder -->|profile terms, status map| ContextActions
     ProfileBuilder -->|style, confidence| LifecycleModel
-    ProfileBuilder -->|style confidence, missing| DepthScorer
-    LifecycleModel -->|read overrides| ProfileStore
-    ProfileBuilder -->|read profile, style override| ProfileStore
+    ProfileBuilder -->|style confidence, setup state, missing| DepthScorer
+    AutoAdvice -->|detected style request| ProfileBuilder
+    ProfileBuilder -->|detected style, confidence, signals, phase mapping| AutoAdvice
+    AutoAdvice -->|save setup| ProfileStore
+    AutoAdvice -->|style, strictness, trigger set requests| LifecycleModel
+    LifecycleModel -->|style, strictness, trigger set| AutoAdvice
+    LifecycleModel -->|read overrides, per-style table| ProfileStore
+    ProfileBuilder -->|read profile, style override, setup state| ProfileStore
     ProfileBuilder -->|project, board, sprint, workflow, link type, version data · REST| JiraApi
     ProfileBuilder -->|process pages · REST| ConfluenceApi
     ProfileBuilder -->|relation types · REST| TeamworkGraph
@@ -270,6 +284,34 @@ New for lifecycle, ticket state and style (Requirements 1.6, 1.7, 19 to 22):
   - *Use*: the style selects the applicable phases, actions and specialists in the Lifecycle model (a Kanban project can skip the design phase; V-model / regulated keeps all seven and turns on the safety-compliance and traceability specialists for every phase). If the style is unknown or its confidence is under 0.5, the depth scorer caps the level at Partial and lists "management style" as missing (Requirement 21.7).
   - *Jira endpoints (to verify)*: `GET /rest/api/3/project/{key}` (project type and style), `GET /rest/agile/1.0/board?projectKeyOrId=` and `GET /rest/agile/1.0/board/{id}/sprint` (Jira Software agile API: board type, sprints), `GET /rest/api/3/issuetype/project?projectId=` (issue types), `GET /rest/api/3/workflowscheme/project?projectId=` and `GET /rest/api/3/workflow/search` (workflows per issue type), `GET /rest/api/3/issueLinkType` (link types), `GET /rest/api/3/project/{key}/version` (versions). Likely scopes: `read:jira-work` for the classic ones and a Jira Software read scope (for example `read:board-scope:jira-software`, `read:sprint:jira-software`) for the agile API, plus a workflow read scope. The exact scope names were not checked against the Forge scope reference and must be confirmed before submission (Requirement 6.1). Where a call is denied, the signal is recorded as missing and the confidence drops.
 
+### Initial setup and per-style behaviour (Requirements 23 to 25)
+
+No new block is added. The existing blocks take these parts:
+
+| Block | Part in setup and style behaviour |
+|---|---|
+| `SettingsPage` (modified) | The Setup_Flow, shown on first install and while the detected confidence is below 0.5 and setup is not completed. Steps: (1) detected style, confidence and signals; (2) pick or confirm the style; (3) phase mapping of statuses and issue types, pre-filled from the scan; (4) specialist toggles and Strictness, pre-filled from the style table; (5) save as admin override. Also holds the aging thresholds per board column. |
+| `ProfileBuilder` (modified) | Answers the detected style request with style, confidence, signals and the pre-filled phase mapping. Reads the setup state to report it to the depth scorer. |
+| `ProfileStore` (modified) | Stores `SetupState`: chosen style, phase mapping, specialist toggles, Strictness and `completedAt`. Saved as an admin override, so it wins over the scan (Requirement 23.6). |
+| `LifecycleModel` (modified) | Holds the per-style table (`style-profiles.json`) and returns, for a style and the admin override, the phases, specialists, Strictness and trigger set. |
+| `EventIntake` (modified) | Sprint start and close triggers and the aging scan, see Event intake. |
+| `Coordinator` (modified) | `capSeverity(findings, strictness, layer)`: a finding above the maximum severity of the Strictness is lowered to that maximum. For hybrid, the Strictness is chosen by the Issue_Layer of the issue: strict for epic and requirement layers, moderate for stories and below. |
+| `DepthScorer` (modified) | While the confidence is below 0.5 and setup is not completed, the level is at most Partial, "management style" is listed as missing and the output carries a setup prompt. An ad hoc project is capped at Partial and also gets the prompt. |
+
+Strictness maximum severity: soft allows low; moderate allows up to high (medium or high in practice); strict allows critical. The per-style table of Requirement 24, as data in `style-profiles.json`:
+
+| Style | Phases | Triggers | Checks | Strictness | Specialists |
+|---|---|---|---|---|---|
+| scrum | requirements, implementation, review, done per story (design light) | status change, sprint start, sprint close | acceptance criteria before the sprint, definition of done, unestimated stories in the sprint, carry-over | moderate | quality-testing, delivery-readiness, requirements-traceability |
+| kanban | board columns mapped to phases, deliver continuous | status change, aging in a column | aging, blocked time, work in progress over the limit, missing done criteria | moderate | delivery-readiness, dependencies-integration |
+| v-model-regulated | all seven with gates | status change at each gate | traceability requirement to design to test, recorded approvals, safety evidence, skipped gates | strict | all five, safety-compliance always on |
+| hybrid | by layer: epic and requirement as v-model, child stories as scrum | both trigger sets by layer | gate checks on epics and requirements, Scrum checks on stories; child results roll up to the parent | strict on epic and requirement layers, moderate below | all five by layer |
+| ad-hoc | generic phases | status change only | missing description, assignee and links | soft | requirements-traceability, quality-testing; depth capped at Partial; suggests setup |
+
+Admin toggles in `SetupState` replace the specialists column. Where the toggle for `safety-compliance` is off in a v-model project, the admin choice wins, since the override is explicit (Requirement 23.6); the Setup_Flow warns before saving.
+
+Aging analysis and sprint analysis reuse the Coordinator, specialists and Publisher unchanged. The job carries a `trigger` field (`status`, `sprint-start`, `sprint-close`, `aging`) that selects the checks listed in the table.
+
 Earlier additions:
 
 - **Specialist definitions (`specialists/*.json` plus prompt files)**: one per topic. A definition holds `id`, `topic`, `promptRef`, `evidenceSpec` (JQL terms, CQL terms, link types, gate names), `phases` (where it runs) and `maxFindings` (3).
@@ -282,11 +324,11 @@ Earlier additions:
 | `delivery-readiness` | review gates, open blockers, release criteria, definition of done | gates from profile, release pages | review, deliver, done |
 | `dependencies-integration` | blocking links, interface changes, other-team work | `blocks` and `depends` links, graph relations, ECU interface pages | requirements, design, implementation, test |
 
-- **Event intake (`intake.js`, trigger and scheduled trigger functions)**: for an `avi:jira:updated:issue` event, returns early unless the changelog contains a `status` item, the event is not self-generated, the project is not opted out and the issue does not carry the label `no-phase-advice`. Computes `transitionKey`, claims it in the Run ledger (set-if-absent) and, if the claim succeeds, pushes one job to the queue. The scheduled `day` scan queries opt-in projects for issues whose latest status change has no ledger entry for its `transitionKey` and queues those, at most `scanBatchLimit` (default 25) per run (Requirements 12.1 to 12.5, 15.1, 15.7, 15.9, 15.10, 17.2, 17.3, 17.5).
-- **Coordinator (`coordinator.js`)**: queue consumer. Implements the discussion protocol below. Reconciliation and ranking are pure, deterministic functions; only the specialists' replies involve a model.
+- **Event intake (`intake.js`, trigger and scheduled trigger functions)**: for an `avi:jira:updated:issue` event, returns early unless the changelog contains a `status` item, the event is not self-generated, the project is not opted out and the issue does not carry the label `no-phase-advice`. Computes `transitionKey`, claims it in the Run ledger (set-if-absent) and, if the claim succeeds, pushes one job to the queue. The scheduled `day` scan queries opt-in projects for issues whose latest status change has no ledger entry for its `transitionKey` and queues those, at most `scanBatchLimit` (default 25) per run (Requirements 12.1 to 12.5, 15.1, 15.7, 15.9, 15.10, 17.2, 17.3, 17.5). It also handles the style triggers (Requirement 25): it subscribes to `avi:jira-software:started:sprint` and `avi:jira-software:closed:sprint`, and the daily scan compares each board's sprint states with the last seen ones to catch a missed event. Both queue one job per sprint issue with key `sprintId | event | issueId`. The scan also queues an aging job for each issue whose time in its board column exceeds the column's threshold, with key `issueId | statusId | agingBucket` (the bucket is the number of whole thresholds elapsed, so one issue gets one job per threshold step, not one per scan). Which triggers apply comes from the style's trigger set in the Lifecycle model. Every style trigger goes through the same claim, cooldown and cap as a status change (Requirement 25.4).
+- **Coordinator (`coordinator.js`)**: queue consumer. Implements the discussion protocol below. Reconciliation and ranking are pure, deterministic functions; only the specialists' replies involve a model. It reads the style and Strictness of the project from the Lifecycle model and applies `capSeverity` as the last step before ranking (Requirement 24.6).
 - **Specialist panel (`panel.js`)**: loads the specialist definitions relevant to the phase, fetches topic evidence, computes the specialist's depth, calls the model once per specialist (round 0) with evidence passed as data fields, validates the reply against the `FindingSet` schema, and answers challenges (round 1). It runs the specialists in parallel with a per-specialist deadline.
 - **Publisher (`publisher.js`)**: pure `decidePost(report, ledgerState, settings, now)` returning `post`, `update` or `skip` with a reason, plus the Jira write. Policies: generic-only suppression, fingerprint de-duplication, cooldown, hourly cap, and update-in-place of the existing comment for the same issue and phase.
-- **Settings page**: `jira:projectSettingsPage` that writes `ProjectSettings` to Forge storage. It never writes to Jira.
+- **Settings page (`SettingsPage`, modified)**: `jira:projectSettingsPage` built with Forge UI Kit and backed by resolver functions. It writes `ProjectSettings` (including aging thresholds) to Forge storage and the setup result to the admin store. It never writes to Jira. It is also the Setup_Flow, see "Initial setup and per-style behaviour" (Requirements 15.14, 23, 25.3).
 - **Permissions model**: automated runs use `asApp()` because triggers carry no invoking user. To limit what the app can reveal, `evidenceScope` defaults to `project` (evidence only from the issue's own project and its linked issues, and Confluence pages only from spaces listed in the project's profile). A wider scope is an explicit admin setting. Comments cite issue keys and page titles only, never excerpts. This replaces "run as the invoking user" for the automated path only; interactive requests still run as the user (Requirements 6.2, 6.3, 16.1 to 16.3). The only Jira write is the advisory comment (Requirement 6.4).
 
 ### Market positioning and advisory claims
@@ -487,6 +529,7 @@ ProjectSettings {                      // Forge storage key project-settings:{pr
   evidenceScope: 'project' | 'site'    // default project
   cooldownMinutes: number              // 30
   maxPostsPerHour: number              // 20
+  agingThresholds: Record<string, number>   // board column (status id) -> hours; absent column = no aging check; default {}
 }
 
 RunRecord {                            // Forge storage key run:{transitionKey}
@@ -555,13 +598,47 @@ ManagementStyle {                      // stored in the ProcessProfile
   missingSignals: string[]
   source: 'derived' | 'admin'
 }
+
+Strictness = 'soft' | 'moderate' | 'strict'          // max severity: soft low, moderate high, strict critical
+
+StyleProfile {                         // one entry of style-profiles.json, keyed by ManagementStyleName
+  style: ManagementStyleName
+  phases: Phase[]
+  specialists: SpecialistId[]
+  triggers: ('status' | 'sprint-start' | 'sprint-close' | 'aging')[]
+  checks: string[]                     // check ids, e.g. "ac-before-sprint", "wip-over-limit"
+  strictness: Strictness
+  strictnessByLayer: Partial<Record<IssueLayer, Strictness>> | null   // hybrid only
+  depthCap: 'Partial' | null           // ad-hoc: Partial
+}
+
+SetupState {                           // Forge storage key setup:{projectKey}, written by SettingsPage
+  completed: boolean                   // false until the admin saves
+  completedAt: number | null
+  style: ManagementStyleName | null    // chosen or confirmed
+  phaseMap: { statuses: Record<string, Phase>, issueTypes: Record<string, Phase> }
+  specialists: Record<SpecialistId, boolean>
+  strictness: Strictness
+  source: 'admin'                      // always admin; wins over ManagementStyle
+}
+
+SetupView {                            // returned to SettingsPage by the detected style request
+  detected: ManagementStyle
+  suggestedPhaseMap: SetupState['phaseMap']
+  suggestedSpecialists: SpecialistId[]
+  suggestedStrictness: Strictness
+  setupRequired: boolean               // not completed and (first install or confidence < 0.5)
+  setupPrompt: string | null           // text shown in output while setupRequired
+}
+
+StyleJob { trigger: 'status' | 'sprint-start' | 'sprint-close' | 'aging', key: string }   // key: sprintId|event|issueId, or issueId|statusId|agingBucket
 ```
 
 ## Correctness Properties
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system—essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-Requirements 9 to 22 are the requirements added since the earlier design (see requirements.md). Properties 1 to 11 are unchanged from the earlier design except that Property 1 now covers the seven lifecycle phases. Properties 28 to 33 cover the lifecycle model, ticket state and style scan.
+Requirements 9 to 25 are the requirements added since the earlier design (see requirements.md). Properties 1 to 11 are unchanged from the earlier design except that Property 1 now covers the seven lifecycle phases. Properties 28 to 33 cover the lifecycle model, ticket state and style scan. Properties 34 to 38 cover setup, per-style behaviour and style triggers.
 
 ### Property 1: Phase inference is total and override-respecting
 
@@ -761,6 +838,36 @@ For any `DepthEvidence` that would give Deep and any management style that is un
 For any phase name from the old set (`change-request`, `development`, `testing`, `review`, `done`) or the new set, the phase mapper returns the lifecycle phase given by the mapping in Requirement 19.6 (new names map to themselves), and the result is always one of the seven phases.
 
 **Validates: Requirements 1.7, 19.6**
+
+### Property 34: The admin override wins
+
+For any scan result (style, confidence, phase map) and any completed `SetupState`, the effective style, phase map, specialist set and Strictness equal the `SetupState` values with `source: admin`, and every field the `SetupState` leaves unset falls back to the scan result. For any malformed `SetupState`, the scan result is used and the setup is reported as missing.
+
+**Validates: Requirements 23.6, 21.5**
+
+### Property 35: Severity never exceeds the Strictness
+
+For any consolidated findings, any style and any Issue_Layer, after `capSeverity` no finding has a severity above the maximum of the applicable Strictness (soft: low, moderate: high, strict: critical). For hybrid, the Strictness applied is strict for the epic and requirement layers and moderate for the layers below. Findings at or below the maximum are unchanged.
+
+**Validates: Requirements 24.4, 24.6**
+
+### Property 36: Until setup is done, a low-confidence project shows the prompt and is capped
+
+For any `DepthEvidence` that would give Deep and any project whose style confidence is under 0.5 with setup not completed, the depth level is at most Partial, `missing` includes the management style, and the output includes the setup prompt. Once `SetupState.completed` is true, the prompt is absent and the cap no longer applies for that reason. An ad-hoc style is capped at Partial in either case.
+
+**Validates: Requirements 23.1, 23.7, 24.5**
+
+### Property 37: The style selects exactly its phases and specialists
+
+For any style in the table of Requirement 24 and no admin override, the phases, specialists and triggers returned by `loadModel` equal the entries of that style's `StyleProfile`, with no extra and no missing entry. For any admin specialist toggles, the specialists returned equal the enabled set.
+
+**Validates: Requirements 24.1, 24.2, 24.3, 24.4, 24.5, 23.5**
+
+### Property 38: Sprint and aging triggers are idempotent
+
+For any sequence of deliveries of the same sprint event (from the Forge event, the daily scan or both, in any order) and any number of scans over an issue that stays in a column, at most one job is claimed per `sprintId | event | issueId` and per `issueId | statusId | agingBucket`. An aging job is created only for an issue whose time in its column exceeds the threshold of that column, and never for a column with no threshold. Style triggers count against the same cooldown and caps as status changes.
+
+**Validates: Requirements 25.1, 25.2, 25.3, 25.4**
 ## Error Handling
 
 Kept from the earlier design:
@@ -794,18 +901,20 @@ New, for the automated path:
 - Existing tests stay: `inferPhase`, query builders, page mapper, graph failure path, `assessDepth`, `renderDepth`, `buildProcessProfile`.
 - `shouldAnalyse` with real payload samples: status change, field change only, self-generated, opted-out project, label opt-out.
 - Lifecycle examples: the default model file has seven phases in order with the actions of Requirement 19.4; an admin override replaces one phase's actions; a malformed override is ignored. Gap examples: a test-phase issue with no `is tested by` link gives one gap. State examples: one issue for each of the six checks, and a backward move from test to implementation that is allowed. Style examples: a Scrum board with sprints scores Scrum; requirement and test case types with ASPICE pages score V-model / regulated; close scores give hybrid; no signals give ad hoc.
+- Setup examples: first install shows the Setup_Flow with a pre-filled mapping; saving stores the override and hides the prompt; a hybrid project caps an epic finding at critical and a story finding at high; one example per row of the style table (phases, specialists, triggers, Strictness). The settings page is a Forge UI Kit page, so it is covered by resolver unit tests and a manual check, not by snapshots.
 - Coordinator examples: a safety finding (Deep, critical) against a delivery "ready to release" finding (Partial, low); two specialists reporting the same missing test evidence; all specialists Generic; one specialist failed.
 - `decidePost` examples: first post, same fingerprint, changed fingerprint within cooldown, over hourly cap, dry-run.
 - Claim guard examples: findings containing "is compliant" or "certified" are dropped; neutral phrasing passes.
 - Comment renderer: the exact text of a report with org-specific findings, a collapsed generic section, an open conflict and an unavailable specialist.
-- Manifest smoke checks: `trigger` on `avi:jira:updated:issue` with `ignoreSelf: true`, two `scheduledTrigger`s (interval `day` for the scan, `week` for the style refresh), one `consumer` for the analysis queue with a raised timeout, `llm` module, `jira:projectSettingsPage`, `rovo:agent`, `rovo:action` including `get-panel-report`, `rovo:mcp` exposing only read actions, scopes limited to the read scopes plus `write:jira-work` and `storage:app`.
+- Manifest smoke checks: `trigger` on `avi:jira-software:started:sprint` and `avi:jira-software:closed:sprint` (scope `read:sprint:jira-software`, to confirm against Requirement 6.1), `trigger` on `avi:jira:updated:issue` with `ignoreSelf: true`, two `scheduledTrigger`s (interval `day` for the scan, `week` for the style refresh), one `consumer` for the analysis queue with a raised timeout, `llm` module, `jira:projectSettingsPage`, `rovo:agent`, `rovo:action` including `get-panel-report`, `rovo:mcp` exposing only read actions, scopes limited to the read scopes plus `write:jira-work` and `storage:app`.
 
-**Property-based tests** (`fast-check`, at least 100 iterations each, tagged `Feature: codegeist-phase-advisor, Property N: <text>`). Each of Properties 1 to 33 is implemented as one property test. The model is replaced by generated stubs:
+**Property-based tests** (`fast-check`, at least 100 iterations each, tagged `Feature: codegeist-phase-advisor, Property N: <text>`). Each of Properties 1 to 38 is implemented as one property test. The model is replaced by generated stubs:
 
 - Finding set generators produce random specialists, depths, severities, origins, overlapping `concernKey`s and evidence, so duplicates and conflicts are common.
 - Reply generators include adversarial strategies (always withdraw, always downgrade, always open a new conflict, malformed JSON).
 - Delivery generators replay one transition from the trigger, the scan and retries, interleaved, against an in-memory ledger with set-if-absent semantics.
 - Time generators produce report sequences across cooldown and hour boundaries.
+- Setup generators produce scan results with confidence around 0.5, complete, partial and malformed `SetupState`s, any style, any Issue_Layer and finding sets with all severities. Trigger generators replay sprint events from the Forge event and the scan interleaved, and issues that stay in a column across many scans with thresholds from none to large.
 - Lifecycle generators produce random models (phases, actions, evidence kinds), found-evidence sets and old or new phase names; state generators produce changelogs, parents, children and links with and without each of the six conditions; style generators produce signal sets, admin overrides and confidence values around the 0.5 limit.
 
 **Integration and manual checks** (platform, model output and live services):
@@ -818,5 +927,7 @@ New, for the automated path:
 - Submission text check: it states that the unattended run uses Forge LLMs because agents cannot be invoked from functions (Requirement 7.6), explains the Rovo bonus case (Requirement 7.7), lists the differentiators and compares only with checked facts (Requirements 18.1, 18.2, 18.4), and uses the advice-only sentence (Requirement 18.3).
 - Optional automation rule path: configure "Use agent" with the Phase advisor agent and confirm `{{agentResponse}}` posts.
 - Run the style scan on the demo project and a second project of another style, and check the endpoints and scopes listed under the style scanner against the Forge scope reference.
+- Start and close a sprint on the development site and check whether the Forge sprint events fire (a community report says `closed:sprint` may not); confirm the daily scan catches the change when they do not. Leave an issue in a column past its threshold and confirm one aging job per threshold step.
+- Install on a new project, run through the Setup_Flow, and confirm the saved override changes the next analysis.
 - Interactive agent and MCP checks from the earlier design remain.
 

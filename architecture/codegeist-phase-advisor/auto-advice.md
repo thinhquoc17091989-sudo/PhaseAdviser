@@ -24,11 +24,11 @@ flowchart TD
   SettingsStore[(Project settings)]
   %% type: jira:projectSettingsPage
   SettingsPage[/Project settings page/]
-  User -->|opt-out settings| SettingsPage
-  SettingsPage -->|save settings| SettingsStore
-  JiraApi -->|issue updated events| EventIntake
-  EventIntake -->|issue reads, scan JQL · REST| JiraApi
-  EventIntake -->|read opt-out, mode| SettingsStore
+  User -->|opt-out settings, setup| SettingsPage
+  SettingsPage -->|save settings, aging thresholds| SettingsStore
+  JiraApi -->|issue updated and sprint events| EventIntake
+  EventIntake -->|issue reads, scan JQL, sprint and column data · REST| JiraApi
+  EventIntake -->|read opt-out, mode, aging thresholds| SettingsStore
   EventIntake -->|claim transition key| RunLedger
   EventIntake -->|analysis job| RunQueue
   RunQueue -->|analysis job| Coordinator
@@ -45,6 +45,13 @@ flowchart TD
   Publisher -->|advisory comments · REST| JiraApi
   AdvisorAgent -->|latest report request| Publisher
   Publisher -->|latest consolidated report| AdvisorAgent
+  SettingsPage -->|detected style request| Evidence
+  Evidence -->|detected style, confidence, signals, phase mapping| SettingsPage
+  SettingsPage -->|save setup| Evidence
+  EventIntake -->|style, trigger set request| Evidence
+  Evidence -->|style, strictness, trigger set| EventIntake
+  Coordinator -->|style, strictness request| Evidence
+  Evidence -->|style, strictness| Coordinator
 ```
 
 | Element | Responsibility | Requirements | Status |
@@ -54,11 +61,11 @@ flowchart TD
 | JiraApi |  |  | approved |
 | Evidence |  |  | approved |
 | ForgeLlm |  |  | approved |
-| EventIntake | Receives status-change events and the daily scan, drops events from the app itself, non-status changes and opted-out projects, claims the idempotency key and queues one job | R12 R15 R17 | approved |
+| EventIntake | Receives status-change events, sprint start and close events and the daily scan (which also detects missed sprint changes and issues aging past a column threshold), drops events from the app itself, non-status changes and opted-out projects, claims the idempotency key and queues one job with its trigger type | R12 R15 R17 R25 | approved |
 | RunQueue | Buffers analysis jobs so the trigger returns fast and retries are bounded | R12 R15 | approved |
-| Coordinator | Consumes jobs, runs round 0 and at most one challenge round, de-duplicates, resolves conflicts, weights by depth, keeps every Deep critical finding, drops findings that claim compliance or ask to change Jira data, builds the consolidated report | R13 R14 R18 | approved |
+| Coordinator | Consumes jobs, runs round 0 and at most one challenge round, de-duplicates, resolves conflicts, weights by depth, keeps every Deep critical finding, caps each finding's severity to the strictness of the style (for hybrid, by issue layer), drops findings that claim compliance or ask to change Jira data, builds the consolidated report | R13 R14 R18 R24 | approved |
 | SpecialistPanel | Subsystem: the five topic specialists, each with its own prompt, evidence and depth, run for the phase and answering challenges once | R9 R11 R13 | approved |
 | Publisher | Applies cooldown, hourly cap, fingerprint de-duplication and generic-only suppression, then creates or updates one comment per issue and phase from a fixed template with an advice-only footer and mentions the assignee for critical findings | R14 R15 R18 | approved |
 | RunLedger | Stores idempotency keys, run status, checkpoints, report fingerprints, comment ids and post counters | R15 | approved |
-| SettingsStore | Stores per-project switch, mode (post or dry-run), caps and evidence scope | R15 R16 | approved |
-| SettingsPage | Lets a project admin turn automatic advice off or to dry-run | R15 | approved |
+| SettingsStore | Stores per-project switch, mode (post or dry-run), caps, evidence scope and aging threshold per board column | R15 R16 R25 | approved |
+| SettingsPage | Forge UI Kit project settings page with resolver functions: the setup flow (detected style and signals, pick the style, phase mapping pre-filled, specialist toggles and strictness, save as admin override), shown on first install and when style confidence is below 0.5; also turns automatic advice off or to dry-run and sets aging thresholds | R15 R23 R25 | approved |

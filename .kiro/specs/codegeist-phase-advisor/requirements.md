@@ -36,6 +36,8 @@ The starter code in `phase-advisor/` already provides a Rovo agent, one Rovo ski
 - **Admin_Profile**: An optional Process_Profile supplied by a project administrator and stored in Forge storage.
 - **Process_Page**: A Confluence page that describes the organization's process, such as a definition of done, a review gate, a release checklist or a safety process.
 - **Depth_Level**: The level of organization-specific evidence behind an answer: Deep, Partial or Generic.
+- **Setup_Flow**: The guided steps on the project settings page that confirm the Management_Style, map statuses and issue types to Lifecycle_Phases, select Specialists and strictness, and save the result as an admin override.
+- **Strictness**: The maximum severity a Finding may have for a project: soft (low), moderate (medium or high) or strict (critical allowed).
 - **Evidence_Scope**: The setting that limits automated evidence to the issue's own project and its linked issues (project) or to the whole site (site).
 
 ## Requirements
@@ -325,6 +327,44 @@ The starter code in `phase-advisor/` already provides a Rovo agent, one Rovo ski
 2. WHERE an administrator edits the Phase_Actions of a Lifecycle_Phase, THE Phase_Advisor SHALL use the edited Phase_Actions in place of the defaults.
 3. THE Phase_Advisor SHALL record the source of each mapping as derived or admin.
 4. IF an administrator mapping is malformed, THEN THE Phase_Advisor SHALL ignore the mapping and report the mapping as missing.
+
+### Requirement 23: Initial Setup
+
+**User Story:** As a project administrator, I want a guided setup on first install and when detection is unsure, so that the app follows my real process from the first run.
+
+#### Acceptance Criteria
+
+1. WHEN Phase_Advisor is first installed for a project, or WHILE the detected style confidence of a project is below 0.5, THE project settings page SHALL show the Setup_Flow.
+2. THE Setup_Flow SHALL show the detected Management_Style, the confidence and the signals behind it.
+3. THE Setup_Flow SHALL let the administrator pick or confirm the Management_Style from Scrum, Kanban, V-model / regulated, hybrid and ad hoc.
+4. THE Setup_Flow SHALL let the administrator map statuses and issue types to the seven Lifecycle_Phases, pre-filled from the Style_Scan.
+5. THE Setup_Flow SHALL let the administrator turn each Specialist on or off and set the Strictness.
+6. WHEN the administrator saves the Setup_Flow, THE Phase_Advisor SHALL store the result as an admin override, which takes precedence over the Style_Scan result.
+7. WHILE the Setup_Flow is not completed for a project with style confidence below 0.5, THE Phase_Advisor SHALL show a setup prompt in its output and SHALL cap the Depth_Level at Partial.
+
+### Requirement 24: Per-Style Behaviour
+
+**User Story:** As a team member, I want advice that follows my project's management style, so that the phases, checks and strictness fit how we work.
+
+#### Acceptance Criteria
+
+1. WHERE the Management_Style is Scrum, THE Phase_Advisor SHALL use the phases requirements, implementation, review and done per story (design light), SHALL trigger on status change, sprint start and sprint end, SHALL check acceptance criteria before the sprint, the definition of done, unestimated stories in the sprint and carry-over, SHALL apply moderate Strictness, and SHALL run the quality, delivery and requirements Specialists.
+2. WHERE the Management_Style is Kanban, THE Phase_Advisor SHALL map board columns to Lifecycle_Phases with deliver as continuous, SHALL trigger on status change and on aging in a column, SHALL check aging, blocked time, work in progress over the limit and missing done criteria, SHALL apply moderate Strictness, and SHALL run the delivery and dependencies Specialists.
+3. WHERE the Management_Style is V-model / regulated, THE Phase_Advisor SHALL use all seven Lifecycle_Phases with gates, SHALL trigger on status change at each gate, SHALL check traceability from requirement to design to test, recorded approvals, safety evidence and skipped gates, SHALL apply strict Strictness with critical Findings allowed, and SHALL run all five Specialists with safety-compliance always on.
+4. WHERE the Management_Style is hybrid, THE Phase_Advisor SHALL apply V-model gate checks and strict Strictness to epics and requirements, SHALL apply Scrum checks and moderate Strictness to their child stories, SHALL use both trigger sets by Issue_Layer, SHALL roll child results up to the parent, and SHALL run all five Specialists by Issue_Layer.
+5. WHERE the Management_Style is ad hoc, THE Phase_Advisor SHALL use generic phases, SHALL trigger on status change only, SHALL check missing description, assignee and links, SHALL apply soft Strictness, SHALL run the requirements and quality Specialists, SHALL cap the Depth_Level at Partial and SHALL suggest the Setup_Flow.
+6. THE Phase_Advisor SHALL limit the severity of each Finding to the maximum of the Strictness of the project.
+
+### Requirement 25: Style Triggers
+
+**User Story:** As a project administrator, I want sprint and aging events to start advice, so that Scrum and Kanban projects get timely warnings.
+
+#### Acceptance Criteria
+
+1. WHEN a sprint starts or a sprint closes, THE Phase_Advisor SHALL start an analysis of the sprint issues, using the Forge Jira Software sprint events where the platform supports them, and otherwise detecting the sprint change in the daily scan.
+2. WHEN the daily scan finds an issue that stays in a board column longer than the threshold of that column, THE Phase_Advisor SHALL start an aging analysis for the issue.
+3. THE Project_Settings SHALL hold a configurable aging threshold for each board column.
+4. THE Phase_Advisor SHALL apply the idempotency and rate limits of Requirement 15 to every style trigger.
 
 ## Market Positioning
 
