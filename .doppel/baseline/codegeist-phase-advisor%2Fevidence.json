@@ -1,13 +1,7 @@
 {
- "at": "2026-12-09T03:58:09.315Z",
- "head": "a3972d3b875c36861f7624be409a93c1704daab2",
+ "at": "2026-12-09T04:29:47.143Z",
+ "head": "fffb6693241d97bea2926c11d3e29f7cf5d9374c",
  "files": {
-  "handover/phase-advisor/src/adf.js": "8e747dd339021153",
-  "handover/phase-advisor/src/index.js": "1ed3e31d2808aa1c",
-  "handover/phase-advisor/src/phase.js": "82b730dd1c43a2b7",
-  "handover/phase-advisor/src/query.js": "6611e50b15d741cb",
-  "handover/phase-advisor/src/rank.js": "574ccccde0c3a4de",
-  "handover/phase-advisor/test/logic.test.js": "a0c06b2f927d7917",
   "phase-advisor/src/adf.js": "8e747dd339021153",
   "phase-advisor/src/index.js": "1ed3e31d2808aa1c",
   "phase-advisor/src/phase.js": "82b730dd1c43a2b7",
@@ -19,12 +13,6 @@
   "bin/pa-test-env.js",
   "handover/phase-advisor/manifest.yml",
   "handover/phase-advisor/package.json",
-  "handover/phase-advisor/src/adf.js",
-  "handover/phase-advisor/src/index.js",
-  "handover/phase-advisor/src/phase.js",
-  "handover/phase-advisor/src/query.js",
-  "handover/phase-advisor/src/rank.js",
-  "handover/phase-advisor/test/logic.test.js",
   "package.json",
   "phase-advisor/manifest.yml",
   "phase-advisor/package.json",
@@ -104,21 +92,6 @@
  },
  "config": true,
  "refs": {
-  "handover/phase-advisor/src/adf.js": [],
-  "handover/phase-advisor/src/index.js": [
-   "handover/phase-advisor/src/adf.js",
-   "handover/phase-advisor/src/phase.js",
-   "handover/phase-advisor/src/query.js",
-   "handover/phase-advisor/src/rank.js"
-  ],
-  "handover/phase-advisor/src/phase.js": [],
-  "handover/phase-advisor/src/query.js": [],
-  "handover/phase-advisor/src/rank.js": [],
-  "handover/phase-advisor/test/logic.test.js": [
-   "handover/phase-advisor/src/phase.js",
-   "handover/phase-advisor/src/query.js",
-   "handover/phase-advisor/src/rank.js"
-  ],
   "phase-advisor/src/adf.js": [],
   "phase-advisor/src/index.js": [
    "phase-advisor/src/adf.js",

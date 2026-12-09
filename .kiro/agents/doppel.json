@@ -12,22 +12,51 @@
     "skill://~/.kiro/skills/*/SKILL.md"
   ],
   "includeMcpJson": true,
-  "hooks": {
-    "userPromptSubmit": [
-      {
-        "command": "node .kiro/doppel/run.mjs bin/cli-hook.mjs prompt"
-      }
-    ],
-    "postToolUse": [
-      {
-        "matcher": "*",
+  "hooks": [
+    {
+      "name": "postToolUse-0",
+      "trigger": "postToolUse",
+      "matcher": "*",
+      "action": {
+        "type": "command",
         "command": "node .kiro/doppel/run.mjs bin/cli-hook.mjs after-tool"
-      }
-    ],
-    "stop": [
-      {
+      },
+      "timeout": 10
+    },
+    {
+      "name": "stop-0",
+      "trigger": "stop",
+      "action": {
+        "type": "command",
         "command": "node .kiro/doppel/run.mjs bin/cli-hook.mjs stop"
+      },
+      "timeout": 10
+    },
+    {
+      "name": "userPromptSubmit-0",
+      "trigger": "userPromptSubmit",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/doppel/run.mjs bin/cli-hook.mjs prompt"
+      },
+      "timeout": 10
+    }
+  ],
+  "allowedTools": [],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
       }
     ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:f9adcbf8c0a8481b736ad11c1a82a7bd021e9921cc46f04e664d58d309791690",
+    "source": "sha256:aaa2a841dcd846308d473a140c87c22de7ea99eea1868bf5642c3be3ee4e7e35"
   }
 }
