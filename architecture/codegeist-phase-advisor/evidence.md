@@ -66,19 +66,19 @@ flowchart TD
   LifecycleModel -->|style, strictness, trigger set| AutoAdvice
 ```
 
-| Element | Responsibility | Requirements | Status |
-|---|---|---|---|
-| User |  |  | approved |
-| AdvisorAgent |  |  | approved |
-| AutoAdvice |  |  | approved |
-| JiraApi |  |  | approved |
-| ConfluenceApi |  |  | approved |
-| TeamworkGraph |  |  | approved |
-| McpModule | Exposes the read-only actions and the profile to external clients | R5 R6 | approved |
-| ContextActions | Decides the phase per issue layer (override, profile map per issue type, name patterns, status category, unknown), finds similar issues, searches pages and reads graph relations filtered by a topic's terms and link types; formats errors without response bodies | R1 R2 R3 R4 R13 R20 | approved |
-| ProfileBuilder | Derives the organization profile from Jira, Confluence and Teamwork Graph, merges the admin profile (admin wins), and runs the style scanner: reads project, board, sprint, workflow, issue type, link type and version signals, scores Scrum, Kanban, V-model / regulated, hybrid or ad hoc with confidence and evidence, refreshes weekly and on demand; answers the setup page's detected style request with style, confidence, signals and a pre-filled phase mapping, and reports the setup state to the depth scorer | R10 R21 R23 | approved |
-| DepthScorer | Scores depth per topic from evidence counts, caps depth at Partial and lists the style as missing when style is unknown or low-confidence, and while setup is not completed adds a setup prompt; caps ad hoc projects at Partial; labels each risk org-specific or generic, renders the depth block | R9 R11 R13 R21 R23 R24 | approved |
-| LifecycleModel | Holds the seven-phase lifecycle as data (default JSON plus admin overrides), maps old phase names, and holds the per-style table of phases, triggers, checks, strictness and specialists; returns them for a style and the admin setup | R1 R19 R21 R22 R24 | approved |
-| PhaseGapChecker | Compares the required actions of the current phase with the evidence found and returns one finding per missing action, citing the absent evidence | R19 | approved |
-| StateChecker | Checks category mismatch, resolution on a non-done phase, skipped phases, backward moves, a parent ahead of its children and open linked tickets, from the changelog, parent, children and links; each finding carries evidence | R20 | approved |
-| ProfileStore | Holds the admin process profile, lifecycle overrides, management style override and the saved setup (chosen style, phase mapping, specialist toggles, strictness, completion) per project | R10 R22 R23 | approved |
+| Element | Responsibility | Requirements | Status | Code |
+|---|---|---|---|---|
+| User |  |  | approved | - |
+| AdvisorAgent |  |  | approved | - |
+| AutoAdvice |  |  | approved | - |
+| JiraApi |  |  | approved | - |
+| ConfluenceApi |  |  | approved | - |
+| TeamworkGraph |  |  | approved | - |
+| McpModule | Exposes the read-only actions and the profile to external clients | R5 R6 | approved | - |
+| ContextActions | Decides the phase per issue layer (override, profile map per issue type, name patterns, status category, unknown), finds similar issues, searches pages and reads graph relations filtered by a topic's terms and link types; formats errors without response bodies | R1 R2 R3 R4 R13 R20 | approved | phase-advisor/src/, phase-advisor/test/logic.test.js, handover/phase-advisor/src/, handover/phase-advisor/test/logic.test.js |
+| ProfileBuilder | Derives the organization profile from Jira, Confluence and Teamwork Graph, merges the admin profile (admin wins), and runs the style scanner: reads project, board, sprint, workflow, issue type, link type and version signals, scores Scrum, Kanban, V-model / regulated, hybrid or ad hoc with confidence and evidence, refreshes weekly and on demand; answers the setup page's detected style request with style, confidence, signals and a pre-filled phase mapping, and reports the setup state to the depth scorer | R10 R21 R23 | approved | - |
+| DepthScorer | Scores depth per topic from evidence counts, caps depth at Partial and lists the style as missing when style is unknown or low-confidence, and while setup is not completed adds a setup prompt; caps ad hoc projects at Partial; labels each risk org-specific or generic, renders the depth block | R9 R11 R13 R21 R23 R24 | approved | - |
+| LifecycleModel | Holds the seven-phase lifecycle as data (default JSON plus admin overrides), maps old phase names, and holds the per-style table of phases, triggers, checks, strictness and specialists; returns them for a style and the admin setup | R1 R19 R21 R22 R24 | approved | - |
+| PhaseGapChecker | Compares the required actions of the current phase with the evidence found and returns one finding per missing action, citing the absent evidence | R19 | approved | - |
+| StateChecker | Checks category mismatch, resolution on a non-done phase, skipped phases, backward moves, a parent ahead of its children and open linked tickets, from the changelog, parent, children and links; each finding carries evidence | R20 | approved | - |
+| ProfileStore | Holds the admin process profile, lifecycle overrides, management style override and the saved setup (chosen style, phase mapping, specialist toggles, strictness, completion) per project | R10 R22 R23 | approved | - |

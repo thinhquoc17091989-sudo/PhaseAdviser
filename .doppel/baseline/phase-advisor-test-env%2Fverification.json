@@ -4,11 +4,11 @@
  "files": {
   "src/expected-results.js": "2b4790daad8a7281",
   "src/graph-checker.js": "47123302fe3c8dc7",
-  "src/object-checker.js": "489922a83a0ed448",
+  "src/object-checker.js": "af4991a2b8661450",
   "src/output-poller.js": "16006f38898c84a9",
   "src/report-comparer.js": "ddcda9102682eceb",
   "src/twg-adapter.js": "7bdd2db194551cab",
-  "src/verify-runner.js": "0f1109d097f581ec",
+  "src/verify-runner.js": "4daf34fa2a7b1329",
   "test/expected-results.test.js": "f21ab8d89ad3a023",
   "test/graph-checker.test.js": "43bf0a8fa1dc4303",
   "test/output-poller.test.js": "cb2603de58892cea",
@@ -17,7 +17,8 @@
   "test/twg-adapter.property.test.js": "7397e6ec86fdaa61",
   "test/twg-adapter.unit.test.js": "f3f096daa1ab0219",
   "test/verify-runner.aggregation.test.js": "bbb18efa323a7b58",
-  "test/verify-runner.test.js": "295b96478aae91ec"
+  "test/verify-runner.test.js": "295b96478aae91ec",
+  "test/styles.test.js": "999cc2b854f77ee6"
  },
  "project": [
   "bin/pa-test-env.js",
@@ -198,7 +199,8 @@
   "weather-try/manifest.yml",
   "weather-try/package.json",
   "weather-try/src/forecast.js",
-  "weather-try/src/geocode.js"
+  "weather-try/src/geocode.js",
+  "test/styles.test.js"
  ],
  "blocks": {
   "verify-runner": "b7e5092d",
@@ -253,6 +255,21 @@
   ],
   "test/verify-runner.test.js": [
    "src/verify-runner.js"
+  ],
+  "test/styles.test.js": [
+   "src/cli.js",
+   "src/config-guard.js",
+   "src/object-checker.js",
+   "src/verify-runner.js"
   ]
+ },
+ "built": {
+  "verify-runner": "a3972d3b875c36861f7624be409a93c1704daab2",
+  "object-checker": "a3972d3b875c36861f7624be409a93c1704daab2",
+  "expected-results": "a3972d3b875c36861f7624be409a93c1704daab2",
+  "graph-checker": "a3972d3b875c36861f7624be409a93c1704daab2",
+  "report-comparer": "a3972d3b875c36861f7624be409a93c1704daab2",
+  "output-poller": "a3972d3b875c36861f7624be409a93c1704daab2",
+  "twg-adapter": "a3972d3b875c36861f7624be409a93c1704daab2"
  }
 }

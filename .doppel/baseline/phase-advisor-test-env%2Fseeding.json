@@ -2,26 +2,27 @@
  "at": "2026-12-08T07:00:38.634Z",
  "head": "73f2b1e6b6279b880a37566d1a921e98b7406d77",
  "files": {
-  "src/confluence-seeder.js": "f0b38020e0b81224",
-  "src/jira-seeder.js": "762b36d8407d4050",
+  "src/confluence-seeder.js": "43a6e00ec42561a3",
+  "src/jira-seeder.js": "4596e8f558099f20",
   "src/ledger.js": "21ea0ae5de40e951",
-  "src/link-seeder.js": "29f064d88147e592",
+  "src/link-seeder.js": "fc1fca7b218d84df",
   "src/reset-tool.js": "e2ba9daea72139c6",
-  "src/seed-runner.js": "6498ad8fe71161a2",
-  "src/transition-driver.js": "dfd7dbf7b98be0b2",
+  "src/seed-runner.js": "f0111b7960d02bf4",
+  "src/transition-driver.js": "34ba4760778d93b7",
   "src/twg-adapter.js": "7bdd2db194551cab",
-  "test/confluence-seeder.test.js": "43a25f9a7a88ea19",
-  "test/jira-seeder.test.js": "beda6a2937a46b14",
+  "test/confluence-seeder.test.js": "d27b66023d429253",
+  "test/jira-seeder.test.js": "4407c68a417ee044",
   "test/ledger.test.js": "63d5e892344761f9",
-  "test/link-seeder.test.js": "b3e3ae8771e5b810",
+  "test/link-seeder.test.js": "48ef672a2e626274",
   "test/reset-tool.test.js": "7bc74e3123bf55a0",
-  "test/seed-runner.test.js": "09eae6d1a73db7d8",
+  "test/seed-runner.test.js": "4b0968c9ae8e3b0b",
   "test/seeding.confluence.test.js": "8d363863c47dee91",
   "test/seeding.jira.test.js": "f3001afcc8be4609",
   "test/seeding.links.test.js": "848a62f1e32bc3d1",
-  "test/transition-driver.test.js": "553a5bdcccd38f9e",
+  "test/transition-driver.test.js": "a4a51c5ccd009f95",
   "test/twg-adapter.property.test.js": "7397e6ec86fdaa61",
-  "test/twg-adapter.unit.test.js": "f3f096daa1ab0219"
+  "test/twg-adapter.unit.test.js": "f3f096daa1ab0219",
+  "test/seeding.hierarchy.test.js": "cedf1fdfb6659b35"
  },
  "project": [
   "bin/pa-test-env.js",
@@ -202,7 +203,8 @@
   "weather-try/manifest.yml",
   "weather-try/package.json",
   "weather-try/src/forecast.js",
-  "weather-try/src/geocode.js"
+  "weather-try/src/geocode.js",
+  "test/seeding.hierarchy.test.js"
  ],
  "blocks": {
   "seed-runner": "d9dadd5d",
@@ -218,6 +220,7 @@
  "refs": {
   "src/confluence-seeder.js": [],
   "src/jira-seeder.js": [
+   "src/config-guard.js",
    "src/ledger.js"
   ],
   "src/ledger.js": [],
@@ -285,6 +288,23 @@
   ],
   "test/twg-adapter.unit.test.js": [
    "src/twg-adapter.js"
+  ],
+  "test/seeding.hierarchy.test.js": [
+   "src/jira-seeder.js",
+   "src/ledger.js",
+   "src/link-seeder.js",
+   "src/scenario-files.js",
+   "src/scenario-planner.js"
   ]
+ },
+ "built": {
+  "seed-runner": "a3972d3b875c36861f7624be409a93c1704daab2",
+  "jira-seeder": "a3972d3b875c36861f7624be409a93c1704daab2",
+  "confluence-seeder": "a3972d3b875c36861f7624be409a93c1704daab2",
+  "link-seeder": "a3972d3b875c36861f7624be409a93c1704daab2",
+  "transition-driver": "a3972d3b875c36861f7624be409a93c1704daab2",
+  "ledger": "a3972d3b875c36861f7624be409a93c1704daab2",
+  "reset-tool": "a3972d3b875c36861f7624be409a93c1704daab2",
+  "twg-adapter": "a3972d3b875c36861f7624be409a93c1704daab2"
  }
 }
