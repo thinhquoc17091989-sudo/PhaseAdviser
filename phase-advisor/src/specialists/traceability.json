@@ -1,0 +1,13 @@
+{
+  "id": "traceability",
+  "name": "Requirements and traceability",
+  "topic": "requirements-traceability",
+  "promptRef": "traceability.prompt.md",
+  "evidenceSpec": {
+    "terms": ["requirement","traceability","verification","acceptance criteria"],
+    "sources": ["issues", "pages", "graph"],
+    "issueKinds": ["link","field"]
+  },
+  "phases": ["requirements","design","implementation","test"],
+  "maxFindings": 3
+}

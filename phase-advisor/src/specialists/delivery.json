@@ -1,0 +1,13 @@
+{
+  "id": "delivery",
+  "name": "Delivery readiness",
+  "topic": "delivery-readiness",
+  "promptRef": "delivery.prompt.md",
+  "evidenceSpec": {
+    "terms": ["release","gate","approval","release notes"],
+    "sources": ["issues", "pages", "graph"],
+    "issueKinds": ["link","field","version"]
+  },
+  "phases": ["review","deliver","done"],
+  "maxFindings": 3
+}

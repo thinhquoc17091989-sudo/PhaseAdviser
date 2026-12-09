@@ -1,0 +1,13 @@
+{
+  "id": "safety",
+  "name": "Safety and compliance",
+  "topic": "safety-compliance",
+  "promptRef": "safety.prompt.md",
+  "evidenceSpec": {
+    "terms": ["safety goal","ISO 26262","ASPICE","hazard","ASIL","safety case"],
+    "sources": ["issues", "pages", "graph"],
+    "issueKinds": ["link","field","label"]
+  },
+  "phases": ["requirements","design","implementation","test","review","deliver"],
+  "maxFindings": 3
+}

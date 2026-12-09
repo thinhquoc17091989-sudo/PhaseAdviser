@@ -1,0 +1,75 @@
+{
+  "scrum": {
+    "style": "scrum",
+    "phases": ["requirements", "design", "implementation", "review", "done"],
+    "designLight": true,
+    "specialists": ["quality-testing", "delivery-readiness", "requirements-traceability"],
+    "triggers": ["status", "sprint-start", "sprint-close"],
+    "checks": ["ac-before-sprint", "definition-of-done", "unestimated-in-sprint", "carry-over"],
+    "strictness": "moderate",
+    "strictnessByLayer": null,
+    "triggersByLayer": null,
+    "depthCap": null
+  },
+  "kanban": {
+    "style": "kanban",
+    "phases": ["requirements", "design", "implementation", "test", "review", "deliver", "done"],
+    "deliverContinuous": true,
+    "specialists": ["delivery-readiness", "dependencies-integration"],
+    "triggers": ["status", "aging"],
+    "checks": ["aging", "blocked-time", "wip-over-limit", "missing-done-criteria"],
+    "strictness": "moderate",
+    "strictnessByLayer": null,
+    "triggersByLayer": null,
+    "depthCap": null
+  },
+  "v-model-regulated": {
+    "style": "v-model-regulated",
+    "phases": ["requirements", "design", "implementation", "test", "review", "deliver", "done"],
+    "specialists": ["safety-compliance", "requirements-traceability", "quality-testing", "delivery-readiness", "dependencies-integration"],
+    "alwaysOn": ["safety-compliance"],
+    "triggers": ["status"],
+    "checks": ["traceability-req-design-test", "recorded-approvals", "safety-evidence", "skipped-gates"],
+    "strictness": "strict",
+    "strictnessByLayer": null,
+    "triggersByLayer": null,
+    "depthCap": null
+  },
+  "hybrid": {
+    "style": "hybrid",
+    "phases": ["requirements", "design", "implementation", "test", "review", "deliver", "done"],
+    "specialists": ["safety-compliance", "requirements-traceability", "quality-testing", "delivery-readiness", "dependencies-integration"],
+    "triggers": ["status", "sprint-start", "sprint-close"],
+    "checks": ["traceability-req-design-test", "recorded-approvals", "safety-evidence", "skipped-gates", "ac-before-sprint", "definition-of-done", "unestimated-in-sprint", "carry-over"],
+    "strictness": "moderate",
+    "strictnessByLayer": { "initiative": "strict", "epic": "strict", "custom": "strict", "work-item": "moderate", "sub-task": "moderate" },
+    "triggersByLayer": {
+      "initiative": ["status"],
+      "epic": ["status"],
+      "custom": ["status"],
+      "work-item": ["status", "sprint-start", "sprint-close"],
+      "sub-task": ["status", "sprint-start", "sprint-close"]
+    },
+    "checksByLayer": {
+      "initiative": ["traceability-req-design-test", "recorded-approvals", "safety-evidence", "skipped-gates"],
+      "epic": ["traceability-req-design-test", "recorded-approvals", "safety-evidence", "skipped-gates"],
+      "custom": ["traceability-req-design-test", "recorded-approvals", "safety-evidence", "skipped-gates"],
+      "work-item": ["ac-before-sprint", "definition-of-done", "unestimated-in-sprint", "carry-over"],
+      "sub-task": ["ac-before-sprint", "definition-of-done", "unestimated-in-sprint", "carry-over"]
+    },
+    "rollUpChildren": true,
+    "depthCap": null
+  },
+  "ad-hoc": {
+    "style": "ad-hoc",
+    "phases": ["requirements", "implementation", "done"],
+    "specialists": ["requirements-traceability", "quality-testing"],
+    "triggers": ["status"],
+    "checks": ["missing-description", "missing-assignee", "missing-links"],
+    "strictness": "soft",
+    "strictnessByLayer": null,
+    "triggersByLayer": null,
+    "depthCap": "Partial",
+    "suggestSetup": true
+  }
+}

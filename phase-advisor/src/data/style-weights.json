@@ -1,0 +1,20 @@
+{
+  "tieOrder": ["v-model-regulated", "scrum", "kanban"],
+  "thresholds": { "hybridMin": 0.4, "hybridGap": 0.15, "adHocMax": 0.3 },
+  "signals": {
+    "board_type=scrum": { "scrum": 3 },
+    "board_type=kanban": { "kanban": 3 },
+    "sprint_usage": { "scrum": 3 },
+    "sprint_usage=0": { "kanban": 2 },
+    "issue_hierarchy_epic_story": { "scrum": 1 },
+    "requirement_issue_type": { "v-model-regulated": 3 },
+    "safety_issue_type": { "v-model-regulated": 3 },
+    "test_case_issue_type": { "v-model-regulated": 3 },
+    "tested_by_links": { "v-model-regulated": 2 },
+    "regulated_process_pages": { "v-model-regulated": 3 },
+    "versions_used": { "v-model-regulated": 1, "scrum": 0.5 },
+    "workflow_per_issue_type": { "v-model-regulated": 1.5 },
+    "project_type=company-managed": { "v-model-regulated": 0.5 },
+    "project_type=team-managed": { "scrum": 0.5, "kanban": 0.5 }
+  }
+}

@@ -8,9 +8,20 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test \"test/*.test.js\""
+    "test": "node --test \"test/**/*.test.js\""
   },
   "dependencies": {
-    "@forge/api": "^7.0.2"
+    "@forge/api": "^7.0.2",
+    "@forge/bridge": "^7.5.0",
+    "@forge/events": "^2.0.0",
+    "@forge/kvs": "^1.0.0",
+    "@forge/llm": "^0.1.0",
+    "@forge/react": "^12.6.1",
+    "@forge/resolver": "^2.0.2",
+    "react": "^18.2.0"
+  },
+  "devDependencies": {
+    "fast-check": "^4.11.0",
+    "yaml": "^2.9.1"
   }
 }

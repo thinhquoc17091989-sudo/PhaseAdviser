@@ -1,0 +1,13 @@
+{
+  "id": "dependencies",
+  "name": "Dependencies and integration",
+  "topic": "dependencies-integration",
+  "promptRef": "dependencies.prompt.md",
+  "evidenceSpec": {
+    "terms": ["interface","depends on","integration","blocked by"],
+    "sources": ["issues", "pages", "graph"],
+    "issueKinds": ["link","graph"]
+  },
+  "phases": ["requirements","design","implementation","test"],
+  "maxFindings": 3
+}

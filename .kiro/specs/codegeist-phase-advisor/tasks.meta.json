@@ -1,0 +1,859 @@
+{
+  "pbtResults": {
+    "2.2 Write property tests for LifecycleModel": {
+      "status": "passed",
+      "lastRunTimestamp": 1796791570908
+    },
+    "3.2 Write property tests for DepthScorer": {
+      "status": "passed",
+      "lastRunTimestamp": 1796791589834
+    },
+    "4.2 Write property test for PhaseGapChecker": {
+      "status": "passed",
+      "lastRunTimestamp": 1796791804980
+    },
+    "5.2 Write property test for StateChecker": {
+      "status": "passed",
+      "lastRunTimestamp": 1796791822626
+    },
+    "8.2 Write property tests for ContextActions": {
+      "status": "passed",
+      "lastRunTimestamp": 1796792471238
+    },
+    "9.2 Write property tests for ProfileBuilder": {
+      "status": "passed",
+      "lastRunTimestamp": 1796792571962
+    },
+    "13.3 Write property tests for the panel": {
+      "status": "passed",
+      "lastRunTimestamp": 1796796968705
+    }
+  },
+  "executionHistory": {
+    "1.1 Prepare test tooling and data folder": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791170733
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791182574
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791256416
+      }
+    ],
+    "2.1 Implement LifecycleModel (`lifecycle-model`, design `codegeist-phase-advisor/evidence`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791170845
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791266465
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791523337
+      }
+    ],
+    "2.2 Write property tests for LifecycleModel": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791170965
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791529969
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791680235
+      }
+    ],
+    "2.3 Extend the phase decision (`context-actions`, design `codegeist-phase-advisor/evidence`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791171064
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791530762
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791681307
+      }
+    ],
+    "2.4 Write property tests for the phase decision": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791171165
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791758434
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791836228
+      }
+    ],
+    "3.1 Extend DepthScorer (`depth-scorer`, design `codegeist-phase-advisor/evidence`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791171266
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791267455
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791524206
+      }
+    ],
+    "3.2 Write property tests for DepthScorer": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791171373
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791531566
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791682040
+      }
+    ],
+    "4.1 Implement PhaseGapChecker (`phase-gap-checker`, design `codegeist-phase-advisor/evidence`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791171461
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791532448
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791682835
+      }
+    ],
+    "4.2 Write property test for PhaseGapChecker": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791171564
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791759233
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791835513
+      }
+    ],
+    "5.1 Implement StateChecker (`state-checker`, design `codegeist-phase-advisor/evidence`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791171654
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791533184
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791684038
+      }
+    ],
+    "5.2 Write property test for StateChecker": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791171760
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791759963
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791834734
+      }
+    ],
+    "6.1 Implement style classification (`profile-builder`, design `codegeist-phase-advisor/evidence`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791171849
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791268208
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791525038
+      }
+    ],
+    "6.2 Write property test for style classification": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791171919
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791692990
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791753772
+      }
+    ],
+    "7. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791172015
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791840493
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791862042
+      }
+    ],
+    "8.1 Complete ContextActions (`context-actions`, design `codegeist-phase-advisor/evidence`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791172101
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791867066
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796792112172
+      }
+    ],
+    "8.2 Write property tests for ContextActions": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791172177
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796792117482
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796792483705
+      }
+    ],
+    "8.3 Implement ProfileStore (`profile-store`, design `codegeist-phase-advisor/evidence`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791172254
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791867882
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796792112980
+      }
+    ],
+    "9.1 Complete ProfileBuilder (`profile-builder`, design `codegeist-phase-advisor/evidence`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791172349
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796792118294
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796792405095
+      }
+    ],
+    "9.2 Write property tests for ProfileBuilder": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791172450
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796792490331
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796796499356
+      }
+    ],
+    "10.1 Wire McpModule (`mcp-module`, design `codegeist-phase-advisor/evidence`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791172566
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796792491062
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796796501134
+      }
+    ],
+    "11. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791172669
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796796506637
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796796533558
+      }
+    ],
+    "12.1 Implement RunLedger and SettingsStore (`run-ledger`, `settings-store`, design `codegeist-phase-advisor/auto-advice`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791172774
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796796538651
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796796673786
+      }
+    ],
+    "12.2 Implement EventIntake and RunQueue (`event-intake`, `run-queue`, design `codegeist-phase-advisor/auto-advice`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791172866
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796796679455
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796796883503
+      }
+    ],
+    "12.3 Write property tests for intake": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791172962
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796796889351
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797250752
+      }
+    ],
+    "13.1 Define the five specialists (`safety`, `traceability`, `testing`, `delivery`, `dependencies`, design `codegeist-phase-advisor/auto-advice/panel`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791173046
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796796539999
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796796674858
+      }
+    ],
+    "13.2 Implement SpecialistPanel (`specialist-panel`, design `codegeist-phase-advisor/auto-advice`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791173145
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796796680689
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796796884353
+      }
+    ],
+    "13.3 Write property tests for the panel": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791173233
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796796890043
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797249342
+      }
+    ],
+    "14.1 Implement Coordinator (`coordinator`, design `codegeist-phase-advisor/auto-advice`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791173330
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796796890866
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797251078
+      }
+    ],
+    "14.2 Add severity cap and claim guard to Coordinator": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791173512
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797256074
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797431708
+      }
+    ],
+    "14.3 Write property tests for Coordinator": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791173588
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797437678
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797627588
+      }
+    ],
+    "14.4 Implement Publisher (`publisher`, design `codegeist-phase-advisor/auto-advice`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791173681
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797257190
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797432873
+      }
+    ],
+    "14.5 Write property tests for Publisher": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791173781
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797438945
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797626774
+      }
+    ],
+    "15. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791173888
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797633189
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797655250
+      }
+    ],
+    "16.1 Implement SettingsPage resolvers (`settings-page`, design `codegeist-phase-advisor/auto-advice`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791173968
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797660793
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797824211
+      }
+    ],
+    "16.2 Build the UI Kit settings page": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791174051
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797830964
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796798148747
+      }
+    ],
+    "16.3 Write unit tests for the resolvers": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791174136
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797831819
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796798150721
+      }
+    ],
+    "16.4 Refactor AdvisorAgent (`advisor-agent`, design `codegeist-phase-advisor`)": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791174215
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797661705
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797825806
+      }
+    ],
+    "17.1 Update `manifest.yml` and scopes": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791174297
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796798155722
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796798903363
+      }
+    ],
+    "17.2 Write manifest smoke tests": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791174387
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796798904942
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796798968983
+      }
+    ],
+    "18. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791174477
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796798969571
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796798991191
+      }
+    ],
+    "19.1 Deploy and install": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791174553
+      },
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796799051326
+      }
+    ],
+    "19.2 Run the test environment against the deployed app": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791174637
+      }
+    ],
+    "19.3 Write the demo script": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791174720
+      }
+    ],
+    "19.4 Write the Devpost text": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791174787
+      }
+    ],
+    "19.5 Prepare the Marketplace submission": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791174865
+      }
+    ],
+    "20. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791174937
+      }
+    ],
+    "1. Project setup": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791256994
+      }
+    ],
+    "3. Depth scorer": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791682146
+      }
+    ],
+    "6. Style scoring": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791753928
+      }
+    ],
+    "5. State checker": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791834837
+      }
+    ],
+    "4. Phase gap checker": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791835601
+      }
+    ],
+    "2. Lifecycle model and phase decision": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796791836303
+      }
+    ],
+    "8. Context actions": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796792484272
+      }
+    ],
+    "9. Profile builder": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796796499917
+      }
+    ],
+    "10. MCP module": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796796501515
+      }
+    ],
+    "13. Automated advice: specialist panel": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797249494
+      }
+    ],
+    "12. Automated advice: intake, storage and queue": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797250875
+      }
+    ],
+    "14. Automated advice: coordinator and publisher": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796797627985
+      }
+    ],
+    "16. Settings page and advisor agent": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796798150877
+      }
+    ],
+    "17. Manifest, scopes and wiring": [
+      {
+        "executionId": "11fd5873-edd5-4772-83b9-2acbb39c1394",
+        "chatSessionId": "sess_8bd7f182-4016-4d9f-a3cf-7c1802270d32",
+        "timestamp": 1796798969129
+      }
+    ]
+  }
+}

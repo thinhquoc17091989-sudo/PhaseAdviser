@@ -1,0 +1,13 @@
+{
+  "id": "testing",
+  "name": "Quality and testing",
+  "topic": "quality-testing",
+  "promptRef": "testing.prompt.md",
+  "evidenceSpec": {
+    "terms": ["test case","regression","test plan","test execution"],
+    "sources": ["issues", "pages", "graph"],
+    "issueKinds": ["link","field","dev"]
+  },
+  "phases": ["implementation","test","review"],
+  "maxFindings": 3
+}

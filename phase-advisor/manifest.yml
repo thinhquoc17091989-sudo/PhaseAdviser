@@ -1,22 +1,62 @@
 modules:
+  # ---- Event intake (EventIntake): status changes, sprint start and close
+  trigger:
+    - key: issue-updated-trigger
+      function: on-issue-updated-fn
+      events:
+        - avi:jira:updated:issue
+      filter:
+        ignoreSelf: true
+    - key: sprint-started-trigger
+      function: on-sprint-started-fn
+      events:
+        - avi:jira-software:started:sprint
+    - key: sprint-closed-trigger
+      function: on-sprint-closed-fn
+      events:
+        - avi:jira-software:closed:sprint
+
+  # ---- Daily scan (missed transitions, sprints, aging) and weekly style refresh
+  scheduledTrigger:
+    - key: daily-scan-trigger
+      function: daily-scan-fn
+      interval: day
+    - key: weekly-style-refresh-trigger
+      function: weekly-style-refresh-fn
+      interval: week
+
+  # ---- RunQueue consumer: the Coordinator, specialist panel and publisher run here
+  consumer:
+    - key: analysis-consumer
+      queue: analysis-queue
+      function: analysis-consumer-fn
+
+  # ---- Forge LLMs, used by the specialist panel
+  llm:
+    - key: panel-llm
+      model:
+        - claude
+
+  # ---- Settings page (SettingsPage): setup flow, switch, dry-run, aging thresholds
+  jira:projectSettingsPage:
+    - key: phase-advisor-settings
+      title: Phase Advisor
+      resource: settings-page
+      render: native
+      resolver:
+        function: settings-resolver-fn
+
+  # ---- Interactive agent (AdvisorAgent)
   rovo:agent:
     - key: phase-advisor-agent
       name: Phase Advisor
       description: Gives phase-aware advice on a Jira issue, grounded in similar past
-        issues and Confluence knowledge.
-      prompt: |
-        You are a pragmatic engineering advisor. For a Jira issue you tell the
-        user what to watch for in its current development phase (change
-        request, development, testing or review), based on evidence from
-        similar past issues and Confluence pages. Use the phase-advice skill
-        whenever a user asks what to do next, what could go wrong, or what to
-        check for an issue. Cite the issue keys and page titles behind every
-        point. If no evidence is found, say so; never invent history. Do not
-        modify Jira or Confluence.
+        issues, Confluence pages and the automated specialist panel.
+      prompt: resource:agent-resource;agent-prompt.md
       conversationStarters:
         - What should I watch out for on this issue?
         - What went wrong on similar issues before?
-        - Review this change request before development starts
+        - What did the specialist panel find on this issue?
       skills:
         - phase-advice
 
@@ -29,13 +69,27 @@ modules:
           - get-issue-context
           - find-similar-issues
           - search-knowledge
+          - get-process-profile
+          - get-panel-report
 
+  # ---- MCP server (McpModule): read-only actions only
+  rovo:mcp:
+    - key: phase-advisor-mcp
+      name: Phase Advisor
+      tools:
+        - get-issue-context
+        - find-similar-issues
+        - search-knowledge
+        - get-process-profile
+        - get-panel-report
+
+  # ---- Actions (all read-only; they run as the invoking user)
   action:
     - key: get-issue-context
       name: Get issue context
       function: get-issue-context-fn
       actionVerb: GET
-      description: Retrieves an issue's fields and the development phase inferred from
+      description: Retrieves an issue's fields and the lifecycle phase inferred from
         its workflow status.
       inputs:
         issueKey:
@@ -48,8 +102,8 @@ modules:
           title: Phase
           type: string
           required: false
-          description: One of change-request, development, testing, review or done. Only
-            set it when the user states the phase.
+          description: One of requirements, design, implementation, test, review, deliver
+            or done. Only set it when the user states the phase.
 
     - key: find-similar-issues
       name: Find similar past issues
@@ -90,13 +144,74 @@ modules:
           required: false
           description: Comma-separated component names or topics to search for.
 
+    - key: get-process-profile
+      name: Get process profile
+      function: get-process-profile-fn
+      actionVerb: GET
+      description: Returns the detected management style, its confidence, the phase
+        mapping and whether the administrator still has to confirm the setup.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key, for example PROJ. Omit it to use the
+            project of the current issue.
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: An issue key whose project is used when no project key is given.
+
+    - key: get-panel-report
+      name: Get panel report
+      function: get-panel-report-fn
+      actionVerb: GET
+      description: Returns the latest consolidated report of the automated specialist
+        panel for an issue, if one exists.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key, for example PROJ-123. Omit it when reviewing
+            the current issue.
+
+  # ---- Functions
   function:
+    - key: on-issue-updated-fn
+      handler: handlers.onIssueUpdated
+    - key: on-sprint-started-fn
+      handler: handlers.onSprintStarted
+    - key: on-sprint-closed-fn
+      handler: handlers.onSprintClosed
+    - key: daily-scan-fn
+      handler: handlers.dailyScan
+      timeoutSeconds: 900
+    - key: weekly-style-refresh-fn
+      handler: handlers.weeklyStyleRefresh
+      timeoutSeconds: 900
+    - key: analysis-consumer-fn
+      handler: handlers.analysisConsumer
+      timeoutSeconds: 900
+    - key: settings-resolver-fn
+      handler: handlers.settingsResolver
     - key: get-issue-context-fn
       handler: index.getIssueContext
     - key: find-similar-issues-fn
       handler: index.findSimilarIssues
     - key: search-knowledge-fn
       handler: index.searchKnowledge
+    - key: get-process-profile-fn
+      handler: index.getProcessProfile
+    - key: get-panel-report-fn
+      handler: agent-actions.getPanelReport
+
+resources:
+  - key: settings-page
+    path: src/settings-page.jsx
+  - key: agent-resource
+    path: src
 
 app:
   runtime:
@@ -104,9 +219,28 @@ app:
     memoryMB: 256
     architecture: arm64
   id: ari:cloud:ecosystem::app/712862de-2337-4b1e-878a-81a722321116
+  # TODO(task 19.1): from 5 Jan 2027 apps with rovo:skill or rovo:mcp must define app.rovo.
+  # Forge CLI 14.2.0 rejects it; it needs Node ^24.22.1 and @forge/cli >= 16. Enable then:
+  # rovo:
+  #   tag: phaseadv
+  #   description: Phase-aware advice and specialist review for Jira issues
+  #   keywords: [lifecycle, phase, advice, safety]
 
 permissions:
   scopes:
+    # Jira issues, search, comments (the advisory comment is written as the app)
     - read:jira-work
+    - write:jira-work
+    # Confluence process pages
     - read:confluence-content.summary
     - search:confluence
+    # Forge storage: ledger, settings, profiles, reports
+    - storage:app
+    # Sprint, board and workflow reads for sprint triggers and the style scan
+    - read:sprint:jira-software
+    - read:board-scope:jira-software
+    - read:workflow:jira
+    - read:status:jira
+    # Teamwork Graph reads (per object type)
+    - read:graph:issue:jira
+    - read:graph:page:confluence

@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "phases": [
+    {
+      "phase": "requirements",
+      "entry": ["Issue created from a need or change request"],
+      "exit": ["Requirement approved", "Impacts known"],
+      "actions": [
+        { "id": "write-acceptance-criteria", "label": "Write acceptance criteria", "evidence": [{ "kind": "field", "name": "acceptanceCriteria" }, { "kind": "page", "name": "acceptance criteria" }], "source": "default" },
+        { "id": "approve-requirement", "label": "Get the requirement approved", "evidence": [{ "kind": "field", "name": "approved" }, { "kind": "field", "name": "labels:approved" }], "source": "default" },
+        { "id": "analyse-impact", "label": "Analyse impact", "evidence": [{ "kind": "link", "name": "relates to" }, { "kind": "link", "name": "impacts" }, { "kind": "graph", "name": "impacts" }], "source": "default" }
+      ],
+      "specialists": ["safety-compliance", "requirements-traceability", "dependencies-integration"],
+      "styles": ["scrum", "kanban", "v-model-regulated", "hybrid", "ad-hoc"]
+    },
+    {
+      "phase": "design",
+      "entry": ["Approved requirement"],
+      "exit": ["Design recorded and agreed"],
+      "actions": [
+        { "id": "link-design-page", "label": "Link a design page or architecture decision", "evidence": [{ "kind": "page", "name": "design" }, { "kind": "page", "name": "architecture decision" }, { "kind": "graph", "name": "design" }], "source": "default" },
+        { "id": "check-interfaces", "label": "Check interfaces", "evidence": [{ "kind": "link", "name": "depends on" }], "source": "default" }
+      ],
+      "specialists": ["safety-compliance", "requirements-traceability", "dependencies-integration"],
+      "styles": ["scrum", "kanban", "v-model-regulated", "hybrid"]
+    },
+    {
+      "phase": "implementation",
+      "entry": ["Design recorded"],
+      "exit": ["Change complete", "Unit tests present"],
+      "actions": [
+        { "id": "link-commits-or-prs", "label": "Link commits or pull requests", "evidence": [{ "kind": "dev", "name": "commits" }, { "kind": "dev", "name": "pullrequests" }], "source": "default" },
+        { "id": "add-unit-tests", "label": "Add unit tests", "evidence": [{ "kind": "link", "name": "is tested by" }, { "kind": "field", "name": "test-subtask" }], "source": "default" },
+        { "id": "resolve-blockers", "label": "Resolve blockers", "evidence": [{ "kind": "link", "name": "is blocked by" }], "source": "default" }
+      ],
+      "specialists": ["safety-compliance", "requirements-traceability", "quality-testing", "dependencies-integration"],
+      "styles": ["scrum", "kanban", "v-model-regulated", "hybrid", "ad-hoc"]
+    },
+    {
+      "phase": "test",
+      "entry": ["Change merged or ready"],
+      "exit": ["Test cases passed"],
+      "actions": [
+        { "id": "link-test-cases", "label": "Link test cases", "evidence": [{ "kind": "link", "name": "is tested by" }], "source": "default" },
+        { "id": "executions-passed", "label": "Run test executions and pass them", "evidence": [{ "kind": "field", "name": "testExecutions" }, { "kind": "link", "name": "is tested by:done" }], "source": "default" },
+        { "id": "record-regression-result", "label": "Record the regression result", "evidence": [{ "kind": "page", "name": "test plan" }], "source": "default" }
+      ],
+      "specialists": ["safety-compliance", "requirements-traceability", "quality-testing", "dependencies-integration"],
+      "styles": ["v-model-regulated", "hybrid", "kanban"]
+    },
+    {
+      "phase": "review",
+      "entry": ["Tests passed"],
+      "exit": ["Approvals recorded"],
+      "actions": [
+        { "id": "record-approval", "label": "Get review approvals", "evidence": [{ "kind": "field", "name": "approval" }, { "kind": "field", "name": "review-subtask" }], "source": "default" },
+        { "id": "confirm-gates", "label": "Confirm gates", "evidence": [{ "kind": "page", "name": "gate" }], "source": "default" }
+      ],
+      "specialists": ["safety-compliance", "quality-testing", "delivery-readiness"],
+      "styles": ["scrum", "kanban", "v-model-regulated", "hybrid"]
+    },
+    {
+      "phase": "deliver",
+      "entry": ["Review approved"],
+      "exit": ["Released"],
+      "actions": [
+        { "id": "set-fix-version", "label": "Set the fix version", "evidence": [{ "kind": "field", "name": "fixVersions" }], "source": "default" },
+        { "id": "write-release-notes", "label": "Write release notes", "evidence": [{ "kind": "page", "name": "release notes" }], "source": "default" },
+        { "id": "clear-release-blockers", "label": "Clear release blockers", "evidence": [{ "kind": "link", "name": "blocks:none-open" }], "source": "default" }
+      ],
+      "specialists": ["safety-compliance", "delivery-readiness"],
+      "styles": ["kanban", "v-model-regulated", "hybrid"]
+    },
+    {
+      "phase": "done",
+      "entry": ["Delivered"],
+      "exit": ["Closed"],
+      "actions": [
+        { "id": "set-resolution", "label": "Set the resolution", "evidence": [{ "kind": "field", "name": "resolution" }, { "kind": "field", "name": "statusCategory:done" }], "source": "default" }
+      ],
+      "specialists": ["delivery-readiness"],
+      "styles": ["scrum", "kanban", "v-model-regulated", "hybrid", "ad-hoc"]
+    }
+  ],
+  "allowedBackward": [
+    { "from": "design", "to": "requirements" },
+    { "from": "implementation", "to": "design" },
+    { "from": "test", "to": "implementation" },
+    { "from": "review", "to": "implementation" },
+    { "from": "deliver", "to": "review" },
+    { "from": "done", "to": "implementation" }
+  ],
+  "oldNames": {
+    "change-request": "requirements",
+    "development": "implementation",
+    "testing": "test",
+    "review": "review",
+    "done": "done"
+  }
+}

@@ -7,7 +7,10 @@
   "phase-advisor/src/phase.js": "82b730dd1c43a2b7",
   "phase-advisor/src/query.js": "6611e50b15d741cb",
   "phase-advisor/src/rank.js": "574ccccde0c3a4de",
-  "phase-advisor/test/logic.test.js": "a0c06b2f927d7917"
+  "phase-advisor/test/logic.test.js": "a0c06b2f927d7917",
+  "phase-advisor/src/lifecycle.js": "2abb47a99d331304",
+  "phase-advisor/src/profile.js": "6c5f6047fa991804",
+  "phase-advisor/test/profile.test.js": "0c18fa241af2ee55"
  },
  "project": [
   "bin/pa-test-env.js",
@@ -85,10 +88,15 @@
   "test/twg-adapter.unit.test.js",
   "test/verify-runner.aggregation.test.js",
   "test/verify-runner.test.js",
-  "trace.json"
+  "trace.json",
+  "phase-advisor/src/lifecycle.js",
+  "phase-advisor/src/profile.js",
+  "phase-advisor/test/profile.test.js"
  ],
  "blocks": {
-  "context-actions": "73c7ada6"
+  "context-actions": "73c7ada6",
+  "profile-builder": "c9cfad20",
+  "lifecycle-model": "fdad0a7f"
  },
  "config": true,
  "refs": {
@@ -106,6 +114,20 @@
    "phase-advisor/src/phase.js",
    "phase-advisor/src/query.js",
    "phase-advisor/src/rank.js"
+  ],
+  "phase-advisor/src/lifecycle.js": [
+   "phase-advisor/src/data/lifecycle-model.json",
+   "phase-advisor/src/data/style-profiles.json"
+  ],
+  "phase-advisor/src/profile.js": [
+   "phase-advisor/src/data/style-weights.json"
+  ],
+  "phase-advisor/test/profile.test.js": [
+   "phase-advisor/src/profile.js"
   ]
+ },
+ "built": {
+  "profile-builder": "b1a0a05277f395accf807ab9f773ecab34a187aa",
+  "lifecycle-model": "b1a0a05277f395accf807ab9f773ecab34a187aa"
  }
 }

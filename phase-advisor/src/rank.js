@@ -1,5 +1,7 @@
+// @doppel:begin block=context-actions req=R2 design=codegeist-phase-advisor/evidence
 const WEIGHTS = { component: 3, label: 2, keyword: 1, sameType: 1 };
 
+// @doppel:req R2 -- ranking is bounded, ordered and records why each issue matched
 /**
  * Scores candidate issues against the source issue and records why each one
  * matched, so the Agent can cite evidence instead of asserting similarity.
@@ -45,3 +47,4 @@ export function rankSimilarIssues(source, candidates, limit = 10) {
 function lowerSet(values = []) {
   return new Set(values.map((value) => String(value).toLowerCase()));
 }
+// @doppel:end block=context-actions

@@ -1,3 +1,4 @@
+// @doppel:begin block=context-actions req=R2,R8 design=codegeist-phase-advisor/evidence
 const STOP_WORDS = new Set([
   'about', 'after', 'again', 'also', 'and', 'are', 'because', 'been', 'before', 'being',
   'could', 'does', 'for', 'from', 'have', 'into', 'issue', 'make', 'need', 'not', 'should',
@@ -8,6 +9,7 @@ const STOP_WORDS = new Set([
 const MAX_KEYWORDS = 6;
 const MAX_LIST_ITEMS = 10;
 
+// @doppel:req R8 -- escape terms so they cannot break out of a JQL or CQL string
 /** Keeps letters, digits, spaces and hyphens so a term can never break out of a JQL/CQL string. */
 export function sanitizeTerm(value) {
   return String(value ?? '')
@@ -59,3 +61,46 @@ export function buildKnowledgeCql(terms) {
   const matches = clean.map((term) => `(title ~ "${term}" OR text ~ "${term}")`);
   return `type = page AND (${matches.join(' OR ')}) ORDER BY lastmodified DESC`;
 }
+
+// @doppel:req R2,R8 -- topic JQL: similar-issue query plus the topic's terms and link types, all escaped
+/**
+ * Like `buildSimilarIssuesJql`, but narrowed to a specialist topic. `topic` is an `evidenceSpec`:
+ * `{ jqlTerms, linkTypes }`. The topic's terms must match the summary or a label, and each link type
+ * must be present, so the result is a subset of what the unfiltered query finds. Returns null when
+ * there is nothing to match on.
+ */
+export function buildTopicJql(issue = {}, topic = {}) {
+  const terms = (topic.jqlTerms ?? []).map(sanitizeTerm).filter(Boolean).slice(0, MAX_KEYWORDS);
+  const linkTypes = (topic.linkTypes ?? []).map(sanitizeTerm).filter(Boolean).slice(0, MAX_LIST_ITEMS);
+  const base = buildSimilarIssuesJql(issue);
+  if (!base && !terms.length) return null;
+
+  const topicClauses = [
+    ...terms.map((term) => `summary ~ "${term}"`),
+    ...terms.map((term) => `labels = "${term.replace(/\s+/g, '-')}"`),
+  ];
+  const parts = ['statusCategory = Done'];
+  if (/^[A-Z][A-Z0-9_]+-\d+$/i.test(issue.issueKey ?? '')) parts.push(`key != "${issue.issueKey.toUpperCase()}"`);
+  if (base) {
+    // The similar-issues clauses, already parenthesised: "... AND (clauses) ORDER BY ..."
+    parts.push(base.slice(base.indexOf(' AND (') + 5, base.lastIndexOf(' ORDER BY')));
+  }
+  if (topicClauses.length) parts.push(`(${topicClauses.join(' OR ')})`);
+  if (linkTypes.length) parts.push(`issueLinkType in (${quoted(linkTypes)})`);
+  return `${parts.join(' AND ')} ORDER BY updated DESC`;
+}
+
+// @doppel:req R2,R8 -- topic CQL: the topic's terms plus profile terms, all escaped
+/** Builds a CQL query from a topic's `cqlTerms`, the issue's own terms and the process profile's terms. */
+export function buildTopicCql(issue = {}, topic = {}, profile = {}) {
+  const terms = [
+    ...(topic.cqlTerms ?? []),
+    ...(profile?.terms ?? []),
+    ...(issue.components ?? []),
+  ].map(sanitizeTerm).filter(Boolean);
+  const seen = new Set();
+  const unique = terms.filter((t) => !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase())).slice(0, MAX_KEYWORDS);
+  if (!(topic.cqlTerms ?? []).map(sanitizeTerm).some(Boolean)) return null;
+  return buildKnowledgeCql(unique);
+}
+// @doppel:end block=context-actions

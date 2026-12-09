@@ -5,16 +5,20 @@ import { inferPhase } from '../src/phase.js';
 import { buildKnowledgeCql, buildSimilarIssuesJql, extractKeywords, sanitizeTerm } from '../src/query.js';
 import { rankSimilarIssues } from '../src/rank.js';
 
+// @doppel:begin block=context-actions req=R1,R20 design=codegeist-phase-advisor/evidence
+// @doppel:req R1 -- status names map to the seven phases
 test('inferPhase maps common status names', () => {
   const cases = {
-    'To Do': 'change-request',
-    'Impact Analysis': 'change-request',
-    'In Progress': 'development',
-    'In Development': 'development',
-    'In Test': 'testing',
-    'QA Verification': 'testing',
+    'To Do': 'requirements',
+    'Impact Analysis': 'requirements',
+    'In Progress': 'implementation',
+    'In Development': 'implementation',
+    'In Test': 'test',
+    'QA Verification': 'test',
     'In Review': 'review',
     'Code Review': 'review',
+    'In Design': 'design',
+    'Ready for Release': 'deliver',
     Done: 'done',
     Closed: 'done',
   };
@@ -25,7 +29,7 @@ test('inferPhase maps common status names', () => {
 
 test('inferPhase falls back to the status category and marks it unsure', () => {
   const result = inferPhase({ statusName: 'Pending vendor', statusCategoryKey: 'indeterminate' });
-  assert.equal(result.phase, 'development');
+  assert.equal(result.phase, 'implementation');
   assert.equal(result.confident, false);
 });
 
@@ -34,10 +38,38 @@ test('inferPhase reports unknown rather than guessing', () => {
 });
 
 test('inferPhase honours a valid user override only', () => {
-  assert.equal(inferPhase({ statusName: 'To Do', override: 'testing' }).phase, 'testing');
-  assert.equal(inferPhase({ statusName: 'To Do', override: 'bogus' }).phase, 'change-request');
+  assert.equal(inferPhase({ statusName: 'To Do', override: 'test' }).phase, 'test');
+  assert.equal(inferPhase({ statusName: 'To Do', override: 'bogus' }).phase, 'requirements');
 });
 
+// @doppel:req R20 -- fixed order: override, profile map per issue type, name pattern, category, unknown
+test('inferPhase follows the fixed decision order and reports its source and layer', () => {
+  const profileMap = { byIssueType: { 'Test Case': { Ready: 'review' } }, statuses: { Parked: 'design' } };
+  const base = { statusName: 'Ready', statusCategoryKey: 'new', issueType: 'Test Case', profileMap };
+  assert.deepEqual(
+    (({ phase, source, layer }) => ({ phase, source, layer }))(inferPhase({ ...base, override: 'deliver' })),
+    { phase: 'deliver', source: 'override', layer: 'custom' },
+  );
+  assert.equal(inferPhase(base).source, 'profile-map');
+  assert.equal(inferPhase(base).phase, 'review');
+  assert.equal(inferPhase({ ...base, issueType: 'Story' }).source, 'status-category');
+  assert.equal(inferPhase({ ...base, profileMap: undefined, statusName: 'In Test' }).source, 'name-pattern');
+  assert.equal(inferPhase({ statusName: 'Parked', profileMap }).phase, 'design');
+  assert.equal(inferPhase({ statusName: 'Parking lot' }).source, 'unknown');
+});
+
+test('inferPhase maps old phase names in overrides and profile maps through LifecycleModel', () => {
+  assert.equal(inferPhase({ statusName: 'x', override: 'development' }).phase, 'implementation');
+  assert.equal(inferPhase({ statusName: 'Parked', profileMap: { statuses: { Parked: 'testing' } } }).phase, 'test');
+});
+
+test('inferPhase decides the issue layer from hierarchy, name or profile mapping', () => {
+  assert.equal(inferPhase({ statusName: 'To Do', hierarchyLevel: 1 }).layer, 'epic');
+  assert.equal(inferPhase({ statusName: 'To Do', issueType: 'Sub-task' }).layer, 'sub-task');
+  assert.equal(inferPhase({ statusName: 'To Do', issueType: 'Requirement' }).layer, 'custom');
+  assert.equal(inferPhase({ statusName: 'To Do', issueType: 'Requirement', layerMap: { Requirement: 'epic' } }).layer, 'epic');
+});
+// @doppel:end block=context-actions
 test('sanitizeTerm removes characters that could break out of a query string', () => {
   assert.equal(sanitizeTerm('NvM" OR project = X --'), 'NvM OR project X --');
   assert.equal(sanitizeTerm('a\\"b'), 'a b');
