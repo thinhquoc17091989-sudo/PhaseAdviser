@@ -1,0 +1,232 @@
+{
+  "note": "Dummy data for the Phase Advisor test environment. All names, pages and addresses are invented.",
+  "style": "hybrid",
+  "projectKey": "PAH",
+  "projectName": "PA-TEST Infotainment",
+  "projectType": "company",
+  "productDomain": "Vehicle infotainment system",
+  "issueTypes": ["Requirement", "Epic", "Story", "Task", "Bug", "Sub-task"],
+  "linkTypes": ["depends on"],
+  "workflow": {
+    "statuses": [
+      { "name": "Requirements", "phase": "requirements" },
+      { "name": "Design", "phase": "design" },
+      { "name": "In Progress", "phase": "implementation" },
+      { "name": "Testing", "phase": "test" },
+      { "name": "In Review", "phase": "review" },
+      { "name": "Ready for Release", "phase": "deliver" },
+      { "name": "Done", "phase": "done" }
+    ],
+    "gates": [
+      { "name": "requirement gate", "appliesTo": "Requirement", "from": "Requirements", "to": "Design", "checkPageRef": "page-review-gate-checklist" },
+      { "name": "epic gate", "appliesTo": "Epic", "from": "In Review", "to": "Ready for Release", "checkPageRef": "page-definition-of-done" }
+    ]
+  },
+  "board": {
+    "type": "scrum",
+    "sprints": [
+      { "name": "PA-TEST Infotainment Sprint 1", "state": "closed" },
+      { "name": "PA-TEST Infotainment Sprint 2", "state": "active" },
+      { "name": "PA-TEST Infotainment Sprint 3", "state": "future" }
+    ]
+  },
+  "versions": [
+    { "name": "Infotainment 2.0", "released": true },
+    { "name": "Infotainment 2.1", "released": false }
+  ],
+  "components": ["Head unit UI", "Bluetooth", "Navigation", "Media"],
+  "people": [
+    { "ref": "person-alex", "displayName": "Alex Example", "email": "alex.example@example.com" },
+    { "ref": "person-blake", "displayName": "Blake Sample", "email": "blake.sample@example.com" },
+    { "ref": "person-casey", "displayName": "Casey Demo", "email": "casey.demo@example.com" },
+    { "ref": "person-emery", "displayName": "Emery Test", "email": "emery.test@example.com" }
+  ],
+  "domainSpace": {
+    "keyConfig": "domainSpaceKeys.hybrid",
+    "title": "PA-TEST Infotainment Design",
+    "pages": [
+      {
+        "ref": "pahd-head-unit-architecture",
+        "title": "PA-TEST Head Unit Architecture",
+        "kind": "design",
+        "body": "DUMMY DATA. This page is invented test data. The head unit runs a UI layer, a media service, a navigation service and a Bluetooth service. The services talk through an internal message bus.",
+        "issueRefs": ["pah-req-1", "pah-epic-1", "pah-story-2"]
+      },
+      {
+        "ref": "pahd-vehicle-signals",
+        "title": "PA-TEST Vehicle Signals on the Head Unit",
+        "kind": "design",
+        "body": "DUMMY DATA. This page is invented test data. The head unit reads vehicle speed and brake status from the vehicle network and shows warnings in a fixed area of the screen.",
+        "issueRefs": ["pah-story-1"]
+      },
+      {
+        "ref": "pahd-bluetooth-pairing",
+        "title": "PA-TEST Bluetooth Pairing Flow",
+        "kind": "design",
+        "body": "DUMMY DATA. This page is invented test data. Pairing shows a six digit code on the screen and times out after sixty seconds. A retry starts a new code.",
+        "issueRefs": ["pah-epic-2", "pah-story-4"]
+      }
+    ]
+  },
+  "processPageLinks": [
+    { "pageRef": "page-review-gate-checklist", "issueRef": "pah-req-1" },
+    { "pageRef": "page-definition-of-done", "issueRef": "pah-story-2" },
+    { "pageRef": "page-design-decision-release-train", "issueRef": "pah-task-1" }
+  ],
+  "crossDomainLinks": [
+    { "type": "depends on", "fromRef": "pah-story-1", "toProject": "PAV", "toStyle": "vmodel", "toRef": "pav-if-1" }
+  ],
+  "issues": [
+    {
+      "ref": "pah-req-1",
+      "type": "Requirement",
+      "layer": "initiative",
+      "phase": "requirements",
+      "summary": "Head unit shall show vehicle warnings within one second",
+      "assignee": "person-alex",
+      "components": ["Head unit UI"],
+      "versions": ["Infotainment 2.1"],
+      "pageRefs": ["pahd-head-unit-architecture"],
+      "links": [],
+      "statusPath": ["Requirements"]
+    },
+    {
+      "ref": "pah-epic-1",
+      "type": "Epic",
+      "layer": "epic",
+      "phase": "design",
+      "summary": "Media and navigation home screen",
+      "parentRef": "pah-req-1",
+      "assignee": "person-alex",
+      "components": ["Head unit UI", "Media", "Navigation"],
+      "versions": ["Infotainment 2.1"],
+      "pageRefs": ["pahd-head-unit-architecture"],
+      "links": [],
+      "statusPath": ["Requirements", "Design"]
+    },
+    {
+      "ref": "pah-story-1",
+      "type": "Story",
+      "layer": "story",
+      "phase": "implementation",
+      "summary": "Show brake status warning from the brake ECU on the head unit",
+      "parentRef": "pah-epic-1",
+      "assignee": "person-blake",
+      "storyPoints": 5,
+      "sprint": "PA-TEST Infotainment Sprint 2",
+      "components": ["Head unit UI"],
+      "versions": ["Infotainment 2.1"],
+      "pageRefs": ["pahd-vehicle-signals"],
+      "links": [
+        { "type": "depends on", "toRef": "pav-if-1", "toProject": "PAV", "crossDomain": true }
+      ],
+      "statusPath": ["Requirements", "Design", "In Progress"]
+    },
+    {
+      "ref": "pah-story-2",
+      "type": "Story",
+      "layer": "story",
+      "phase": "test",
+      "summary": "Media source switcher between radio and streaming",
+      "parentRef": "pah-epic-1",
+      "assignee": "person-casey",
+      "storyPoints": 3,
+      "sprint": "PA-TEST Infotainment Sprint 2",
+      "components": ["Media"],
+      "versions": ["Infotainment 2.0"],
+      "pageRefs": ["pahd-head-unit-architecture"],
+      "links": [],
+      "statusPath": ["Requirements", "Design", "In Progress", "Testing"]
+    },
+    {
+      "ref": "pah-sub-1",
+      "type": "Sub-task",
+      "layer": "sub-task",
+      "phase": "test",
+      "summary": "Write the test script for switching media sources",
+      "parentRef": "pah-story-2",
+      "assignee": "person-casey",
+      "components": ["Media"],
+      "versions": ["Infotainment 2.0"],
+      "links": [],
+      "statusPath": ["Requirements", "Design", "In Progress", "Testing"]
+    },
+    {
+      "ref": "pah-story-3",
+      "type": "Story",
+      "layer": "story",
+      "phase": "review",
+      "summary": "Navigation route preview on the home screen",
+      "parentRef": "pah-epic-1",
+      "assignee": "person-blake",
+      "storyPoints": 3,
+      "sprint": "PA-TEST Infotainment Sprint 2",
+      "components": ["Navigation"],
+      "versions": ["Infotainment 2.0"],
+      "links": [],
+      "statusPath": ["Requirements", "Design", "In Progress", "Testing", "In Review"]
+    },
+    {
+      "ref": "pah-task-1",
+      "type": "Task",
+      "layer": "task",
+      "phase": "deliver",
+      "summary": "Package the head unit image for release 2.0",
+      "assignee": "person-emery",
+      "sprint": "PA-TEST Infotainment Sprint 1",
+      "components": ["Head unit UI"],
+      "versions": ["Infotainment 2.0"],
+      "links": [],
+      "statusPath": ["Requirements", "Design", "In Progress", "Testing", "In Review", "Ready for Release"]
+    },
+    {
+      "ref": "pah-bug-1",
+      "type": "Bug",
+      "layer": "bug",
+      "phase": "done",
+      "summary": "Volume resets to default after a restart",
+      "assignee": "person-blake",
+      "sprint": "PA-TEST Infotainment Sprint 1",
+      "components": ["Media"],
+      "versions": ["Infotainment 2.0"],
+      "links": [],
+      "statusPath": ["Requirements", "Design", "In Progress", "Testing", "In Review", "Ready for Release", "Done"]
+    },
+    {
+      "ref": "pah-epic-2",
+      "type": "Epic",
+      "layer": "epic",
+      "phase": "done",
+      "summary": "Bluetooth phone pairing",
+      "assignee": "person-alex",
+      "components": ["Bluetooth"],
+      "versions": ["Infotainment 2.1"],
+      "pageRefs": ["pahd-bluetooth-pairing"],
+      "links": [],
+      "statusPath": ["Requirements", "Design", "In Progress", "Testing", "In Review", "Ready for Release", "Done"],
+      "plantedProblem": {
+        "id": "parent-ahead",
+        "expectedFinding": "Parent epic is Done while its child story pah-story-4 is still open",
+        "expectedPhase": "done",
+        "expectedDepth": "Partial"
+      }
+    },
+    {
+      "ref": "pah-story-4",
+      "type": "Story",
+      "layer": "story",
+      "phase": "implementation",
+      "summary": "Retry pairing with a new code after a timeout",
+      "parentRef": "pah-epic-2",
+      "assignee": "person-blake",
+      "storyPoints": 2,
+      "sprint": "PA-TEST Infotainment Sprint 3",
+      "components": ["Bluetooth"],
+      "versions": ["Infotainment 2.1"],
+      "pageRefs": ["pahd-bluetooth-pairing"],
+      "links": [],
+      "statusPath": ["Requirements", "Design", "In Progress"]
+    }
+  ],
+  "expected": { "style": "Hybrid", "depth": "Partial" }
+}

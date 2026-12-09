@@ -1,0 +1,113 @@
+{
+  "styles": [
+    {
+      "style": "scrum",
+      "projectKey": "PAS",
+      "expectedStyle": "Scrum",
+      "expectedDepth": "Deep"
+    }
+  ],
+  "problems": [
+    {
+      "problemId": "missing-ac",
+      "style": "scrum",
+      "projectKey": "PAS",
+      "issueRef": "pas-story-missing-ac",
+      "issueKey": "PAS-10",
+      "finding": "Story in the active sprint has no acceptance criteria",
+      "phase": "requirements",
+      "depth": "Deep"
+    },
+    {
+      "problemId": "backward-move",
+      "style": "scrum",
+      "projectKey": "PAS",
+      "issueRef": "pas-story-backward-move",
+      "issueKey": "PAS-11",
+      "finding": "Status moved backward from Done to In Progress",
+      "phase": "implementation",
+      "depth": "Deep"
+    }
+  ],
+  "limitations": [
+    "PAS: issue type \"Requirement\" missing: using Story",
+    "PAS: issue type \"Safety Goal\" missing: using Story",
+    "PAS: issue type \"Test Case\" missing: using Bug",
+    "PAS: issue type \"Change Request\" missing: using Task",
+    "PAK: issue type \"Requirement\" missing: using Story",
+    "PAK: issue type \"Safety Goal\" missing: using Story",
+    "PAK: issue type \"Test Case\" missing: using Bug",
+    "PAK: issue type \"Change Request\" missing: using Task",
+    "link type \"is tested by\" missing: using Relates",
+    "link type \"implements\" missing: using Relates",
+    "link type \"derived from\" missing: using Relates",
+    "link type \"depends on\" missing: using Blocks",
+    "gated V-model workflow missing: using the default workflow",
+    "PAS: could not create version PA-TEST 1.0 (it may already exist)",
+    "PAS: could not create version PA-TEST 1.1 (it may already exist)",
+    "PAS: could not create component Authentication (it may already exist)",
+    "PAS: could not create component Accounts (it may already exist)",
+    "PAS: could not create component Payments (it may already exist)",
+    "PAS: could not create component Notifications (it may already exist)",
+    "PAS: the site rejects the estimate field on issues; not set",
+    "PAV: could not create version BrakeECU 1.0 (it may already exist)",
+    "PAV: could not create version BrakeECU 1.1 (it may already exist)",
+    "PAV: could not create component Pressure control (it may already exist)",
+    "PAV: could not create component Wheel speed monitoring (it may already exist)",
+    "PAV: could not create component Diagnostics (it may already exist)",
+    "PAV: could not create component CAN interface (it may already exist)",
+    "PAV: PAV-7 (pav-req-1, Requirement) cannot be a child of PAV-1 (pav-sg-1, Safety Goal): Safety Goal is not on a higher hierarchy level; created without parent, linked \"derived from\" instead",
+    "PAV: PAV-8 (pav-req-2, Requirement) cannot be a child of PAV-1 (pav-sg-1, Safety Goal): Safety Goal is not on a higher hierarchy level; created without parent, linked \"derived from\" instead",
+    "PAV: PAV-9 (pav-req-3, Requirement) cannot be a child of PAV-1 (pav-sg-1, Safety Goal): Safety Goal is not on a higher hierarchy level; created without parent, linked \"derived from\" instead",
+    "PAV: PAV-10 (pav-if-1, Requirement) cannot be a child of PAV-1 (pav-sg-1, Safety Goal): Safety Goal is not on a higher hierarchy level; created without parent, linked \"derived from\" instead",
+    "PAV: PAV-11 (pav-story-1, Story) cannot be a child of PAV-7 (pav-req-1, Requirement): Requirement is not on a higher hierarchy level; created without parent, linked \"implements\" instead",
+    "PAV-7: the project workflow rejected the move Requirements to Design (jira workitem transition exit 1)",
+    "PAV-8: the project workflow rejected the move Requirements to Design (jira workitem transition exit 1)",
+    "PAV-9: the project workflow rejected the move Requirements to Design (jira workitem transition exit 1)",
+    "PAV-10: the project workflow rejected the move Requirements to Design (jira workitem transition exit 1)",
+    "PAV-11: the project workflow rejected the move Requirements to Design (jira workitem transition exit 1)",
+    "PAV-12: the project workflow rejected the move Requirements to Design (jira workitem transition exit 1)",
+    "PAV-2: the project workflow rejected the move Requirements to Design (jira workitem transition exit 1)",
+    "PAV-3: the project workflow rejected the move Requirements to Design (jira workitem transition exit 1)",
+    "PAV-4: the project workflow rejected the move Requirements to Design (jira workitem transition exit 1)",
+    "PAV-5: the project workflow rejected the move Requirements to Design (jira workitem transition exit 1)",
+    "PAV-6: the project workflow rejected the move Requirements to Design (jira workitem transition exit 1)"
+  ],
+  "crossDomainLinks": [],
+  "fallbacks": {
+    "issueTypes": {},
+    "linkTypes": {
+      "is tested by": "Relates",
+      "implements": "Relates",
+      "derived from": "Relates",
+      "depends on": "Blocks"
+    },
+    "workflow": "default workflow",
+    "projects": {
+      "PAS": {
+        "issueTypes": {
+          "Requirement": "Story",
+          "Safety Goal": "Story",
+          "Test Case": "Bug",
+          "Change Request": "Task"
+        }
+      },
+      "PAK": {
+        "issueTypes": {
+          "Requirement": "Story",
+          "Safety Goal": "Story",
+          "Test Case": "Bug",
+          "Change Request": "Task"
+        }
+      },
+      "PAV": {
+        "issueTypes": {
+          "Requirement": "Requirement",
+          "Safety Goal": "Safety Goal",
+          "Test Case": "Test Case",
+          "Change Request": "Change request"
+        }
+      }
+    }
+  }
+}

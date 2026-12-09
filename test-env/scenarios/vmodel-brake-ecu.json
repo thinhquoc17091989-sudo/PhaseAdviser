@@ -1,0 +1,263 @@
+{
+  "note": "Dummy data for the Phase Advisor test environment. All names, pages and addresses are invented.",
+  "style": "vmodel",
+  "projectKey": "PAV",
+  "projectName": "PA-TEST Brake ECU",
+  "projectType": "company",
+  "productDomain": "Automotive brake ECU (ISO 26262, ASPICE)",
+  "issueTypes": ["Safety Goal", "Requirement", "Test Case", "Change Request", "Story", "Task", "Bug", "Sub-task"],
+  "linkTypes": ["is tested by", "implements", "derived from"],
+  "workflow": {
+    "statuses": [
+      { "name": "Requirements", "phase": "requirements" },
+      { "name": "Design", "phase": "design" },
+      { "name": "Implementation", "phase": "implementation" },
+      { "name": "Test", "phase": "test" },
+      { "name": "Review", "phase": "review" },
+      { "name": "Deliver", "phase": "deliver" },
+      { "name": "Done", "phase": "done" }
+    ],
+    "gates": [
+      { "from": "Requirements", "to": "Design", "checkPageRef": "page-review-gate-checklist" },
+      { "from": "Design", "to": "Implementation", "checkPageRef": "page-aspice" },
+      { "from": "Test", "to": "Review", "checkPageRef": "page-review-gate-checklist" },
+      { "from": "Review", "to": "Deliver", "checkPageRef": "page-iso-26262" }
+    ]
+  },
+  "board": { "type": "none", "sprints": [] },
+  "versions": [
+    { "name": "BrakeECU 1.0", "released": true },
+    { "name": "BrakeECU 1.1", "released": false }
+  ],
+  "components": ["Pressure control", "Wheel speed monitoring", "Diagnostics", "CAN interface"],
+  "people": [
+    { "ref": "person-alex", "displayName": "Alex Example", "email": "alex.example@example.com" },
+    { "ref": "person-blake", "displayName": "Blake Sample", "email": "blake.sample@example.com" },
+    { "ref": "person-casey", "displayName": "Casey Demo", "email": "casey.demo@example.com" },
+    { "ref": "person-drew", "displayName": "Drew Placeholder", "email": "drew.placeholder@example.com" }
+  ],
+  "domainSpace": {
+    "keyConfig": "domainSpaceKeys.vmodel",
+    "title": "PA-TEST Brake ECU Design",
+    "pages": [
+      {
+        "ref": "pavd-software-architecture",
+        "title": "PA-TEST Brake ECU Software Architecture",
+        "kind": "design",
+        "body": "DUMMY DATA. This page is invented test data. The brake ECU software has three layers: signal acquisition for wheel speed and pedal travel, a pressure controller, and a diagnostics service. A watchdog restarts the controller if a cycle is missed.",
+        "issueRefs": ["pav-sg-1", "pav-req-1", "pav-story-1"]
+      },
+      {
+        "ref": "pavd-can-interface",
+        "title": "PA-TEST Brake ECU CAN Interface Specification",
+        "kind": "design",
+        "body": "DUMMY DATA. This page is invented test data. The brake ECU sends vehicle speed and brake status on an invented CAN message every 20 ms. Consumers must treat a missing message for 100 ms as a fault.",
+        "issueRefs": ["pav-if-1"]
+      },
+      {
+        "ref": "pavd-pressure-controller",
+        "title": "PA-TEST Pressure Controller Design",
+        "kind": "design",
+        "body": "DUMMY DATA. This page is invented test data. The pressure controller uses a PI loop with a limit on the pressure step. The limit is changed only through a reviewed change request.",
+        "issueRefs": ["pav-story-1", "pav-cr-1", "pav-bug-1"]
+      }
+    ]
+  },
+  "processPageLinks": [
+    { "pageRef": "page-iso-26262", "issueRef": "pav-sg-1" },
+    { "pageRef": "page-aspice", "issueRef": "pav-req-1" },
+    { "pageRef": "page-review-gate-checklist", "issueRef": "pav-req-2" },
+    { "pageRef": "page-definition-of-done", "issueRef": "pav-req-2" },
+    { "pageRef": "page-design-decision-event-bus", "issueRef": "pav-if-1" }
+  ],
+  "issues": [
+    {
+      "ref": "pav-sg-1",
+      "type": "Safety Goal",
+      "layer": "initiative",
+      "phase": "requirements",
+      "summary": "Avoid unintended loss of braking torque",
+      "assignee": "person-drew",
+      "components": ["Pressure control"],
+      "versions": ["BrakeECU 1.0", "BrakeECU 1.1"],
+      "pageRefs": ["pavd-software-architecture"],
+      "links": [],
+      "statusPath": ["Requirements"]
+    },
+    {
+      "ref": "pav-req-1",
+      "type": "Requirement",
+      "layer": "epic",
+      "phase": "design",
+      "summary": "Brake pressure shall be applied within 150 ms of pedal input",
+      "parentRef": "pav-sg-1",
+      "assignee": "person-alex",
+      "components": ["Pressure control"],
+      "versions": ["BrakeECU 1.0"],
+      "pageRefs": ["pavd-software-architecture"],
+      "links": [
+        { "type": "derived from", "toRef": "pav-sg-1" },
+        { "type": "is tested by", "toRef": "pav-tc-1" }
+      ],
+      "statusPath": ["Requirements", "Design"]
+    },
+    {
+      "ref": "pav-req-2",
+      "type": "Requirement",
+      "layer": "epic",
+      "phase": "done",
+      "summary": "Wheel speed sensor readings shall be checked for plausibility",
+      "parentRef": "pav-sg-1",
+      "assignee": "person-alex",
+      "components": ["Wheel speed monitoring"],
+      "versions": ["BrakeECU 1.0"],
+      "links": [
+        { "type": "derived from", "toRef": "pav-sg-1" },
+        { "type": "is tested by", "toRef": "pav-tc-2" }
+      ],
+      "statusPath": ["Requirements", "Design", "Implementation", "Test", "Review", "Deliver", "Done"],
+      "plantedProblem": {
+        "id": "open-linked-test",
+        "expectedFinding": "Requirement is Done but its linked test case PAV test case pav-tc-2 is still open",
+        "expectedPhase": "done",
+        "expectedDepth": "Deep"
+      }
+    },
+    {
+      "ref": "pav-req-3",
+      "type": "Requirement",
+      "layer": "epic",
+      "phase": "test",
+      "summary": "The ECU shall store diagnostic fault codes in non-volatile memory",
+      "parentRef": "pav-sg-1",
+      "assignee": "person-blake",
+      "components": ["Diagnostics"],
+      "versions": ["BrakeECU 1.1"],
+      "links": [
+        { "type": "derived from", "toRef": "pav-sg-1" }
+      ],
+      "statusPath": ["Requirements", "Design", "Implementation", "Test"],
+      "plantedProblem": {
+        "id": "missing-trace",
+        "expectedFinding": "Requirement has no test case link (no 'is tested by' trace)",
+        "expectedPhase": "test",
+        "expectedDepth": "Deep"
+      }
+    },
+    {
+      "ref": "pav-if-1",
+      "type": "Requirement",
+      "layer": "epic",
+      "phase": "design",
+      "summary": "Brake ECU CAN interface shall publish vehicle speed and brake status",
+      "parentRef": "pav-sg-1",
+      "assignee": "person-alex",
+      "components": ["CAN interface"],
+      "versions": ["BrakeECU 1.1"],
+      "pageRefs": ["pavd-can-interface"],
+      "links": [
+        { "type": "derived from", "toRef": "pav-sg-1" }
+      ],
+      "statusPath": ["Requirements", "Design"],
+      "note": "Interface issue. The infotainment issue pah-story-1 in PAH depends on it (cross-domain link)."
+    },
+    {
+      "ref": "pav-story-1",
+      "type": "Story",
+      "layer": "story",
+      "phase": "implementation",
+      "summary": "Implement the pressure controller loop",
+      "parentRef": "pav-req-1",
+      "assignee": "person-blake",
+      "components": ["Pressure control"],
+      "versions": ["BrakeECU 1.0"],
+      "pageRefs": ["pavd-software-architecture", "pavd-pressure-controller"],
+      "links": [
+        { "type": "implements", "toRef": "pav-req-1" }
+      ],
+      "statusPath": ["Requirements", "Design", "Implementation"]
+    },
+    {
+      "ref": "pav-sub-1",
+      "type": "Sub-task",
+      "layer": "sub-task",
+      "phase": "implementation",
+      "summary": "Write unit tests for the pressure step limit",
+      "parentRef": "pav-story-1",
+      "assignee": "person-casey",
+      "components": ["Pressure control"],
+      "versions": ["BrakeECU 1.0"],
+      "links": [],
+      "statusPath": ["Requirements", "Design", "Implementation"]
+    },
+    {
+      "ref": "pav-tc-1",
+      "type": "Test Case",
+      "layer": "task",
+      "phase": "test",
+      "summary": "Verify pressure rise time after pedal input",
+      "assignee": "person-casey",
+      "components": ["Pressure control"],
+      "versions": ["BrakeECU 1.0"],
+      "links": [],
+      "statusPath": ["Requirements", "Design", "Implementation", "Test"]
+    },
+    {
+      "ref": "pav-tc-2",
+      "type": "Test Case",
+      "layer": "task",
+      "phase": "test",
+      "summary": "Verify plausibility check rejects a stuck wheel speed signal",
+      "assignee": "person-casey",
+      "components": ["Wheel speed monitoring"],
+      "versions": ["BrakeECU 1.0"],
+      "links": [],
+      "statusPath": ["Requirements", "Design", "Implementation", "Test"]
+    },
+    {
+      "ref": "pav-bug-1",
+      "type": "Bug",
+      "layer": "bug",
+      "phase": "review",
+      "summary": "Pressure overshoot at low temperature",
+      "assignee": "person-blake",
+      "components": ["Pressure control"],
+      "versions": ["BrakeECU 1.0"],
+      "pageRefs": ["pavd-pressure-controller"],
+      "links": [],
+      "statusPath": ["Requirements", "Design", "Implementation", "Test", "Review"]
+    },
+    {
+      "ref": "pav-cr-1",
+      "type": "Change Request",
+      "layer": "task",
+      "phase": "deliver",
+      "summary": "Lower the pressure step limit after the safety review",
+      "assignee": "person-drew",
+      "components": ["Pressure control"],
+      "versions": ["BrakeECU 1.1"],
+      "pageRefs": ["pavd-pressure-controller"],
+      "links": [],
+      "statusPath": ["Requirements", "Design", "Implementation", "Test", "Review", "Deliver"]
+    },
+    {
+      "ref": "pav-task-2",
+      "type": "Task",
+      "layer": "task",
+      "phase": "done",
+      "summary": "Calibrate the pedal travel sensor offset",
+      "assignee": "person-blake",
+      "components": ["Pressure control"],
+      "versions": ["BrakeECU 1.0"],
+      "links": [],
+      "statusPath": ["Requirements", "Design", "Implementation", "Done"],
+      "plantedProblem": {
+        "id": "skipped-phase",
+        "expectedFinding": "Status jumped from Implementation to Done and skipped Test and Review",
+        "expectedPhase": "done",
+        "expectedDepth": "Deep"
+      }
+    }
+  ],
+  "expected": { "style": "V-model / regulated", "depth": "Deep" }
+}

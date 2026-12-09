@@ -1,0 +1,13 @@
+{
+  "siteUrl": "https://one-atlas-ibep.atlassian.net",
+  "allowlist": ["https://one-atlas-ibep.atlassian.net"],
+  "styles": ["kanban", "vmodel", "scrum"],
+  "twgProfile": "default",
+  "spaceKey": "PATEST",
+  "projectKeys": { "scrum": "PAS", "kanban": "PAK", "vmodel": "PAV", "hybrid": "PAH", "adhoc": "PAA" },
+  "domainSpaceKeys": { "scrum": "PASD", "kanban": "PAKD", "vmodel": "PAVD", "hybrid": "PAHD", "adhoc": "PAAD" },
+  "graphWaitSeconds": 300,
+  "pollTimeoutSeconds": 600,
+  "resultsDir": "test-env/results",
+  "reportSource": "action"
+}

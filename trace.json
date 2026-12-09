@@ -1,0 +1,348 @@
+{
+  "cli": {
+    "id": "cli",
+    "req": [
+      "R105",
+      "R106",
+      "R109"
+    ],
+    "codePath": "src/cli.js",
+    "testPath": "test/cli.test.js",
+    "files": [
+      "src/cli.js",
+      "test/cli.test.js",
+      "test/styles.test.js"
+    ],
+    "hash": "d33c14ca"
+  },
+  "config-guard": {
+    "id": "config-guard",
+    "req": [
+      "R105",
+      "R107",
+      "R109",
+      "R111"
+    ],
+    "codePath": "src/config-guard.js",
+    "testPath": "test/config-guard.preflight.property.test.js",
+    "files": [
+      "src/config-guard.js",
+      "test/config-guard.preflight.property.test.js",
+      "test/config-guard.preflight.test.js",
+      "test/config-guard.property.test.js",
+      "test/config-guard.test.js",
+      "test/styles.test.js"
+    ],
+    "hash": "f85bb0f8"
+  },
+  "confluence-seeder": {
+    "id": "confluence-seeder",
+    "req": [
+      "R103",
+      "R105",
+      "R108",
+      "R110",
+      "R111"
+    ],
+    "codePath": "src/confluence-seeder.js",
+    "testPath": "test/confluence-seeder.test.js",
+    "files": [
+      "src/confluence-seeder.js",
+      "test/confluence-seeder.test.js",
+      "test/seeding.confluence.test.js"
+    ],
+    "hash": "023db984"
+  },
+  "expected-results": {
+    "id": "expected-results",
+    "req": [
+      "R102",
+      "R106",
+      "R111"
+    ],
+    "codePath": "src/expected-results.js",
+    "testPath": "test/expected-results.test.js",
+    "files": [
+      "src/expected-results.js",
+      "test/expected-results.test.js"
+    ],
+    "hash": "3141ff78"
+  },
+  "graph-checker": {
+    "id": "graph-checker",
+    "req": [
+      "R104",
+      "R107",
+      "R110",
+      "R111"
+    ],
+    "codePath": "src/graph-checker.js",
+    "testPath": "test/graph-checker.test.js",
+    "files": [
+      "src/graph-checker.js",
+      "test/graph-checker.test.js"
+    ],
+    "hash": "05ed5f3d"
+  },
+  "jira-seeder": {
+    "id": "jira-seeder",
+    "req": [
+      "R101",
+      "R102",
+      "R105",
+      "R108",
+      "R110",
+      "R111"
+    ],
+    "codePath": "src/jira-seeder.js",
+    "testPath": "test/jira-seeder.test.js",
+    "files": [
+      "src/jira-seeder.js",
+      "test/jira-seeder.test.js",
+      "test/seeding.hierarchy.test.js",
+      "test/seeding.jira.test.js"
+    ],
+    "hash": "4292f93d"
+  },
+  "ledger": {
+    "id": "ledger",
+    "req": [
+      "R105"
+    ],
+    "codePath": "src/ledger.js",
+    "testPath": "test/ledger.test.js",
+    "files": [
+      "src/ledger.js",
+      "test/ledger.test.js"
+    ],
+    "hash": "b6008df9"
+  },
+  "link-seeder": {
+    "id": "link-seeder",
+    "req": [
+      "R103",
+      "R104",
+      "R105",
+      "R110",
+      "R111"
+    ],
+    "codePath": "src/link-seeder.js",
+    "testPath": "test/link-seeder.test.js",
+    "files": [
+      "src/link-seeder.js",
+      "test/link-seeder.test.js",
+      "test/seeding.links.test.js"
+    ],
+    "hash": "8adf61a4"
+  },
+  "object-checker": {
+    "id": "object-checker",
+    "req": [
+      "R106",
+      "R110",
+      "R111"
+    ],
+    "codePath": "src/object-checker.js",
+    "testPath": "test/styles.test.js",
+    "files": [
+      "src/object-checker.js",
+      "test/styles.test.js"
+    ],
+    "hash": "c5776e46"
+  },
+  "output-poller": {
+    "id": "output-poller",
+    "req": [
+      "R109",
+      "R111"
+    ],
+    "codePath": "src/output-poller.js",
+    "testPath": "test/output-poller.test.js",
+    "files": [
+      "src/output-poller.js",
+      "test/output-poller.test.js"
+    ],
+    "hash": "8ed7002e"
+  },
+  "report-comparer": {
+    "id": "report-comparer",
+    "req": [
+      "R106"
+    ],
+    "codePath": "src/report-comparer.js",
+    "testPath": "test/report-comparer.cases.test.js",
+    "files": [
+      "src/report-comparer.js",
+      "test/report-comparer.cases.test.js",
+      "test/report-comparer.test.js"
+    ],
+    "hash": "aba23b7a"
+  },
+  "report-writer": {
+    "id": "report-writer",
+    "req": [
+      "R109",
+      "R111"
+    ],
+    "codePath": "src/report-writer.js",
+    "testPath": "test/report-writer.test.js",
+    "files": [
+      "src/report-writer.js",
+      "test/report-writer.test.js"
+    ],
+    "hash": "12c439ea"
+  },
+  "reset-tool": {
+    "id": "reset-tool",
+    "req": [
+      "R105",
+      "R111"
+    ],
+    "codePath": "src/reset-tool.js",
+    "testPath": "test/reset-tool.test.js",
+    "files": [
+      "src/reset-tool.js",
+      "test/reset-tool.test.js"
+    ],
+    "hash": "590562e2"
+  },
+  "results-store": {
+    "id": "results-store",
+    "req": [
+      "R109"
+    ],
+    "codePath": "src/results-store.js",
+    "testPath": "test/results-store.test.js",
+    "files": [
+      "src/results-store.js",
+      "test/results-store.test.js"
+    ],
+    "hash": "921f3b50"
+  },
+  "run-log": {
+    "id": "run-log",
+    "req": [
+      "R109"
+    ],
+    "codePath": "src/run-log.js",
+    "testPath": "test/run-log.test.js",
+    "files": [
+      "src/run-log.js",
+      "test/run-log.test.js"
+    ],
+    "hash": "d9fd7aef"
+  },
+  "run-orchestrator": {
+    "id": "run-orchestrator",
+    "req": [
+      "R109"
+    ],
+    "codePath": "src/run-orchestrator.js",
+    "testPath": "test/run-orchestrator.steps.test.js",
+    "files": [
+      "src/run-orchestrator.js",
+      "test/run-orchestrator.steps.test.js",
+      "test/run-orchestrator.test.js"
+    ],
+    "hash": "e82c62d7"
+  },
+  "scenario-files": {
+    "id": "scenario-files",
+    "req": [
+      "R101",
+      "R102",
+      "R103",
+      "R108",
+      "R109",
+      "R110"
+    ],
+    "codePath": "src/scenario-files.js",
+    "testPath": "test/scenario-files.test.js",
+    "files": [
+      "src/scenario-files.js",
+      "test/scenario-files.test.js"
+    ],
+    "hash": "970b5f4f"
+  },
+  "scenario-planner": {
+    "id": "scenario-planner",
+    "req": [
+      "R101",
+      "R102",
+      "R103",
+      "R105",
+      "R110"
+    ],
+    "codePath": "src/scenario-planner.js",
+    "testPath": "test/scenario-planner.test.js",
+    "files": [
+      "src/scenario-planner.js",
+      "test/scenario-planner.test.js"
+    ],
+    "hash": "18ad4e52"
+  },
+  "seed-runner": {
+    "id": "seed-runner",
+    "req": [
+      "R101",
+      "R102",
+      "R105",
+      "R111"
+    ],
+    "codePath": "src/seed-runner.js",
+    "testPath": "test/seed-runner.test.js",
+    "files": [
+      "src/seed-runner.js",
+      "test/seed-runner.test.js"
+    ],
+    "hash": "d9dadd5d"
+  },
+  "transition-driver": {
+    "id": "transition-driver",
+    "req": [
+      "R102",
+      "R109",
+      "R111"
+    ],
+    "codePath": "src/transition-driver.js",
+    "testPath": "test/transition-driver.test.js",
+    "files": [
+      "src/transition-driver.js",
+      "test/transition-driver.test.js"
+    ],
+    "hash": "fab3e733"
+  },
+  "twg-adapter": {
+    "id": "twg-adapter",
+    "req": [
+      "R105",
+      "R109",
+      "R111"
+    ],
+    "codePath": "src/twg-adapter.js",
+    "testPath": "test/twg-adapter.property.test.js",
+    "files": [
+      "src/twg-adapter.js",
+      "test/twg-adapter.property.test.js",
+      "test/twg-adapter.unit.test.js"
+    ],
+    "hash": "2aaa41b0"
+  },
+  "verify-runner": {
+    "id": "verify-runner",
+    "req": [
+      "R104",
+      "R106",
+      "R109"
+    ],
+    "codePath": "src/verify-runner.js",
+    "testPath": "test/styles.test.js",
+    "files": [
+      "src/verify-runner.js",
+      "test/styles.test.js",
+      "test/verify-runner.aggregation.test.js",
+      "test/verify-runner.test.js"
+    ],
+    "hash": "b7e5092d"
+  }
+}

@@ -1,46 +1,46 @@
 {
-  "@stub:twg-adapter>jira-api": {
+  "@arranged-by-engine": {
     "x": 0,
     "y": 0
   },
-  "@stub:twg-adapter>verification": {
+  "@stub:run-control>verification": {
     "x": 0,
     "y": 0
   },
-  "confluence-api": {
-    "x": 897,
-    "y": 906
+  "@stub:seeding>jira-api": {
+    "x": 0,
+    "y": 0
+  },
+  "@stub:verification>run-control": {
+    "x": 0,
+    "y": 0
   },
   "jira-api": {
-    "x": 486.85,
-    "y": 906
+    "x": 343,
+    "y": 1154
   },
   "operator": {
-    "x": 320,
+    "x": 837,
     "y": 12
   },
   "phase-advisor": {
     "x": 86,
-    "y": 906
+    "y": 934
   },
   "run-control": {
-    "x": 320,
+    "x": 837,
     "y": 246
   },
   "seeding": {
-    "x": 672,
+    "x": 630.5,
     "y": 480
   },
-  "teamwork-graph": {
-    "x": 276.7,
-    "y": 906
-  },
   "twg-adapter": {
-    "x": 1011,
-    "y": 1126
+    "x": 673,
+    "y": 934
   },
   "verification": {
-    "x": 320,
-    "y": 686
+    "x": 369,
+    "y": 728
   }
 }

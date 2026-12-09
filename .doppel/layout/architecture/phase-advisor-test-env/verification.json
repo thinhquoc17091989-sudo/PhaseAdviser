@@ -1,0 +1,58 @@
+{
+  "@arranged-by-engine": {
+    "x": 0,
+    "y": 0
+  },
+  "@stub:graph-checker>verify-runner": {
+    "x": 0,
+    "y": 0
+  },
+  "@stub:object-checker>verify-runner": {
+    "x": 0,
+    "y": 0
+  },
+  "@stub:verify-runner>expected-results": {
+    "x": 0,
+    "y": 0
+  },
+  "@stub:verify-runner>graph-checker": {
+    "x": 0,
+    "y": 0
+  },
+  "@stub:verify-runner>object-checker": {
+    "x": 0,
+    "y": 0
+  },
+  "confluence-api": {
+    "x": 880,
+    "y": 701
+  },
+  "expected-results": {
+    "x": 385,
+    "y": 267
+  },
+  "graph-checker": {
+    "x": 385,
+    "y": 500
+  },
+  "object-checker": {
+    "x": 385,
+    "y": 701
+  },
+  "output-poller": {
+    "x": 880,
+    "y": 336
+  },
+  "report-comparer": {
+    "x": 880,
+    "y": 58
+  },
+  "teamwork-graph": {
+    "x": 880,
+    "y": 522
+  },
+  "verify-runner": {
+    "x": 385,
+    "y": 143
+  }
+}

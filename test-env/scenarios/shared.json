@@ -1,0 +1,49 @@
+{
+  "note": "Dummy data for the Phase Advisor test environment. All names, pages and addresses are invented.",
+  "processSpace": { "keyConfig": "spaceKey", "title": "PA-TEST Process_Space" },
+  "pages": [
+    {
+      "ref": "page-definition-of-done",
+      "title": "PA-TEST Definition of Done",
+      "kind": "definition-of-done",
+      "body": "DUMMY DATA. This page is invented test data for the Phase Advisor test environment. A work item is done when: acceptance criteria are met, code is reviewed, tests pass, documentation is updated and the product owner has accepted the result."
+    },
+    {
+      "ref": "page-review-gate-checklist",
+      "title": "PA-TEST Review Gate Checklist",
+      "kind": "review-gate-checklist",
+      "body": "DUMMY DATA. This page is invented test data. Before a work item leaves a phase, check: requirement reviewed, design reviewed, test cases linked, open findings closed, approver named. A phase may not be skipped."
+    },
+    {
+      "ref": "page-iso-26262",
+      "title": "PA-TEST ISO 26262 Functional Safety Process",
+      "kind": "standard",
+      "body": "DUMMY DATA. This page is invented test data and not the standard. It summarises an invented safety process: hazard analysis, safety goal, safety requirement, design, implementation, verification and validation, each with a review gate."
+    },
+    {
+      "ref": "page-aspice",
+      "title": "PA-TEST ASPICE Process Reference",
+      "kind": "standard",
+      "body": "DUMMY DATA. This page is invented test data and not the ASPICE model. It describes an invented V-model: requirements elicitation, system design, software design, construction, unit verification, integration test and qualification test, with bidirectional traceability."
+    },
+    {
+      "ref": "page-design-decision-event-bus",
+      "title": "PA-TEST Design Decision: Event bus for status changes",
+      "kind": "design-decision",
+      "body": "DUMMY DATA. This page is invented test data. Decision: services publish status changes to a shared event bus. Alternatives considered: direct calls and polling. Consequence: consumers must tolerate delayed and repeated events."
+    },
+    {
+      "ref": "page-design-decision-release-train",
+      "title": "PA-TEST Design Decision: Fixed release train",
+      "kind": "design-decision",
+      "body": "DUMMY DATA. This page is invented test data. Decision: releases leave on a fixed four-week train. Alternatives considered: release on demand. Consequence: late items wait for the next train."
+    }
+  ],
+  "people": [
+    { "ref": "person-alex", "displayName": "Alex Example", "email": "alex.example@example.com", "role": "product owner" },
+    { "ref": "person-blake", "displayName": "Blake Sample", "email": "blake.sample@example.com", "role": "developer" },
+    { "ref": "person-casey", "displayName": "Casey Demo", "email": "casey.demo@example.com", "role": "tester" },
+    { "ref": "person-drew", "displayName": "Drew Placeholder", "email": "drew.placeholder@example.com", "role": "safety engineer" },
+    { "ref": "person-emery", "displayName": "Emery Test", "email": "emery.test@example.com", "role": "scrum master" }
+  ]
+}

@@ -24,3 +24,10 @@ weather-try/
 .github/.pmind/
 node_modules/
 samples/
+
+# Phase Advisor test environment: ledger and run results (the latest sample stays)
+test-env/ledger.json
+test-env/.ledger*.json
+test-env/results/*
+!test-env/results/latest.md
+!test-env/results/latest.json

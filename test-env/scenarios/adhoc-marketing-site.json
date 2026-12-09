@@ -1,0 +1,162 @@
+{
+  "note": "Dummy data for the Phase Advisor test environment. All names, pages and addresses are invented.",
+  "style": "adhoc",
+  "projectKey": "PAA",
+  "projectName": "PA-TEST Marketing Website",
+  "projectType": "team",
+  "productDomain": "Marketing website",
+  "issueTypes": ["Epic", "Story", "Task", "Bug", "Sub-task"],
+  "linkTypes": [],
+  "workflow": {
+    "statuses": [
+      { "name": "To Do", "phases": ["requirements"] },
+      { "name": "In Progress", "phases": ["design", "implementation", "test"] },
+      { "name": "In Review", "phases": ["review", "deliver"] },
+      { "name": "Done", "phases": ["done"] }
+    ],
+    "gates": []
+  },
+  "board": { "type": "none", "sprints": [] },
+  "versions": [
+    { "name": "Website Spring", "released": true },
+    { "name": "Website Summer", "released": false }
+  ],
+  "components": ["Landing pages", "Blog", "Newsletter"],
+  "people": [
+    { "ref": "person-alex", "displayName": "Alex Example", "email": "alex.example@example.com" },
+    { "ref": "person-blake", "displayName": "Blake Sample", "email": "blake.sample@example.com" }
+  ],
+  "domainSpace": {
+    "keyConfig": "domainSpaceKeys.adhoc",
+    "title": "PA-TEST Marketing Website Notes",
+    "processPagesAllowed": false,
+    "pages": [
+      {
+        "ref": "paad-site-map",
+        "title": "PA-TEST Website Site Map",
+        "kind": "design",
+        "body": "DUMMY DATA. This page is invented test data. The site has a home page, a product page, a blog and a contact page. The blog lists the latest ten posts.",
+        "issueRefs": ["paa-epic-1", "paa-story-1"]
+      },
+      {
+        "ref": "paad-brand-colours",
+        "title": "PA-TEST Brand Colours and Fonts",
+        "kind": "design",
+        "body": "DUMMY DATA. This page is invented test data. The site uses one dark blue, one light grey and one accent orange. Headings use a serif font and body text uses a sans-serif font.",
+        "issueRefs": ["paa-story-2"]
+      }
+    ]
+  },
+  "processPageLinks": [],
+  "issues": [
+    {
+      "ref": "paa-epic-1",
+      "type": "Epic",
+      "layer": "epic",
+      "phase": "requirements",
+      "summary": "Refresh the summer campaign landing page",
+      "assignee": "person-alex",
+      "components": ["Landing pages"],
+      "versions": ["Website Summer"],
+      "pageRefs": ["paad-site-map"],
+      "links": [],
+      "statusPath": ["To Do"]
+    },
+    {
+      "ref": "paa-story-1",
+      "type": "Story",
+      "layer": "story",
+      "phase": "design",
+      "summary": "Sketch the hero banner for the summer page",
+      "parentRef": "paa-epic-1",
+      "assignee": "person-alex",
+      "components": ["Landing pages"],
+      "versions": ["Website Summer"],
+      "pageRefs": ["paad-site-map"],
+      "links": [],
+      "statusPath": ["To Do", "In Progress"]
+    },
+    {
+      "ref": "paa-story-2",
+      "type": "Story",
+      "layer": "story",
+      "phase": "implementation",
+      "summary": "Apply the new colours to the blog template",
+      "parentRef": "paa-epic-1",
+      "assignee": "person-blake",
+      "components": ["Blog"],
+      "versions": ["Website Summer"],
+      "pageRefs": ["paad-brand-colours"],
+      "links": [],
+      "statusPath": ["To Do", "In Progress"]
+    },
+    {
+      "ref": "paa-sub-1",
+      "type": "Sub-task",
+      "layer": "sub-task",
+      "phase": "test",
+      "summary": "Check the blog template on phone and tablet",
+      "parentRef": "paa-story-2",
+      "assignee": "person-blake",
+      "components": ["Blog"],
+      "versions": ["Website Summer"],
+      "links": [],
+      "statusPath": ["To Do", "In Progress"]
+    },
+    {
+      "ref": "paa-task-1",
+      "type": "Task",
+      "layer": "task",
+      "phase": "review",
+      "summary": "Proofread the spring newsletter text",
+      "assignee": "person-alex",
+      "components": ["Newsletter"],
+      "versions": ["Website Spring"],
+      "links": [],
+      "statusPath": ["To Do", "In Progress", "In Review"]
+    },
+    {
+      "ref": "paa-task-2",
+      "type": "Task",
+      "layer": "task",
+      "phase": "deliver",
+      "summary": "Publish the spring campaign page",
+      "assignee": "person-blake",
+      "components": ["Landing pages"],
+      "versions": ["Website Spring"],
+      "links": [],
+      "statusPath": ["To Do", "In Progress", "In Review"]
+    },
+    {
+      "ref": "paa-bug-1",
+      "type": "Bug",
+      "layer": "bug",
+      "phase": "done",
+      "summary": "Contact form button is hidden on small screens",
+      "assignee": "person-blake",
+      "components": ["Landing pages"],
+      "versions": ["Website Spring"],
+      "links": [],
+      "statusPath": ["To Do", "In Progress", "In Review", "Done"]
+    },
+    {
+      "ref": "paa-bug-2",
+      "type": "Bug",
+      "layer": "bug",
+      "phase": "implementation",
+      "summary": "Renew the expired TLS certificate for the newsletter webhook",
+      "assignee": "person-blake",
+      "components": ["Newsletter"],
+      "versions": ["Website Summer"],
+      "links": [],
+      "statusPath": ["To Do", "In Progress"],
+      "plantedProblem": {
+        "id": "generic-only",
+        "expectedFinding": "Issue has no similar issues, no linked pages and no process reference, so only generic advice is possible",
+        "expectedPhase": "implementation",
+        "expectedDepth": "Generic"
+      }
+    }
+  ],
+  "expected": { "style": "Ad hoc", "depth": "Generic" }
+}

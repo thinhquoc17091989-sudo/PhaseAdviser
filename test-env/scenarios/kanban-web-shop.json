@@ -1,0 +1,249 @@
+{
+  "note": "DUMMY DATA. Invented Kanban scenario for the Phase Advisor test environment. Every name, page and address is invented.",
+  "style": "kanban",
+  "projectKey": "PAK",
+  "projectName": "PA-TEST Web Shop Operations (Kanban)",
+  "projectType": "team",
+  "domain": {
+    "name": "Web shop operations",
+    "summary": "An invented online shop: catalogue, checkout, order fulfilment and customer support tooling.",
+    "spaceKeyConfig": "domainSpaceKeys.kanban",
+    "spaceTitle": "PA-TEST Web Shop Design"
+  },
+  "issueTypes": ["Epic", "Task", "Bug", "Subtask"],
+  "linkTypes": ["Relates", "Blocks"],
+  "workflow": {
+    "statuses": [
+      { "name": "Backlog", "category": "new", "phase": "requirements" },
+      { "name": "Selected", "category": "new", "phase": "design" },
+      { "name": "In Progress", "category": "indeterminate", "phase": "implementation" },
+      { "name": "Testing", "category": "indeterminate", "phase": "test" },
+      { "name": "In Review", "category": "indeterminate", "phase": "review" },
+      { "name": "Ready to Ship", "category": "indeterminate", "phase": "deliver" },
+      { "name": "Done", "category": "done", "phase": "done" }
+    ],
+    "gates": []
+  },
+  "board": {
+    "type": "kanban",
+    "wipLimits": { "In Progress": 5 },
+    "sprints": []
+  },
+  "versions": [
+    { "ref": "version-2024-10", "name": "PA-TEST Shop 2024.10", "released": true },
+    { "ref": "version-2024-11", "name": "PA-TEST Shop 2024.11", "released": false }
+  ],
+  "components": ["Catalogue", "Checkout", "Fulfilment", "Support tools"],
+  "people": [
+    { "ref": "person-alex", "role": "product owner", "email": "alex.example@example.com" },
+    { "ref": "person-blake", "role": "developer", "email": "blake.sample@example.com" },
+    { "ref": "person-casey", "role": "tester", "email": "casey.demo@example.com" }
+  ],
+  "pages": [
+    {
+      "ref": "pak-page-checkout-design",
+      "title": "PA-TEST Web Shop Checkout Design",
+      "kind": "design",
+      "body": "DUMMY DATA. Invented design page for the web shop checkout. The cart service calls the payment provider and then creates the order. Failed payments keep the cart.",
+      "issueRefs": ["pak-epic-checkout", "pak-task-payment-retry"]
+    },
+    {
+      "ref": "pak-page-fulfilment-design",
+      "title": "PA-TEST Order Fulfilment Design",
+      "kind": "design",
+      "body": "DUMMY DATA. Invented design page. Paid orders go to the warehouse queue, are picked, packed and handed to the carrier.",
+      "issueRefs": ["pak-epic-fulfilment", "pak-task-label-printing"]
+    }
+  ],
+  "issues": [
+    {
+      "ref": "pak-epic-checkout",
+      "type": "Epic",
+      "layer": "epic",
+      "phase": "implementation",
+      "summary": "Faster and safer checkout",
+      "description": "Epic for checkout improvements: payment retry, address validation and guest checkout.",
+      "assignee": "person-alex",
+      "components": ["Checkout"],
+      "versions": ["version-2024-11"],
+      "statusPath": ["Backlog", "Selected", "In Progress"],
+      "links": [],
+      "pageRefs": ["pak-page-checkout-design"]
+    },
+    {
+      "ref": "pak-epic-fulfilment",
+      "type": "Epic",
+      "layer": "epic",
+      "phase": "design",
+      "summary": "Order fulfilment automation",
+      "description": "Epic for warehouse queue, label printing and carrier tracking.",
+      "assignee": "person-alex",
+      "components": ["Fulfilment"],
+      "versions": ["version-2024-11"],
+      "statusPath": ["Backlog", "Selected"],
+      "links": [],
+      "pageRefs": ["pak-page-fulfilment-design"]
+    },
+    {
+      "ref": "pak-task-coupon-needs",
+      "type": "Task",
+      "layer": "task",
+      "phase": "requirements",
+      "summary": "Collect requirements for discount coupons",
+      "description": "Talk to marketing and list the coupon rules. Done when the rules are written down.",
+      "assignee": "person-alex",
+      "components": ["Checkout"],
+      "versions": ["version-2024-11"],
+      "statusPath": ["Backlog"],
+      "links": [],
+      "pageRefs": []
+    },
+    {
+      "ref": "pak-task-label-printing",
+      "type": "Task",
+      "layer": "task",
+      "phase": "design",
+      "summary": "Design shipping label printing",
+      "description": "Choose label format and printer interface. Done when the design page is agreed.",
+      "parentRef": "pak-epic-fulfilment",
+      "assignee": "person-blake",
+      "components": ["Fulfilment"],
+      "versions": ["version-2024-11"],
+      "statusPath": ["Backlog", "Selected"],
+      "links": [],
+      "pageRefs": ["pak-page-fulfilment-design"]
+    },
+    {
+      "ref": "pak-task-payment-retry",
+      "type": "Task",
+      "layer": "task",
+      "phase": "implementation",
+      "summary": "Retry a failed card payment once",
+      "description": "Retry the payment once after a provider timeout. Done when a timeout leads to exactly one retry and no double charge.",
+      "parentRef": "pak-epic-checkout",
+      "assignee": "person-blake",
+      "components": ["Checkout"],
+      "versions": ["version-2024-11"],
+      "statusPath": ["Backlog", "Selected", "In Progress"],
+      "links": [],
+      "pageRefs": ["pak-page-checkout-design"]
+    },
+    {
+      "ref": "pak-task-address-test",
+      "type": "Task",
+      "layer": "task",
+      "phase": "test",
+      "summary": "Test address validation for six countries",
+      "description": "Run the validation test list for six countries. Done when all cases pass.",
+      "parentRef": "pak-epic-checkout",
+      "assignee": "person-casey",
+      "components": ["Checkout"],
+      "versions": ["version-2024-10"],
+      "statusPath": ["Backlog", "Selected", "In Progress", "Testing"],
+      "links": [],
+      "pageRefs": []
+    },
+    {
+      "ref": "pak-task-review-search",
+      "type": "Task",
+      "layer": "task",
+      "phase": "review",
+      "summary": "Review catalogue search ranking change",
+      "description": "Peer review of the search ranking change. Done when the reviewer approves.",
+      "assignee": "person-blake",
+      "components": ["Catalogue"],
+      "versions": ["version-2024-10"],
+      "statusPath": ["Backlog", "Selected", "In Progress", "Testing", "In Review"],
+      "links": [],
+      "pageRefs": []
+    },
+    {
+      "ref": "pak-task-deliver-banner",
+      "type": "Task",
+      "layer": "task",
+      "phase": "deliver",
+      "summary": "Ship the seasonal banner",
+      "description": "Deploy the seasonal banner to production. Done when it is visible on the shop front page.",
+      "assignee": "person-blake",
+      "components": ["Catalogue"],
+      "versions": ["version-2024-10"],
+      "statusPath": ["Backlog", "Selected", "In Progress", "Testing", "In Review", "Ready to Ship"],
+      "links": [],
+      "pageRefs": []
+    },
+    {
+      "ref": "pak-task-done-sitemap",
+      "type": "Task",
+      "layer": "task",
+      "phase": "done",
+      "summary": "Fix the product sitemap export",
+      "description": "Export all product pages in the sitemap. Done when the sitemap lists every active product.",
+      "assignee": "person-blake",
+      "components": ["Catalogue"],
+      "versions": ["version-2024-10"],
+      "statusPath": ["Backlog", "Selected", "In Progress", "Testing", "In Review", "Ready to Ship", "Done"],
+      "links": [],
+      "pageRefs": []
+    },
+    {
+      "ref": "pak-subtask-retry-unit-tests",
+      "type": "Subtask",
+      "layer": "sub-task",
+      "phase": "implementation",
+      "summary": "Unit tests for the payment retry",
+      "description": "Write unit tests for the retry rule. Done when timeout, success and double-charge cases pass.",
+      "parentRef": "pak-task-payment-retry",
+      "assignee": "person-casey",
+      "components": ["Checkout"],
+      "versions": ["version-2024-11"],
+      "statusPath": ["Backlog", "Selected", "In Progress"],
+      "links": [],
+      "pageRefs": []
+    },
+    {
+      "ref": "pak-task-resolution-early",
+      "type": "Task",
+      "layer": "task",
+      "phase": "implementation",
+      "summary": "Update stock count after a return",
+      "description": "Add returned items back to stock. Done when a return increases the stock count once. The resolution field was set while the item was still open.",
+      "assignee": "person-blake",
+      "components": ["Fulfilment"],
+      "versions": ["version-2024-11"],
+      "statusPath": ["Backlog", "Selected", "In Progress"],
+      "resolution": "Done",
+      "links": [],
+      "pageRefs": [],
+      "plantedProblem": {
+        "id": "resolution-early",
+        "expectedFinding": "Resolution is set although the item is not in a done status",
+        "expectedPhase": "implementation",
+        "expectedDepth": "Partial",
+        "limitation": "Setting a resolution before Done may be blocked by the project workflow; the transition driver then reports a limitation"
+      }
+    },
+    {
+      "ref": "pak-task-aging-item",
+      "type": "Task",
+      "layer": "task",
+      "phase": "implementation",
+      "summary": "Replace the old image resize script",
+      "description": "Replace the image resize script with the new library. Done when product images resize without errors. Open for a long time.",
+      "assignee": "person-blake",
+      "dueDate": "2020-01-31",
+      "components": ["Catalogue"],
+      "versions": ["version-2024-10"],
+      "statusPath": ["Backlog", "Selected", "In Progress"],
+      "links": [],
+      "pageRefs": [],
+      "plantedProblem": {
+        "id": "aging-item",
+        "expectedFinding": "Item is open long past its due date",
+        "expectedPhase": "implementation",
+        "expectedDepth": "Partial",
+        "limitation": "Created and in-progress dates cannot be back-dated; aging is shown by an old due date"
+      }
+    }
+  ],
+  "expected": { "style": "Kanban", "depth": "Partial" }
+}
