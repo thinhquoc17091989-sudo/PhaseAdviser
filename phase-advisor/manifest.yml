@@ -27,6 +27,7 @@ modules:
   jira:issuePanel:
     - key: phase-advisor-issue-panel
       title: Phase Advisor
+      icon: resource:icons;phase-advisor.svg
       resource: issue-panel
       render: native
       resolver:
@@ -190,7 +191,7 @@ modules:
 
     - key: analyze_change_request
       name: Analyze change request
-      function: analyze-change-request-fn
+      function: analyze-cr-fn
       actionVerb: GET
       description: Same result as get-cr-risks, for external AI clients over MCP.
         Read-only.
@@ -223,7 +224,7 @@ modules:
       handler: agent-actions.getPanelReport
     - key: get-cr-risks-fn
       handler: index.analyzeChangeRequest
-    - key: analyze-change-request-fn
+    - key: analyze-cr-fn
       handler: index.analyzeChangeRequest
 
 resources:
@@ -233,6 +234,8 @@ resources:
     path: src/issue-panel.jsx
   - key: change-flag
     path: src/change-flag.jsx
+  - key: icons
+    path: static/icons
   - key: agent-resource
     path: src
 
