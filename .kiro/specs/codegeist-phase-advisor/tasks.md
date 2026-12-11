@@ -222,26 +222,6 @@ Rules for every code task (from the approved architecture):
 - [x] 18. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 19. Submission readiness
-  - [-] 19.1 Deploy and install
-    - Run `forge lint`, `forge deploy` and `forge install` for Jira and Confluence on `one-atlas-ibep.atlassian.net`; approve the new scopes and the LLM module; verify the open assumptions (trigger runs as the app, changelog id, set-if-absent, sprint events, consumer timeout) and record the result in `phase-advisor/README.md`
-    - _Requirements: 7.1, 7.2, 12.1, 15.1_
-  - [~] 19.2 Run the test environment against the deployed app
-    - Run the `run-all` command of the phase-advisor test environment (spec phase-advisor-test-env) against the installed site, and save the report next to the submission notes
-    - _Requirements: 8.1, 12.1, 14.1, 15.2_
-  - [~] 19.3 Write the demo script
-    - Create `submission/demo-script.md`: a script of at most 5 minutes covering status change, specialist discussion, depth line, setup flow, the settings opt-out and the Rovo agent
-    - _Requirements: 7.3_
-  - [~] 19.4 Write the Devpost text
-    - Create `submission/devpost.md`: category Specialized Industries, the five judging criteria, the bonus prizes (Rovo, `rovo:mcp`, Teamwork Graph, Marketplace), Forge LLMs used because agents cannot be invoked from functions, the Rovo bonus case, differentiators, comparison using only checked facts, the advice-only sentence, and the Sharing_Link
-    - _Requirements: 3.3, 7.2, 7.4, 7.5, 7.6, 7.7, 18.1, 18.2, 18.3, 18.4_
-  - [~] 19.5 Prepare the Marketplace submission
-    - Create `submission/marketplace.md` with the listing fields, and submit the listing where it is complete
-    - _Requirements: 7.4_
-
-- [~] 20. Final checkpoint - Ensure all tests pass
-  - Ensure all tests pass, ask the user if questions arise.
-
 - [ ] 21. Clean-up before the new pipeline
   - [ ] 21.1 Fix the trace of the five specialists
     - Run `node .kiro/doppel/run.mjs mcp/update-trace.mjs <id>` for `safety`, `traceability`, `testing`, `delivery` and `dependencies` from their files in `phase-advisor/src/specialists/`; call `check_drift` and confirm the orphan rows for `src/*.ts` are gone
@@ -442,9 +422,29 @@ Rules for every code task (from the approved architecture):
 - [ ] 42. Final checkpoint - Ensure all tests pass
   - Run `npm test` and `forge lint`, call `check_drift`, ask the user if questions arise.
 
+- [ ] 19. Submission readiness
+  - [ ] 19.1 Deploy and install
+    - Run `forge lint`, `forge deploy` and `forge install` for Jira and Confluence on `one-atlas-ibep.atlassian.net`; approve the new scopes and the LLM module; verify the open assumptions (trigger runs as the app, changelog id, set-if-absent, sprint events, consumer timeout) and record the result in `phase-advisor/README.md`
+    - _Requirements: 7.1, 7.2, 12.1, 15.1_
+  - [ ] 19.2 Run the test environment against the deployed app
+    - Run the `run-all` command of the phase-advisor test environment (spec phase-advisor-test-env) against the installed site, and save the report next to the submission notes
+    - _Requirements: 8.1, 12.1, 14.1, 15.2_
+  - [ ] 19.3 Write the demo script
+    - Create `submission/demo-script.md`: a script of at most 5 minutes covering status change, specialist discussion, depth line, setup flow, the settings opt-out and the Rovo agent
+    - _Requirements: 7.3_
+  - [ ] 19.4 Write the Devpost text
+    - Create `submission/devpost.md`: category Specialized Industries, the five judging criteria, the bonus prizes (Rovo, `rovo:mcp`, Teamwork Graph, Marketplace), Forge LLMs used because agents cannot be invoked from functions, the Rovo bonus case, differentiators, comparison using only checked facts, the advice-only sentence, and the Sharing_Link
+    - _Requirements: 3.3, 7.2, 7.4, 7.5, 7.6, 7.7, 18.1, 18.2, 18.3, 18.4_
+  - [ ] 19.5 Prepare the Marketplace submission
+    - Create `submission/marketplace.md` with the listing fields, and submit the listing where it is complete
+    - _Requirements: 7.4_
+
+- [ ] 20. Final checkpoint - Ensure all tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+
 ## Notes
 
-- Tasks 21 to 42 implement Requirements 38 to 52. They do not change the state of tasks 1 to 20.
+- Tasks 21 to 42 implement Requirements 38 to 52. They do not change the state of tasks 1 to 20. Task 19 (deploy and submission) and task 20 run after task 42: deployment needs the upgraded Forge CLI on the user's other computer, and the submission texts describe the new direction.
 - Tasks marked with `*` are optional and can be skipped for a faster MVP.
 - Manifest changes (task 39) wait for the user's approval; Jira writes such as adding `block:` labels to BIKE issues are not part of these tasks.
 - Test fixtures stay under `phase-advisor/test/fixtures/`; the app ships no demo data.
@@ -475,32 +475,32 @@ Rules for every code task (from the approved architecture):
     { "id": 17, "tasks": ["17.1"] },
     { "id": 18, "tasks": ["17.2"] },
     { "id": 19, "tasks": ["18"] },
-    { "id": 20, "tasks": ["19.1"] },
-    { "id": 21, "tasks": ["19.2"] },
-    { "id": 22, "tasks": ["19.3", "19.4"] },
-    { "id": 23, "tasks": ["19.5"] },
-    { "id": 24, "tasks": ["20"] },
-    { "id": 25, "tasks": ["21.1", "21.2", "22.1"] },
-    { "id": 26, "tasks": ["23.1", "24.1"] },
-    { "id": 27, "tasks": ["23.2", "23.3", "24.2"] },
-    { "id": 28, "tasks": ["23.4", "23.5", "25.1"] },
-    { "id": 29, "tasks": ["25.2"] },
-    { "id": 30, "tasks": ["25.3", "25.4"] },
-    { "id": 31, "tasks": ["26"] },
-    { "id": 32, "tasks": ["27.1", "29.1"] },
-    { "id": 33, "tasks": ["27.2", "27.3", "29.2", "29.3"] },
-    { "id": 34, "tasks": ["27.4", "28.1", "30.1"] },
-    { "id": 35, "tasks": ["27.5", "27.6", "28.2", "30.2"] },
-    { "id": 36, "tasks": ["31"] },
-    { "id": 37, "tasks": ["32.1", "35.1"] },
-    { "id": 38, "tasks": ["32.2", "35.2", "36.1"] },
-    { "id": 39, "tasks": ["32.3", "33.1", "34.1", "35.3", "36.2"] },
-    { "id": 40, "tasks": ["34.2", "36.3", "36.4", "37.1"] },
-    { "id": 41, "tasks": ["34.3", "38.1"] },
-    { "id": 42, "tasks": ["39.1"] },
-    { "id": 43, "tasks": ["39.2", "40.1", "41.1"] },
-    { "id": 44, "tasks": ["40.2"] },
-    { "id": 45, "tasks": ["42"] }
+    { "id": 20, "tasks": ["21.1", "21.2", "22.1"] },
+    { "id": 21, "tasks": ["23.1", "24.1"] },
+    { "id": 22, "tasks": ["23.2", "23.3", "24.2"] },
+    { "id": 23, "tasks": ["23.4", "23.5", "25.1"] },
+    { "id": 24, "tasks": ["25.2"] },
+    { "id": 25, "tasks": ["25.3", "25.4"] },
+    { "id": 26, "tasks": ["26"] },
+    { "id": 27, "tasks": ["27.1", "29.1"] },
+    { "id": 28, "tasks": ["27.2", "27.3", "29.2", "29.3"] },
+    { "id": 29, "tasks": ["27.4", "28.1", "30.1"] },
+    { "id": 30, "tasks": ["27.5", "27.6", "28.2", "30.2"] },
+    { "id": 31, "tasks": ["31"] },
+    { "id": 32, "tasks": ["32.1", "35.1"] },
+    { "id": 33, "tasks": ["32.2", "35.2", "36.1"] },
+    { "id": 34, "tasks": ["32.3", "33.1", "34.1", "35.3", "36.2"] },
+    { "id": 35, "tasks": ["34.2", "36.3", "36.4", "37.1"] },
+    { "id": 36, "tasks": ["34.3", "38.1"] },
+    { "id": 37, "tasks": ["39.1"] },
+    { "id": 38, "tasks": ["39.2", "40.1", "41.1"] },
+    { "id": 39, "tasks": ["40.2"] },
+    { "id": 40, "tasks": ["42"] },
+    { "id": 41, "tasks": ["19.1"] },
+    { "id": 42, "tasks": ["19.2"] },
+    { "id": 43, "tasks": ["19.3", "19.4"] },
+    { "id": 44, "tasks": ["19.5"] },
+    { "id": 45, "tasks": ["20"] }
   ]
 }
 ```
