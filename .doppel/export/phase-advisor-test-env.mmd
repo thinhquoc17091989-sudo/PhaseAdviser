@@ -1,0 +1,36 @@
+flowchart TD
+  %% type: command-line user
+  Operator[/Operator/]
+  %% detail: phase-advisor-test-env/run-control
+  %% type: Node.js command line
+  RunControl[Run control]
+  %% detail: phase-advisor-test-env/seeding
+  %% type: Node.js modules
+  Seeding[Seeding and reset]
+  %% detail: phase-advisor-test-env/verification
+  %% type: Node.js modules
+  Verification[Verification]
+  JiraApi[[Atlassian Cloud site, reached through twg]]
+  PhaseAdvisor[[Phase Advisor app]]
+  %% type: Node.js module that spawns twg.exe
+  TwgAdapter[TWG CLI adapter]
+  Operator -->|seed, reset, verify, dry-run, run-all commands| RunControl
+  RunControl -->|summary, latest report path, exit status| Operator
+  RunControl -->|run plan, fallback types, reset request, trigger request| Seeding
+  Seeding -->|run result, created counts| RunControl
+  RunControl -->|verify and poll request, timeout| Verification
+  Verification -->|verify report, per-scenario poll results, exit status| RunControl
+  Seeding -->|issue keys, planted problems, limitations| Verification
+  Seeding -->|projects, boards, issues, transitions, links, marker ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST| JiraApi
+  Verification -->|object reads ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST| JiraApi
+  JiraApi -->|issues, changelog, links| Verification
+  Verification -->|panel report request| PhaseAdvisor
+  PhaseAdvisor -->|findings, style, depth| Verification
+  RunControl -->|doctor and read requests for preflight| TwgAdapter
+  TwgAdapter -->|doctor result, issue types, link types, transitions| RunControl
+  Seeding -->|twg write commands, marker| TwgAdapter
+  TwgAdapter -->|command results, created ids, error status| Seeding
+  Verification -->|twg read commands| TwgAdapter
+  TwgAdapter -->|issues, pages, comments, relations| Verification
+  TwgAdapter -->|twg commands ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· OAuth session, HTTPS| JiraApi
+  JiraApi -->|JSON output| TwgAdapter

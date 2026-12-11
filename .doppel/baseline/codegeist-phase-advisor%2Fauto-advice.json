@@ -1,18 +1,13 @@
 {
- "at": "2026-12-09T07:00:25.840Z",
- "head": "324a018a304d3528b13daf343994efc3cab226d5",
+ "at": "2026-12-11T04:17:29.125Z",
+ "head": "a882fb8279c847e226e69439954e7aed5603bd54",
  "files": {
-  "phase-advisor/src/agent-actions.js": "bc38e3df1fc3df90",
   "phase-advisor/src/coordinator.js": "c73d3c217ef031bc",
   "phase-advisor/src/intake.js": "c7d5f361ed395a99",
   "phase-advisor/src/ledger.js": "3e9ac705d3343239",
   "phase-advisor/src/panel.js": "66243894ddeac1de",
   "phase-advisor/src/publisher.js": "aeb09b52785a00ca",
   "phase-advisor/src/schemas.js": "c5a3ef8a35374eb7",
-  "phase-advisor/src/settings-page.jsx": "b30feb0b397fdc94",
-  "phase-advisor/src/settings-resolvers.js": "4b24667ddc8fbbff",
-  "phase-advisor/src/settings.js": "67cd3293e9766194",
-  "phase-advisor/test/agent-actions.test.js": "b25a4340c81448c6",
   "phase-advisor/test/coordinator.property.test.js": "df3acf51b98d8eb1",
   "phase-advisor/test/coordinator.test.js": "b2f8049da068266b",
   "phase-advisor/test/intake.property.test.js": "db49caecaeae6e8e",
@@ -21,8 +16,7 @@
   "phase-advisor/test/panel.property.test.js": "09c13f90290d77bb",
   "phase-advisor/test/panel.test.js": "165af1dcd5e624f8",
   "phase-advisor/test/publisher.property.test.js": "0d00f13035905bb3",
-  "phase-advisor/test/publisher.test.js": "e83760d831cb8d29",
-  "phase-advisor/test/settings-resolvers.test.js": "4607c83d1430b2b1"
+  "phase-advisor/test/publisher.test.js": "e83760d831cb8d29"
  },
  "project": [
   "bin/pa-test-env.js",
@@ -158,22 +152,15 @@
   "trace.json"
  ],
  "blocks": {
-  "advisor-agent": "bdcf5ec3",
   "event-intake": "63587df2",
   "run-queue": "e5ff2488",
   "coordinator": "ae3febf4",
   "specialist-panel": "24b14d4a",
   "publisher": "62e6fb98",
-  "run-ledger": "8c17ab8e",
-  "settings-store": "3a9b71e0",
-  "settings-page": "41d486e6"
+  "run-ledger": "8c17ab8e"
  },
  "config": true,
  "refs": {
-  "phase-advisor/src/agent-actions.js": [
-   "phase-advisor/src/panel.js",
-   "phase-advisor/src/publisher.js"
-  ],
   "phase-advisor/src/coordinator.js": [
    "phase-advisor/src/depth.js",
    "phase-advisor/src/ledger.js",
@@ -198,17 +185,6 @@
   ],
   "phase-advisor/src/schemas.js": [
    "phase-advisor/src/lifecycle.js"
-  ],
-  "phase-advisor/src/settings-page.jsx": [],
-  "phase-advisor/src/settings-resolvers.js": [
-   "phase-advisor/src/lifecycle.js",
-   "phase-advisor/src/profile-store.js",
-   "phase-advisor/src/profile.js",
-   "phase-advisor/src/settings.js"
-  ],
-  "phase-advisor/src/settings.js": [],
-  "phase-advisor/test/agent-actions.test.js": [
-   "phase-advisor/src/agent-actions.js"
   ],
   "phase-advisor/test/coordinator.property.test.js": [
    "phase-advisor/src/coordinator.js",
@@ -254,22 +230,9 @@
    "phase-advisor/src/ledger.js",
    "phase-advisor/src/publisher.js",
    "phase-advisor/src/settings.js"
-  ],
-  "phase-advisor/test/settings-resolvers.test.js": [
-   "phase-advisor/src/profile-store.js",
-   "phase-advisor/src/settings-resolvers.js",
-   "phase-advisor/src/settings.js"
   ]
  },
  "built": {
-  "advisor-agent": "324a018a304d3528b13daf343994efc3cab226d5",
-  "event-intake": "324a018a304d3528b13daf343994efc3cab226d5",
-  "run-queue": "324a018a304d3528b13daf343994efc3cab226d5",
-  "coordinator": "324a018a304d3528b13daf343994efc3cab226d5",
-  "specialist-panel": "324a018a304d3528b13daf343994efc3cab226d5",
-  "publisher": "324a018a304d3528b13daf343994efc3cab226d5",
-  "run-ledger": "324a018a304d3528b13daf343994efc3cab226d5",
-  "settings-store": "324a018a304d3528b13daf343994efc3cab226d5",
-  "settings-page": "324a018a304d3528b13daf343994efc3cab226d5"
+  "run-ledger": "a882fb8279c847e226e69439954e7aed5603bd54"
  }
 }

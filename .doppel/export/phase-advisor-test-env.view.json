@@ -1,0 +1,68 @@
+{
+ "boxes": {
+  "operator": {
+   "x": 582,
+   "y": 12,
+   "w": 170,
+   "h": 88
+  },
+  "run-control": {
+   "x": 582,
+   "y": 246,
+   "w": 170,
+   "h": 88
+  },
+  "seeding": {
+   "x": 375.5,
+   "y": 480,
+   "w": 170,
+   "h": 88
+  },
+  "verification": {
+   "x": 114,
+   "y": 728,
+   "w": 170,
+   "h": 88
+  },
+  "jira-api": {
+   "x": 323,
+   "y": 1168,
+   "w": 360.20001220703125,
+   "h": 88
+  },
+  "phase-advisor": {
+   "x": 71.5,
+   "y": 934,
+   "w": 170,
+   "h": 88
+  },
+  "twg-adapter": {
+   "x": 418,
+   "y": 934,
+   "w": 170,
+   "h": 88
+  }
+ },
+ "drawn": {
+  "operator>run-control": "line",
+  "run-control>operator": "line",
+  "run-control>seeding": "line",
+  "seeding>run-control": "line",
+  "seeding>verification": "line",
+  "verification>phase-advisor": "line",
+  "phase-advisor>verification": "line",
+  "run-control>twg-adapter": "line",
+  "twg-adapter>run-control": "line",
+  "seeding>twg-adapter": "line",
+  "twg-adapter>seeding": "line",
+  "verification>twg-adapter": "line",
+  "twg-adapter>verification": "line",
+  "twg-adapter>jira-api": "line",
+  "jira-api>twg-adapter": "line",
+  "run-control>verification": "connector",
+  "verification>run-control": "connector",
+  "seeding>jira-api": "connector",
+  "verification>jira-api": "connector",
+  "jira-api>verification": "connector"
+ }
+}

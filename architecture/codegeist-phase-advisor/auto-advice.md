@@ -5,9 +5,9 @@ flowchart TD
   User[/Jira user or MCP client/]
   AdvisorAgent[Advisor agent]
   JiraApi[[Jira Cloud]]
-  Evidence[Evidence and depth]
+  Evidence[CR impact and risk analysis]
   ForgeLlm[[Forge LLMs]]
-  %% type: Forge trigger and scheduledTrigger functions
+  %% type: Forge trigger function
   EventIntake[Event intake]
   %% type: Forge async events queue
   RunQueue>Analysis queue]
@@ -20,38 +20,33 @@ flowchart TD
   Publisher[Publisher]
   %% type: Forge storage
   RunLedger[(Run ledger)]
-  %% type: Forge storage
-  SettingsStore[(Project settings)]
-  %% type: jira:projectSettingsPage
-  SettingsPage[/Project settings page/]
-  User -->|opt-out settings, setup| SettingsPage
-  SettingsPage -->|save settings, aging thresholds| SettingsStore
-  JiraApi -->|issue updated and sprint events| EventIntake
+  %% type: jira:issueViewBackgroundScript with resolver
+  ChangeFlag[/Change flag/]
+  JiraApi -->|issue updated events| EventIntake
   EventIntake -->|issue reads, scan JQL, sprint and column data · REST| JiraApi
-  EventIntake -->|read opt-out, mode, aging thresholds| SettingsStore
   EventIntake -->|claim transition key| RunLedger
-  EventIntake -->|analysis job| RunQueue
-  RunQueue -->|analysis job| Coordinator
-  Coordinator -->|specialist runs, challenges| SpecialistPanel
-  SpecialistPanel -->|finding sets, replies| Coordinator
+  EventIntake -->|analysis job (deferred)| RunQueue
+  RunQueue -->|analysis job (deferred)| Coordinator
+  Coordinator -->|specialist runs, challenges (deferred)| SpecialistPanel
+  SpecialistPanel -->|finding sets, replies (deferred)| Coordinator
   SpecialistPanel -->|topic evidence and check requests| Evidence
   Evidence -->|evidence, depth, phase, gap and state findings| SpecialistPanel
-  SpecialistPanel -->|specialist prompts| ForgeLlm
-  ForgeLlm -->|findings, replies| SpecialistPanel
+  SpecialistPanel -->|specialist prompts (deferred)| ForgeLlm
+  ForgeLlm -->|findings, replies (deferred)| SpecialistPanel
   Coordinator -->|checkpoints, run status| RunLedger
-  Coordinator -->|consolidated report| Publisher
-  Publisher -->|last post, cooldown, counters| RunLedger
-  Publisher -->|read opt-out, caps| SettingsStore
-  Publisher -->|advisory comments · REST| JiraApi
+  Coordinator -->|consolidated report (deferred)| Publisher
+  Publisher -->|last post, counters (deferred)| RunLedger
+  Publisher -->|advisory comment ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST (deferred)| JiraApi
   AdvisorAgent -->|latest report request| Publisher
   Publisher -->|latest consolidated report| AdvisorAgent
-  SettingsPage -->|detected style request| Evidence
-  Evidence -->|detected style, confidence, signals, phase mapping| SettingsPage
-  SettingsPage -->|save setup| Evidence
   EventIntake -->|style, trigger set request| Evidence
   Evidence -->|style, strictness, trigger set| EventIntake
   Coordinator -->|style, strictness request| Evidence
   Evidence -->|style, strictness| Coordinator
+  EventIntake -->|transition into review| Evidence
+  ChangeFlag -->|open risk count request, flagged marker| Evidence
+  Evidence -->|open risk count, transition into review| ChangeFlag
+  ChangeFlag -->|open risk count flag| User
 ```
 
 | Element | Responsibility | Requirements | Status |
@@ -61,11 +56,10 @@ flowchart TD
 | JiraApi |  |  | approved |
 | Evidence |  |  | approved |
 | ForgeLlm |  |  | approved |
-| EventIntake | Receives status-change events, sprint start and close events and the daily scan (which also detects missed sprint changes and issues aging past a column threshold), drops events from the app itself, non-status changes and opted-out projects, claims the idempotency key and queues one job with its trigger type | R12 R15 R17 R25 | approved |
-| RunQueue | Buffers analysis jobs so the trigger returns fast and retries are bounded | R12 R15 | approved |
-| Coordinator | Consumes jobs, runs round 0 and at most one challenge round, de-duplicates, resolves conflicts, weights by depth, keeps every Deep critical finding, caps each finding's severity to the strictness of the style (for hybrid, by issue layer), drops findings that claim compliance or ask to change Jira data, builds the consolidated report | R13 R14 R18 R24 | approved |
-| SpecialistPanel | Subsystem: the five topic specialists, each with its own prompt, evidence and depth, run for the phase and answering challenges once | R9 R11 R13 | approved |
-| Publisher | Applies cooldown, hourly cap, fingerprint de-duplication and generic-only suppression, then creates or updates one comment per issue and phase from a fixed template with an advice-only footer and mentions the assignee for critical findings | R14 R15 R18 | approved |
-| RunLedger | Stores idempotency keys, run status, checkpoints, report fingerprints, comment ids and post counters | R15 | approved |
-| SettingsStore | Stores per-project switch, mode (post or dry-run), caps, evidence scope and aging threshold per board column | R15 R16 R25 | approved |
-| SettingsPage | Forge UI Kit project settings page with resolver functions: the setup flow (detected style and signals, pick the style, phase mapping pre-filled, specialist toggles and strictness, save as admin override), shown on first install and when style confidence is below 0.5; also turns automatic advice off or to dry-run and sets aging thresholds | R15 R23 R25 | approved |
+| EventIntake | Receives avi:jira:updated:issue, keeps only status changes into a review status (status category or name, see open questions) that the app did not cause, and records the transition in the review state for the flag; sprint, aging and scheduled-scan triggers are deferred | R12 R15 R46 | approved |
+| RunQueue | Analysis queue; not needed, the rule-based analysis fits a resolver call | R12 | approved |
+| Coordinator | Specialist discussion and consolidated report; replaced by the rule engine and its packs | R13 R14 | approved |
+| SpecialistPanel | Five topic specialists with the Forge LLM; replaced by the rule engine and its packs | R13 R30 | approved |
+| Publisher | Advisory comment; not built, the app has no write:jira-work scope | R34 | approved |
+| RunLedger | Idempotency keys and post counters; replaced by the review state | R15 | approved |
+| ChangeFlag | Issue-view background script: when a recorded transition into review has no flagged marker, asks for the number of open (not handled) risks, shows one flag "n security risks still open, see the Phase Advisor panel" and sets the flagged marker; shows nothing when the count is zero; never blocks a transition, never comments | R15 R46 | approved |

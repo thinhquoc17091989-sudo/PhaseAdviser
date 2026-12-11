@@ -1,6 +1,6 @@
 {
- "at": "2026-12-09T07:02:33.093Z",
- "head": "324a018a304d3528b13daf343994efc3cab226d5",
+ "at": "2026-12-11T04:17:31.869Z",
+ "head": "a882fb8279c847e226e69439954e7aed5603bd54",
  "files": {
   "phase-advisor/src/adf.js": "8e747dd339021153",
   "phase-advisor/src/agent-actions.js": "bc38e3df1fc3df90",
@@ -37,20 +37,13 @@
   "phase-advisor/test/context.test.js": "5eb2832735179739",
   "phase-advisor/test/depth.property.test.js": "704e8ffc32bd3221",
   "phase-advisor/test/depth.test.js": "08456e7a695bfe0d",
-  "phase-advisor/test/gaps.property.test.js": "6e06c6502f22ce91",
-  "phase-advisor/test/gaps.test.js": "ed82e813a1ccf625",
   "phase-advisor/test/handlers.test.js": "1a0ddfdc9e955ad3",
   "phase-advisor/test/index.test.js": "4ed8aedbf4fd178f",
-  "phase-advisor/test/lifecycle.test.js": "aecdf7ead1ff198e",
+  "phase-advisor/test/ledger.test.js": "6fc6fb36d2a155b1",
   "phase-advisor/test/logic.test.js": "9bd3e96e3eb5e389",
   "phase-advisor/test/manifest.test.js": "7dfe0faf60f74b2c",
   "phase-advisor/test/phase.property.test.js": "8b77513881a3e621",
-  "phase-advisor/test/profile-builder.property.test.js": "c8044291e9b19d9e",
-  "phase-advisor/test/profile-store.test.js": "7064975bbebd88a5",
-  "phase-advisor/test/profile.property.test.js": "7347417b52789b0c",
-  "phase-advisor/test/profile.test.js": "8a7f1eeb1fdf0a54",
-  "phase-advisor/test/state.property.test.js": "bd435fc0004fc095",
-  "phase-advisor/test/state.test.js": "0f98b01b5333e282"
+  "phase-advisor/test/settings-resolvers.test.js": "4607c83d1430b2b1"
  },
  "project": [
   "bin/pa-test-env.js",
@@ -187,13 +180,10 @@
  ],
  "blocks": {
   "mcp-module": "4702aedb",
-  "context-actions": "73c7ada6",
-  "profile-builder": "c9cfad20",
+  "context-actions": "67c382d6",
   "depth-scorer": "37a704a8",
-  "lifecycle-model": "fdad0a7f",
-  "phase-gap-checker": "978d3914",
-  "state-checker": "d0d325c6",
-  "profile-store": "d3149add"
+  "settings-store": "4b64c916",
+  "settings-page": "8bd90d38"
  },
  "config": true,
  "refs": {
@@ -303,22 +293,15 @@
   "phase-advisor/test/depth.test.js": [
    "phase-advisor/src/depth.js"
   ],
-  "phase-advisor/test/gaps.property.test.js": [
-   "phase-advisor/src/gaps.js",
-   "phase-advisor/src/lifecycle.js"
-  ],
-  "phase-advisor/test/gaps.test.js": [
-   "phase-advisor/src/gaps.js",
-   "phase-advisor/src/lifecycle.js"
-  ],
   "phase-advisor/test/handlers.test.js": [
    "phase-advisor/src/handlers.js"
   ],
   "phase-advisor/test/index.test.js": [
    "phase-advisor/src/index.js"
   ],
-  "phase-advisor/test/lifecycle.test.js": [
-   "phase-advisor/src/lifecycle.js"
+  "phase-advisor/test/ledger.test.js": [
+   "phase-advisor/src/ledger.js",
+   "phase-advisor/src/settings.js"
   ],
   "phase-advisor/test/logic.test.js": [
    "phase-advisor/src/phase.js",
@@ -330,37 +313,14 @@
    "phase-advisor/src/lifecycle.js",
    "phase-advisor/src/phase.js"
   ],
-  "phase-advisor/test/profile-builder.property.test.js": [
-   "phase-advisor/src/data/style-weights.json",
-   "phase-advisor/src/lifecycle.js",
-   "phase-advisor/src/profile.js"
-  ],
-  "phase-advisor/test/profile-store.test.js": [
-   "phase-advisor/src/profile-store.js"
-  ],
-  "phase-advisor/test/profile.property.test.js": [
-   "phase-advisor/src/data/style-weights.json",
-   "phase-advisor/src/profile.js"
-  ],
-  "phase-advisor/test/profile.test.js": [
-   "phase-advisor/src/profile.js"
-  ],
-  "phase-advisor/test/state.property.test.js": [
-   "phase-advisor/src/lifecycle.js",
-   "phase-advisor/src/state.js"
-  ],
-  "phase-advisor/test/state.test.js": [
-   "phase-advisor/src/lifecycle.js",
-   "phase-advisor/src/state.js"
+  "phase-advisor/test/settings-resolvers.test.js": [
+   "phase-advisor/src/profile-store.js",
+   "phase-advisor/src/settings-resolvers.js",
+   "phase-advisor/src/settings.js"
   ]
  },
  "built": {
-  "mcp-module": "324a018a304d3528b13daf343994efc3cab226d5",
-  "profile-builder": "324a018a304d3528b13daf343994efc3cab226d5",
-  "depth-scorer": "324a018a304d3528b13daf343994efc3cab226d5",
-  "lifecycle-model": "324a018a304d3528b13daf343994efc3cab226d5",
-  "phase-gap-checker": "324a018a304d3528b13daf343994efc3cab226d5",
-  "state-checker": "324a018a304d3528b13daf343994efc3cab226d5",
-  "profile-store": "324a018a304d3528b13daf343994efc3cab226d5"
+  "context-actions": "a882fb8279c847e226e69439954e7aed5603bd54",
+  "settings-store": "a882fb8279c847e226e69439954e7aed5603bd54"
  }
 }

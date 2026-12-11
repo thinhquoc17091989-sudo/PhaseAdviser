@@ -1,0 +1,91 @@
+{
+ "boxes": {
+  "model-reader": {
+   "x": 1312,
+   "y": 207,
+   "w": 170,
+   "h": 88
+  },
+  "impact-mapper": {
+   "x": 431,
+   "y": 529,
+   "w": 170,
+   "h": 88
+  },
+  "rule-engine": {
+   "x": 856,
+   "y": 507,
+   "w": 170,
+   "h": 88
+  },
+  "risk-reasoner": {
+   "x": 1312,
+   "y": 585,
+   "w": 170,
+   "h": 88
+  },
+  "architecture-diff": {
+   "x": 2242,
+   "y": 323,
+   "w": 170,
+   "h": 88
+  },
+  "diagram-overlay": {
+   "x": 2661,
+   "y": 257,
+   "w": 170,
+   "h": 88
+  },
+  "review-state": {
+   "x": 1786,
+   "y": 393,
+   "w": 0,
+   "h": 0
+  },
+  "issue-panel": {
+   "x": 3086,
+   "y": 371,
+   "w": 170,
+   "h": 88
+  },
+  "svg-renderer": {
+   "x": 3481,
+   "y": 303,
+   "w": 170,
+   "h": 88
+  }
+ },
+ "drawn": {
+  "model-reader>confluence-api": "line",
+  "model-reader>review-state": "line",
+  "settings-store>rule-engine": "line",
+  "context-actions>impact-mapper": "line",
+  "impact-mapper>forge-llm": "line",
+  "forge-llm>impact-mapper": "line",
+  "impact-mapper>rule-engine": "line",
+  "rule-engine>risk-reasoner": "line",
+  "risk-reasoner>forge-llm": "line",
+  "forge-llm>risk-reasoner": "line",
+  "risk-reasoner>review-state": "line",
+  "review-state>architecture-diff": "line",
+  "architecture-diff>diagram-overlay": "line",
+  "review-state>diagram-overlay": "line",
+  "diagram-overlay>issue-panel": "line",
+  "architecture-diff>issue-panel": "line",
+  "review-state>issue-panel": "line",
+  "issue-panel>review-state": "line",
+  "review-state>context-actions": "line",
+  "context-actions>review-state": "line",
+  "issue-panel>context-actions": "line",
+  "user>issue-panel": "line",
+  "issue-panel>user": "line",
+  "auto-advice>review-state": "line",
+  "review-state>auto-advice": "line",
+  "issue-panel>svg-renderer": "line",
+  "svg-renderer>issue-panel": "line",
+  "model-reader>impact-mapper": "connector",
+  "model-reader>rule-engine": "connector",
+  "model-reader>architecture-diff": "connector",
+  "model-reader>diagram-overlay": "connector"
+ }
+}

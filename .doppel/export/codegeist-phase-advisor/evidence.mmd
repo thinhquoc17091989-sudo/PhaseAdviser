@@ -1,0 +1,65 @@
+flowchart TD
+  User[/Jira user or MCP client/]
+  AdvisorAgent[Advisor agent]
+  AutoAdvice[Change trigger and flag]
+  JiraApi[[Jira Cloud]]
+  ConfluenceApi[[Confluence REST]]
+  TeamworkGraph[[Teamwork Graph]]
+  %% type: rovo:mcp module
+  McpModule[MCP module]
+  %% type: Forge functions, CR reader and action entry
+  ContextActions[Context actions]
+  %% type: Forge function, pure code
+  DepthScorer[Depth scorer]
+  ForgeLlm[[Forge LLMs]]
+  %% detail: codegeist-phase-advisor/evidence/analysis
+  %% type: Forge functions, Forge storage and issue panel
+  Analysis[Impact and risk analysis]
+  %% detail: codegeist-phase-advisor/evidence/fact-extraction
+  %% type: deferred Forge functions with model calls
+  FactExtraction[Fact extraction, deferred]
+  %% detail: codegeist-phase-advisor/evidence/process-advice
+  %% type: deferred Forge functions, storage and settings page
+  ProcessAdvice[Process advice, deferred]
+  %% type: Forge storage
+  SettingsStore[(Project settings)]
+  %% type: jira:projectSettingsPage, UI Kit
+  SettingsPage[/Project settings page/]
+  User -->|tool calls| McpModule
+  McpModule -->|read-only action calls| ContextActions
+  AdvisorAgent -->|issue, similar issues, knowledge requests| ContextActions
+  ContextActions -->|issue context, similar issues, pages| AdvisorAgent
+  AdvisorAgent -->|evidence, risks| DepthScorer
+  DepthScorer -->|depth level, missing, labelled risks| AdvisorAgent
+  AutoAdvice -->|topic evidence requests| ContextActions
+  ContextActions -->|evidence, phase| AutoAdvice
+  AutoAdvice -->|topic evidence counts| DepthScorer
+  DepthScorer -->|depth per topic| AutoAdvice
+  ContextActions -->|issues, JQL · REST| JiraApi
+  ContextActions -->|pages, CQL · REST| ConfluenceApi
+  ContextActions -->|related items · REST| TeamworkGraph
+  User -->|analyze_change_request (MCP, for example Kiro)| McpModule
+  McpModule -->|panel JSON| User
+  McpModule -->|analyze_change_request issue key| ContextActions
+  ContextActions -->|panel JSON| McpModule
+  AdvisorAgent -->|get-cr-risks issue key| ContextActions
+  ContextActions -->|panel JSON: impacted blocks, risks, files, tests| AdvisorAgent
+  User -->|panel views, risk details, mark handled| Analysis
+  Analysis -->|headline, recoloured diagram, freshness, risks, details| User
+  AutoAdvice -->|transition into review, open risk count request, flagged marker| Analysis
+  Analysis -->|open risk count, transition into review| AutoAdvice
+  ContextActions -->|CR fields and text, analysis and handled-mark reads| Analysis
+  Analysis -->|analysis requests as the viewing user, analysis and handled marks| ContextActions
+  Analysis -->|fallback mapping and risk prompts with CR text and model elements, model list (optional)| ForgeLlm
+  ForgeLlm -->|fallback blocks with verbatim quotes, cited risks| Analysis
+  Analysis -->|label search, architecture page, view page, page versions ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST| ConfluenceApi
+  ContextActions -->|CR fields, components, labels, links ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST as the user| JiraApi
+  ContextActions -->|related items (deferred)| TeamworkGraph
+  Analysis -->|cited fact counts (deferred)| DepthScorer
+  ContextActions -->|page prose (deferred)| FactExtraction
+  FactExtraction -->|extraction prompts (deferred)| ForgeLlm
+  User -->|rule-pack switches per project| SettingsPage
+  SettingsPage -->|save enabled packs and custom packs| SettingsStore
+  SettingsStore -->|enabled packs, custom pack rules| Analysis
+  SettingsPage -->|style setup (deferred)| ProcessAdvice
+  ProcessAdvice -->|detected style (deferred)| SettingsPage

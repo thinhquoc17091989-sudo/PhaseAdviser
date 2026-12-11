@@ -1,0 +1,4851 @@
+{
+ "schemaVersion": 1,
+ "project": "Atlassian",
+ "views": [
+  {
+   "id": "codegeist-phase-advisor",
+   "parent": null,
+   "title": "codegeist-phase-advisor",
+   "svg": "codegeist-phase-advisor.svg",
+   "labels": "text",
+   "theme": "light",
+   "approved": {
+    "commit": "a882fb8279c847e226e69439954e7aed5603bd54",
+    "at": "2026-12-11T04:17:28.155Z",
+    "by": "Thinh Lam"
+   }
+  },
+  {
+   "id": "codegeist-phase-advisor/auto-advice",
+   "parent": "codegeist-phase-advisor",
+   "title": "Change trigger and flag",
+   "svg": "codegeist-phase-advisor/auto-advice.svg",
+   "labels": "text",
+   "theme": "light",
+   "approved": {
+    "commit": "a882fb8279c847e226e69439954e7aed5603bd54",
+    "at": "2026-12-11T04:17:29.102Z",
+    "by": "Thinh Lam"
+   }
+  },
+  {
+   "id": "codegeist-phase-advisor/auto-advice/panel",
+   "parent": "codegeist-phase-advisor/auto-advice",
+   "title": "Specialist panel",
+   "svg": "codegeist-phase-advisor/auto-advice/panel.svg",
+   "labels": "text",
+   "theme": "light",
+   "approved": {
+    "commit": "a882fb8279c847e226e69439954e7aed5603bd54",
+    "at": "2026-12-11T04:17:30.767Z",
+    "by": "Thinh Lam"
+   }
+  },
+  {
+   "id": "codegeist-phase-advisor/evidence",
+   "parent": "codegeist-phase-advisor",
+   "title": "CR impact and risk analysis",
+   "svg": "codegeist-phase-advisor/evidence.svg",
+   "labels": "text",
+   "theme": "light",
+   "approved": {
+    "commit": "a882fb8279c847e226e69439954e7aed5603bd54",
+    "at": "2026-12-11T04:17:31.849Z",
+    "by": "Thinh Lam"
+   }
+  },
+  {
+   "id": "codegeist-phase-advisor/evidence/analysis",
+   "parent": "codegeist-phase-advisor/evidence",
+   "title": "Impact and risk analysis",
+   "svg": "codegeist-phase-advisor/evidence/analysis.svg",
+   "labels": "text",
+   "theme": "light",
+   "approved": {
+    "commit": "a882fb8279c847e226e69439954e7aed5603bd54",
+    "at": "2026-12-11T04:17:33.792Z",
+    "by": "Thinh Lam"
+   }
+  },
+  {
+   "id": "codegeist-phase-advisor/evidence/fact-extraction",
+   "parent": "codegeist-phase-advisor/evidence",
+   "title": "Fact extraction, deferred",
+   "svg": "codegeist-phase-advisor/evidence/fact-extraction.svg",
+   "labels": "text",
+   "theme": "light",
+   "approved": {
+    "commit": "a882fb8279c847e226e69439954e7aed5603bd54",
+    "at": "2026-12-11T04:17:36.307Z",
+    "by": "Thinh Lam"
+   }
+  },
+  {
+   "id": "codegeist-phase-advisor/evidence/process-advice",
+   "parent": "codegeist-phase-advisor/evidence",
+   "title": "Process advice, deferred",
+   "svg": "codegeist-phase-advisor/evidence/process-advice.svg",
+   "labels": "text",
+   "theme": "light",
+   "approved": {
+    "commit": "a882fb8279c847e226e69439954e7aed5603bd54",
+    "at": "2026-12-11T04:17:33.820Z",
+    "by": "Thinh Lam"
+   }
+  },
+  {
+   "id": "phase-advisor-test-env",
+   "parent": null,
+   "title": "phase-advisor-test-env",
+   "svg": "phase-advisor-test-env.svg",
+   "labels": "text",
+   "theme": "light",
+   "approved": {
+    "commit": "a882fb8279c847e226e69439954e7aed5603bd54",
+    "at": "2026-12-11T04:17:32.803Z",
+    "by": "Thinh Lam"
+   }
+  },
+  {
+   "id": "phase-advisor-test-env/run-control",
+   "parent": "phase-advisor-test-env",
+   "title": "Run control",
+   "svg": null,
+   "labels": "text",
+   "theme": "light",
+   "approved": {
+    "commit": "fffb6693241d97bea2926c11d3e29f7cf5d9374c",
+    "at": "2026-12-09T04:29:38.010Z",
+    "by": "Thinh Lam"
+   }
+  },
+  {
+   "id": "phase-advisor-test-env/seeding",
+   "parent": "phase-advisor-test-env",
+   "title": "Seeding and reset",
+   "svg": null,
+   "labels": "text",
+   "theme": "light",
+   "approved": {
+    "commit": "fffb6693241d97bea2926c11d3e29f7cf5d9374c",
+    "at": "2026-12-09T04:29:38.733Z",
+    "by": "Thinh Lam"
+   }
+  },
+  {
+   "id": "phase-advisor-test-env/verification",
+   "parent": "phase-advisor-test-env",
+   "title": "Verification",
+   "svg": null,
+   "labels": "text",
+   "theme": "light",
+   "approved": {
+    "commit": "fffb6693241d97bea2926c11d3e29f7cf5d9374c",
+    "at": "2026-12-09T04:29:39.441Z",
+    "by": "Thinh Lam"
+   }
+  }
+ ],
+ "blocks": [
+  {
+   "id": "advisor-agent",
+   "name": "Advisor agent",
+   "view": "codegeist-phase-advisor",
+   "type": "component",
+   "stereotype": "rovo:agent with skill",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R18",
+     "text": "Output is advice only: it never blocks a transition, enforces a process or claims compliance."
+    },
+    {
+     "id": "R2",
+     "text": "The product answers which architecture blocks a change request touches and what the risks are in design, implementation and review. Every risk cites elements of the approved architecture model (edges, requirements, blocks, files, tests) or verbatim quotes from the change request; transition history and similar-issue patterns are not evidence."
+    },
+    {
+     "id": "R47",
+     "text": "One read-only action get-cr-risks(issueKey) returns the panel's JSON for the Rovo agent; rovo:mcp exposes analyze_change_request with the same result."
+    }
+   ],
+   "code": [
+    "phase-advisor/src/agent-actions.js"
+   ],
+   "tests": [
+    "phase-advisor/test/agent-actions.test.js"
+   ],
+   "box": {
+    "x": 474,
+    "y": 38,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "analysis",
+   "name": "Impact and risk analysis",
+   "view": "codegeist-phase-advisor/evidence",
+   "type": "component",
+   "stereotype": "Forge functions, Forge storage and issue panel",
+   "role": "internal",
+   "detail": "codegeist-phase-advisor/evidence/analysis",
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R38",
+     "text": "ModelReader finds the parent page by the label phase-advisor-architecture and the Jira project key, reads model.json and the SVG of the needed view in the documented exchange format, validates schema v1, removes scripts, foreignObject, on attributes and external references from the SVG, and caches by page id and version; it depends on the format only, never on the tool that produced it; page content is untrusted."
+    },
+    {
+     "id": "R39",
+     "text": "ImpactMapper maps a CR to blocks from Jira labels block:<block id> (exact id from model.json) and, when the project has components, from component names equal to a block name; a label whose id is not in the published model is reported as \"block not in the published architecture\"; without block labels it falls back to block names and R-ids found in the CR text; when nothing matched, the Forge LLM may propose blocks, each kept only with a verbatim CR quote and an id that exists in the model; blocks one edge away are indirect."
+    },
+    {
+     "id": "R40",
+     "text": "A rule engine runs rule packs over the model; each rule has an id, pack, tags, severity, the model fields it needs and the elements it cites. Core packs, always on: impact (changed block to neighbours, shared data, requirements it carries), verification (changed block or requirement without a test), interfaces (edge label changes, data read by more than one consumer, an external system that must change). Optional packs, switched on per project: security as an example (plain link across a boundary, second entry path to a privileged action, no audit record; STRIDE letters are tags of this pack only) and custom packs in the same rule format. A rule whose optional fields are missing is skipped, never reported as a risk. Each risk is { id, pack, rule, tags[], severity, blocks[], edges[], facts[{text, source}], focus, checks[] } and cites a block, edge, requirement or code fact of the model; transition history is never evidence."
+    },
+    {
+     "id": "R41",
+     "text": "The optional RiskReasoner adds a risk only when it cites fact ids or model elements, and abstains otherwise."
+    },
+    {
+     "id": "R42",
+     "text": "DiagramOverlay colours blocks by data-block with the severity of their risks and outlines blocks changed since the CR was first analysed; an SVG without data-block ids is shown unchanged and the risks are still listed."
+    },
+    {
+     "id": "R43",
+     "text": "The issue panel shows one headline, the view SVG as a data URI (recoloured when it carries data-block ids), a freshness line from the optional approval fields of the view, and a Risks list with pack, tags and focus point; a button per risk opens a modal with facts and sources, checks, files, tests and Mark handled with a note."
+    },
+    {
+     "id": "R44",
+     "text": "Review state is kept in app storage per issue: the analysis, handled marks per risk and flag markers per transition."
+    },
+    {
+     "id": "R45",
+     "text": "ArchitectureDiff compares the model at first analysis with the latest published model and reports added, changed and removed blocks and edges."
+    },
+    {
+     "id": "R48",
+     "text": "Where the Forge CLI is available, a Custom UI SVG renderer draws clickable blocks from the box positions in model.json; otherwise the UI Kit image is used."
+    },
+    {
+     "id": "R50",
+     "text": "The architecture source is a documented exchange format (docs/architecture-format.md): model.json schema v1 (views, blocks, edges, contexts, platform, constraints) plus one SVG per view whose block groups carry data-block=\"<block id>\", delivered as a Confluence page tree labelled phase-advisor-architecture or written by hand; optional v2 fields (edge data, consumers, protocol, auth; block owner, external, privileged[], trustZone) are used only by the packs that need them."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 489.3,
+    "y": 1503,
+    "w": 220.8,
+    "h": 88
+   }
+  },
+  {
+   "id": "architecture-diff",
+   "name": "Architecture diff",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "type": "component",
+   "stereotype": "Forge function, pure code",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R45",
+     "text": "ArchitectureDiff compares the model at first analysis with the latest published model and reports added, changed and removed blocks and edges."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 2242,
+    "y": 323,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "auto-advice",
+   "name": "Change trigger and flag",
+   "view": "codegeist-phase-advisor",
+   "type": "component",
+   "stereotype": "Forge trigger and issue-view background script",
+   "role": "internal",
+   "detail": "codegeist-phase-advisor/auto-advice",
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R12",
+     "text": "When an issue changes status into review, the app reacts without a user request."
+    },
+    {
+     "id": "R15",
+     "text": "The flag is shown at most once per issue and transition."
+    },
+    {
+     "id": "R46",
+     "text": "On a status change into review, a flag says how many risks are still open; it never blocks a transition and never comments."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 911,
+    "y": 60,
+    "w": 212.6,
+    "h": 88
+   }
+  },
+  {
+   "id": "change-flag",
+   "name": "Change flag",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "type": "ui",
+   "stereotype": "jira:issueViewBackgroundScript with resolver",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R15",
+     "text": "The flag is shown at most once per issue and transition."
+    },
+    {
+     "id": "R46",
+     "text": "On a status change into review, a flag says how many risks are still open; it never blocks a transition and never comments."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 513.8,
+    "y": 386,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "cli",
+   "name": "Command line",
+   "view": "phase-advisor-test-env/run-control",
+   "type": "component",
+   "stereotype": "Node.js entry point",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R105",
+     "text": "Seeding is idempotent, marks every object, can be reset, writes only to allowlisted sites, uses only the signed-in twg session and has a dry-run mode."
+    },
+    {
+     "id": "R106",
+     "text": "An expected-results file lists every planted problem; the verify command compares it with the site and with the Phase Advisor report and fails on any mismatch."
+    },
+    {
+     "id": "R109",
+     "text": "The coding agent runs one non-interactive run-all command (preflight, seed, trigger, poll with timeout, verify, report); the user reviews latest.md. No credential reaches logs or reports, the exit status is 0 only when every required check passes, and nothing is deleted without --reset. The config field styles can limit run-all, verify and seed to the listed styles (kanban, vmodel, scrum)."
+    }
+   ],
+   "code": [
+    "bin/pa-test-env.js",
+    "src/cli.js"
+   ],
+   "tests": [
+    "test/cli.test.js",
+    "test/styles.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "config-guard",
+   "name": "Config and allowlist guard",
+   "view": "phase-advisor-test-env/run-control",
+   "type": "component",
+   "stereotype": "Node.js module",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R105",
+     "text": "Seeding is idempotent, marks every object, can be reset, writes only to allowlisted sites, uses only the signed-in twg session and has a dry-run mode."
+    },
+    {
+     "id": "R107",
+     "text": "A judge can reproduce the environment on their own site with one configuration file that holds no secret."
+    },
+    {
+     "id": "R109",
+     "text": "The coding agent runs one non-interactive run-all command (preflight, seed, trigger, poll with timeout, verify, report); the user reviews latest.md. No credential reaches logs or reports, the exit status is 0 only when every required check passes, and nothing is deleted without --reset. The config field styles can limit run-all, verify and seed to the listed styles (kanban, vmodel, scrum)."
+    },
+    {
+     "id": "R111",
+     "text": "Every read and write goes through the TWG CLI with the user's OAuth session on an allowlisted site (passed with --site on every call); preflight runs twg doctor, checks free project keys and the admin setup, and no object without the PA-TEST marker is modified."
+    }
+   ],
+   "code": [
+    "src/config-guard.js"
+   ],
+   "tests": [
+    "test/config-guard.preflight.property.test.js",
+    "test/config-guard.preflight.test.js",
+    "test/config-guard.property.test.js",
+    "test/config-guard.test.js",
+    "test/styles.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "confluence-api",
+   "name": "Confluence REST",
+   "view": "codegeist-phase-advisor",
+   "type": "external",
+   "stereotype": "external",
+   "role": "external",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R38",
+     "text": "ModelReader finds the parent page by the label phase-advisor-architecture and the Jira project key, reads model.json and the SVG of the needed view in the documented exchange format, validates schema v1, removes scripts, foreignObject, on attributes and external references from the SVG, and caches by page id and version; it depends on the format only, never on the tool that produced it; page content is untrusted."
+    },
+    {
+     "id": "R45",
+     "text": "ArchitectureDiff compares the model at first analysis with the latest published model and reports added, changed and removed blocks and edges."
+    },
+    {
+     "id": "R50",
+     "text": "The architecture source is a documented exchange format (docs/architecture-format.md): model.json schema v1 (views, blocks, edges, contexts, platform, constraints) plus one SVG per view whose block groups carry data-block=\"<block id>\", delivered as a Confluence page tree labelled phase-advisor-architecture or written by hand; optional v2 fields (edge data, consumers, protocol, auth; block owner, external, privileged[], trustZone) are used only by the packs that need them."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 1891,
+    "y": 184,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "confluence-api",
+   "name": "Confluence REST",
+   "view": "phase-advisor-test-env/seeding",
+   "type": "external",
+   "stereotype": "external",
+   "role": "external",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [],
+   "code": [],
+   "tests": [],
+   "box": null
+  },
+  {
+   "id": "confluence-api",
+   "name": "Confluence REST",
+   "view": "phase-advisor-test-env/verification",
+   "type": "external",
+   "stereotype": "external",
+   "role": "external",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [],
+   "code": [],
+   "tests": [],
+   "box": null
+  },
+  {
+   "id": "confluence-seeder",
+   "name": "Confluence seeder",
+   "view": "phase-advisor-test-env/seeding",
+   "type": "component",
+   "stereotype": "Node.js module",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R103",
+     "text": "One Confluence space holds dummy process pages that are linked to Jira issues."
+    },
+    {
+     "id": "R105",
+     "text": "Seeding is idempotent, marks every object, can be reset, writes only to allowlisted sites, uses only the signed-in twg session and has a dry-run mode."
+    },
+    {
+     "id": "R108",
+     "text": "All data is invented, and the documentation states the steps, limitations and demo order."
+    },
+    {
+     "id": "R110",
+     "text": "Each style project models its own invented product domain with its own Confluence space, loaded only from scenario files, with at least one cross-domain dependency link; the Ad hoc domain space holds no process pages."
+    },
+    {
+     "id": "R111",
+     "text": "Every read and write goes through the TWG CLI with the user's OAuth session on an allowlisted site (passed with --site on every call); preflight runs twg doctor, checks free project keys and the admin setup, and no object without the PA-TEST marker is modified."
+    }
+   ],
+   "code": [
+    "src/confluence-seeder.js"
+   ],
+   "tests": [
+    "test/confluence-seeder.test.js",
+    "test/seeding.confluence.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "context-actions",
+   "name": "Context actions",
+   "view": "codegeist-phase-advisor/evidence",
+   "type": "component",
+   "stereotype": "Forge functions, CR reader and action entry",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R2",
+     "text": "The product answers which architecture blocks a change request touches and what the risks are in design, implementation and review. Every risk cites elements of the approved architecture model (edges, requirements, blocks, files, tests) or verbatim quotes from the change request; transition history and similar-issue patterns are not evidence."
+    },
+    {
+     "id": "R35",
+     "text": "The panel, modal, action and tool read Jira and Confluence content as the viewing or invoking user."
+    },
+    {
+     "id": "R47",
+     "text": "One read-only action get-cr-risks(issueKey) returns the panel's JSON for the Rovo agent; rovo:mcp exposes analyze_change_request with the same result."
+    },
+    {
+     "id": "R5",
+     "text": "The read-only analysis is available as a Rovo action and over MCP."
+    }
+   ],
+   "code": [
+    "phase-advisor/src/adf.js",
+    "phase-advisor/src/agent-actions.js",
+    "phase-advisor/src/agent-prompt.md",
+    "phase-advisor/src/context.js",
+    "phase-advisor/src/coordinator.js",
+    "phase-advisor/src/data/lifecycle-model.json",
+    "phase-advisor/src/data/style-profiles.json",
+    "phase-advisor/src/data/style-weights.json",
+    "phase-advisor/src/depth.js",
+    "phase-advisor/src/gaps.js",
+    "phase-advisor/src/handlers.js",
+    "phase-advisor/src/index.js",
+    "phase-advisor/src/intake.js",
+    "phase-advisor/src/ledger.js",
+    "phase-advisor/src/lifecycle.js",
+    "phase-advisor/src/panel.js",
+    "phase-advisor/src/phase.js",
+    "phase-advisor/src/profile-store.js",
+    "phase-advisor/src/profile.js",
+    "phase-advisor/src/publisher.js",
+    "phase-advisor/src/query.js",
+    "phase-advisor/src/rank.js",
+    "phase-advisor/src/schemas.js",
+    "phase-advisor/src/settings-page.jsx",
+    "phase-advisor/src/settings-resolvers.js",
+    "phase-advisor/src/settings.js",
+    "phase-advisor/src/specialists/delivery.json",
+    "phase-advisor/src/specialists/delivery.prompt.md",
+    "phase-advisor/src/specialists/dependencies.json",
+    "phase-advisor/src/specialists/dependencies.prompt.md",
+    "phase-advisor/src/specialists/safety.json",
+    "phase-advisor/src/specialists/safety.prompt.md",
+    "phase-advisor/src/specialists/testing.json",
+    "phase-advisor/src/specialists/testing.prompt.md",
+    "phase-advisor/src/specialists/traceability.json",
+    "phase-advisor/src/specialists/traceability.prompt.md",
+    "phase-advisor/src/state.js"
+   ],
+   "tests": [
+    "phase-advisor/test/context.property.test.js",
+    "phase-advisor/test/context.test.js",
+    "phase-advisor/test/handlers.test.js",
+    "phase-advisor/test/logic.test.js",
+    "phase-advisor/test/manifest.test.js",
+    "phase-advisor/test/phase.property.test.js"
+   ],
+   "box": {
+    "x": 489.3,
+    "y": 724,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "coordinator",
+   "name": "Coordinator",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "type": "component",
+   "stereotype": "Forge queue consumer",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R13",
+     "text": "One specialist per topic (safety and compliance, requirements and traceability, quality and testing, delivery readiness, dependencies and integration) assesses the issue with its own evidence and depth."
+    },
+    {
+     "id": "R14",
+     "text": "A coordinator runs a bounded discussion between specialists and posts one consolidated set of warnings and actions."
+    }
+   ],
+   "code": [
+    "phase-advisor/src/coordinator.js"
+   ],
+   "tests": [
+    "phase-advisor/test/coordinator.property.test.js",
+    "phase-advisor/test/coordinator.test.js"
+   ],
+   "box": {
+    "x": 753.8,
+    "y": 775,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "delivery",
+   "name": "Delivery readiness",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "type": "component",
+   "stereotype": "specialist definition and prompt",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R13",
+     "text": "One specialist per topic (safety and compliance, requirements and traceability, quality and testing, delivery readiness, dependencies and integration) assesses the issue with its own evidence and depth."
+    }
+   ],
+   "code": [
+    "src/delivery.ts"
+   ],
+   "tests": [
+    "phase-advisor/test/specialists.test.js"
+   ],
+   "box": {
+    "x": 390,
+    "y": 554,
+    "w": 171.6,
+    "h": 88
+   }
+  },
+  {
+   "id": "dependencies",
+   "name": "Dependencies and integration",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "type": "component",
+   "stereotype": "specialist definition and prompt",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R13",
+     "text": "One specialist per topic (safety and compliance, requirements and traceability, quality and testing, delivery readiness, dependencies and integration) assesses the issue with its own evidence and depth."
+    }
+   ],
+   "code": [
+    "src/dependencies.ts"
+   ],
+   "tests": [
+    "phase-advisor/test/specialists.test.js"
+   ],
+   "box": {
+    "x": 390,
+    "y": 234,
+    "w": 253.6,
+    "h": 88
+   }
+  },
+  {
+   "id": "depth-scorer",
+   "name": "Depth scorer",
+   "view": "codegeist-phase-advisor/evidence",
+   "type": "component",
+   "stereotype": "Forge function, pure code",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R11",
+     "text": "Generic phase checks are never presented as organization-specific facts."
+    },
+    {
+     "id": "R9",
+     "text": "Every answer states a depth level (Deep, Partial, Generic) and what is missing."
+    }
+   ],
+   "code": [
+    "phase-advisor/src/depth.js"
+   ],
+   "tests": [
+    "phase-advisor/test/depth.property.test.js",
+    "phase-advisor/test/depth.test.js"
+   ],
+   "box": {
+    "x": 981.3,
+    "y": 289,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "diagram-overlay",
+   "name": "Diagram overlay",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "type": "component",
+   "stereotype": "Forge function, pure code over the sanitized SVG",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R42",
+     "text": "DiagramOverlay colours blocks by data-block with the severity of their risks and outlines blocks changed since the CR was first analysed; an SVG without data-block ids is shown unchanged and the risks are still listed."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 2661,
+    "y": 257,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "edge-builder",
+   "name": "Edge builder",
+   "view": "codegeist-phase-advisor/evidence/fact-extraction",
+   "type": "component",
+   "stereotype": "Forge function, pure code",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R40",
+     "text": "A rule engine runs rule packs over the model; each rule has an id, pack, tags, severity, the model fields it needs and the elements it cites. Core packs, always on: impact (changed block to neighbours, shared data, requirements it carries), verification (changed block or requirement without a test), interfaces (edge label changes, data read by more than one consumer, an external system that must change). Optional packs, switched on per project: security as an example (plain link across a boundary, second entry path to a privileged action, no audit record; STRIDE letters are tags of this pack only) and custom packs in the same rule format. A rule whose optional fields are missing is skipped, never reported as a risk. Each risk is { id, pack, rule, tags[], severity, blocks[], edges[], facts[{text, source}], focus, checks[] } and cites a block, edge, requirement or code fact of the model; transition history is never evidence."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 179,
+    "y": 350,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "entity-classifier",
+   "name": "Entity classifier",
+   "view": "codegeist-phase-advisor/evidence/fact-extraction",
+   "type": "component",
+   "stereotype": "Forge function, pure code",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R38",
+     "text": "ModelReader finds the parent page by the label phase-advisor-architecture and the Jira project key, reads model.json and the SVG of the needed view in the documented exchange format, validates schema v1, removes scripts, foreignObject, on attributes and external references from the SVG, and caches by page id and version; it depends on the format only, never on the tool that produced it; page content is untrusted."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 164.5,
+    "y": 222,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "event-intake",
+   "name": "Event intake",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "type": "component",
+   "stereotype": "Forge trigger function",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R12",
+     "text": "When an issue changes status into review, the app reacts without a user request."
+    },
+    {
+     "id": "R15",
+     "text": "The flag is shown at most once per issue and transition."
+    },
+    {
+     "id": "R46",
+     "text": "On a status change into review, a flag says how many risks are still open; it never blocks a transition and never comments."
+    }
+   ],
+   "code": [
+    "phase-advisor/src/intake.js"
+   ],
+   "tests": [
+    "phase-advisor/test/intake.property.test.js",
+    "phase-advisor/test/intake.test.js"
+   ],
+   "box": {
+    "x": 513.8,
+    "y": 262,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "evidence",
+   "name": "CR impact and risk analysis",
+   "view": "codegeist-phase-advisor",
+   "type": "component",
+   "stereotype": "Forge functions, storage and issue panel",
+   "role": "internal",
+   "detail": "codegeist-phase-advisor/evidence",
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R2",
+     "text": "The product answers which architecture blocks a change request touches and what the risks are in design, implementation and review. Every risk cites elements of the approved architecture model (edges, requirements, blocks, files, tests) or verbatim quotes from the change request; transition history and similar-issue patterns are not evidence."
+    },
+    {
+     "id": "R35",
+     "text": "The panel, modal, action and tool read Jira and Confluence content as the viewing or invoking user."
+    },
+    {
+     "id": "R36",
+     "text": "The app is read-only toward Jira and Confluence, writes only app storage, needs no configuration and ships no demo data."
+    },
+    {
+     "id": "R38",
+     "text": "ModelReader finds the parent page by the label phase-advisor-architecture and the Jira project key, reads model.json and the SVG of the needed view in the documented exchange format, validates schema v1, removes scripts, foreignObject, on attributes and external references from the SVG, and caches by page id and version; it depends on the format only, never on the tool that produced it; page content is untrusted."
+    },
+    {
+     "id": "R39",
+     "text": "ImpactMapper maps a CR to blocks from Jira labels block:<block id> (exact id from model.json) and, when the project has components, from component names equal to a block name; a label whose id is not in the published model is reported as \"block not in the published architecture\"; without block labels it falls back to block names and R-ids found in the CR text; when nothing matched, the Forge LLM may propose blocks, each kept only with a verbatim CR quote and an id that exists in the model; blocks one edge away are indirect."
+    },
+    {
+     "id": "R40",
+     "text": "A rule engine runs rule packs over the model; each rule has an id, pack, tags, severity, the model fields it needs and the elements it cites. Core packs, always on: impact (changed block to neighbours, shared data, requirements it carries), verification (changed block or requirement without a test), interfaces (edge label changes, data read by more than one consumer, an external system that must change). Optional packs, switched on per project: security as an example (plain link across a boundary, second entry path to a privileged action, no audit record; STRIDE letters are tags of this pack only) and custom packs in the same rule format. A rule whose optional fields are missing is skipped, never reported as a risk. Each risk is { id, pack, rule, tags[], severity, blocks[], edges[], facts[{text, source}], focus, checks[] } and cites a block, edge, requirement or code fact of the model; transition history is never evidence."
+    },
+    {
+     "id": "R41",
+     "text": "The optional RiskReasoner adds a risk only when it cites fact ids or model elements, and abstains otherwise."
+    },
+    {
+     "id": "R42",
+     "text": "DiagramOverlay colours blocks by data-block with the severity of their risks and outlines blocks changed since the CR was first analysed; an SVG without data-block ids is shown unchanged and the risks are still listed."
+    },
+    {
+     "id": "R43",
+     "text": "The issue panel shows one headline, the view SVG as a data URI (recoloured when it carries data-block ids), a freshness line from the optional approval fields of the view, and a Risks list with pack, tags and focus point; a button per risk opens a modal with facts and sources, checks, files, tests and Mark handled with a note."
+    },
+    {
+     "id": "R44",
+     "text": "Review state is kept in app storage per issue: the analysis, handled marks per risk and flag markers per transition."
+    },
+    {
+     "id": "R45",
+     "text": "ArchitectureDiff compares the model at first analysis with the latest published model and reports added, changed and removed blocks and edges."
+    },
+    {
+     "id": "R47",
+     "text": "One read-only action get-cr-risks(issueKey) returns the panel's JSON for the Rovo agent; rovo:mcp exposes analyze_change_request with the same result."
+    },
+    {
+     "id": "R48",
+     "text": "Where the Forge CLI is available, a Custom UI SVG renderer draws clickable blocks from the box positions in model.json; otherwise the UI Kit image is used."
+    },
+    {
+     "id": "R49",
+     "text": "Scopes are read:jira-work, storage:app, read:page:confluence and search:confluence."
+    },
+    {
+     "id": "R5",
+     "text": "The read-only analysis is available as a Rovo action and over MCP."
+    },
+    {
+     "id": "R50",
+     "text": "The architecture source is a documented exchange format (docs/architecture-format.md): model.json schema v1 (views, blocks, edges, contexts, platform, constraints) plus one SVG per view whose block groups carry data-block=\"<block id>\", delivered as a Confluence page tree labelled phase-advisor-architecture or written by hand; optional v2 fields (edge data, consumers, protocol, auth; block owner, external, privileged[], trustZone) are used only by the packs that need them."
+    },
+    {
+     "id": "R51",
+     "text": "The project settings page switches the optional packs (security and custom packs) on or off per project; custom packs use the same rule format; the core packs are always on."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 1378,
+    "y": 184,
+    "w": 245.4,
+    "h": 88
+   }
+  },
+  {
+   "id": "expected-results",
+   "name": "Expected-results file",
+   "view": "phase-advisor-test-env/verification",
+   "type": "store",
+   "stereotype": "JSON file in the repository",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "files",
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R102",
+     "text": "Every lifecycle phase has issues, and every planted problem exists at least once, created through real transitions where the changelog matters."
+    },
+    {
+     "id": "R106",
+     "text": "An expected-results file lists every planted problem; the verify command compares it with the site and with the Phase Advisor report and fails on any mismatch."
+    },
+    {
+     "id": "R111",
+     "text": "Every read and write goes through the TWG CLI with the user's OAuth session on an allowlisted site (passed with --site on every call); preflight runs twg doctor, checks free project keys and the admin setup, and no object without the PA-TEST marker is modified."
+    }
+   ],
+   "code": [
+    "src/expected-results.js",
+    "test-env/expected-results.json"
+   ],
+   "tests": [
+    "test/expected-results.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "fact-extraction",
+   "name": "Fact extraction, deferred",
+   "view": "codegeist-phase-advisor/evidence",
+   "type": "component",
+   "stereotype": "deferred Forge functions with model calls",
+   "role": "internal",
+   "detail": "codegeist-phase-advisor/evidence/fact-extraction",
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R26",
+     "text": ""
+    },
+    {
+     "id": "R27",
+     "text": ""
+    },
+    {
+     "id": "R38",
+     "text": "ModelReader finds the parent page by the label phase-advisor-architecture and the Jira project key, reads model.json and the SVG of the needed view in the documented exchange format, validates schema v1, removes scripts, foreignObject, on attributes and external references from the SVG, and caches by page id and version; it depends on the format only, never on the tool that produced it; page content is untrusted."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 981.3,
+    "y": 869,
+    "w": 229,
+    "h": 88
+   }
+  },
+  {
+   "id": "fact-extractor",
+   "name": "Fact extractor",
+   "view": "codegeist-phase-advisor/evidence/fact-extraction",
+   "type": "component",
+   "stereotype": "Forge function, @forge/llm chat plus quote check in code",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R26",
+     "text": ""
+    },
+    {
+     "id": "R27",
+     "text": ""
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 207,
+    "y": 94,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "forge-llm",
+   "name": "Forge LLMs",
+   "view": "codegeist-phase-advisor",
+   "type": "external",
+   "stereotype": "external",
+   "role": "external",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R39",
+     "text": "ImpactMapper maps a CR to blocks from Jira labels block:<block id> (exact id from model.json) and, when the project has components, from component names equal to a block name; a label whose id is not in the published model is reported as \"block not in the published architecture\"; without block labels it falls back to block names and R-ids found in the CR text; when nothing matched, the Forge LLM may propose blocks, each kept only with a verbatim CR quote and an id that exists in the model; blocks one edge away are indirect."
+    },
+    {
+     "id": "R41",
+     "text": "The optional RiskReasoner adds a risk only when it cites fact ids or model elements, and abstains otherwise."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 1891,
+    "y": 299,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "graph-checker",
+   "name": "Graph visibility checker",
+   "view": "phase-advisor-test-env/verification",
+   "type": "component",
+   "stereotype": "Node.js module",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R104",
+     "text": "Teamwork Graph relations derived from the seeded objects are checked and reported as visible, not visible or skipped."
+    },
+    {
+     "id": "R107",
+     "text": "A judge can reproduce the environment on their own site with one configuration file that holds no secret."
+    },
+    {
+     "id": "R110",
+     "text": "Each style project models its own invented product domain with its own Confluence space, loaded only from scenario files, with at least one cross-domain dependency link; the Ad hoc domain space holds no process pages."
+    },
+    {
+     "id": "R111",
+     "text": "Every read and write goes through the TWG CLI with the user's OAuth session on an allowlisted site (passed with --site on every call); preflight runs twg doctor, checks free project keys and the admin setup, and no object without the PA-TEST marker is modified."
+    }
+   ],
+   "code": [
+    "src/graph-checker.js"
+   ],
+   "tests": [
+    "test/graph-checker.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "impact-mapper",
+   "name": "Impact mapper",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "type": "component",
+   "stereotype": "Forge function, deterministic matcher plus optional quoted LLM step",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R39",
+     "text": "ImpactMapper maps a CR to blocks from Jira labels block:<block id> (exact id from model.json) and, when the project has components, from component names equal to a block name; a label whose id is not in the published model is reported as \"block not in the published architecture\"; without block labels it falls back to block names and R-ids found in the CR text; when nothing matched, the Forge LLM may propose blocks, each kept only with a verbatim CR quote and an id that exists in the model; blocks one edge away are indirect."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 431,
+    "y": 529,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "issue-panel",
+   "name": "Issue panel",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "type": "ui",
+   "stereotype": "jira:issuePanel, UI Kit with resolver",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R35",
+     "text": "The panel, modal, action and tool read Jira and Confluence content as the viewing or invoking user."
+    },
+    {
+     "id": "R43",
+     "text": "The issue panel shows one headline, the view SVG as a data URI (recoloured when it carries data-block ids), a freshness line from the optional approval fields of the view, and a Risks list with pack, tags and focus point; a button per risk opens a modal with facts and sources, checks, files, tests and Mark handled with a note."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 3086,
+    "y": 371,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "jira-api",
+   "name": "Jira Cloud",
+   "view": "codegeist-phase-advisor",
+   "type": "external",
+   "stereotype": "external",
+   "role": "external",
+   "detail": null,
+   "runsOn": [
+    "site"
+   ],
+   "requirements": [
+    {
+     "id": "R12",
+     "text": "When an issue changes status into review, the app reacts without a user request."
+    },
+    {
+     "id": "R36",
+     "text": "The app is read-only toward Jira and Confluence, writes only app storage, needs no configuration and ships no demo data."
+    },
+    {
+     "id": "R49",
+     "text": "Scopes are read:jira-work, storage:app, read:page:confluence and search:confluence."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 1891,
+    "y": 60,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "jira-api",
+   "name": "Atlassian Cloud site, reached through twg",
+   "view": "phase-advisor-test-env",
+   "type": "external",
+   "stereotype": "external",
+   "role": "external",
+   "detail": null,
+   "runsOn": [
+    "site"
+   ],
+   "requirements": [
+    {
+     "id": "R101",
+     "text": "One Jira project per management style (Scrum, Kanban, V-model / regulated, Hybrid, Ad hoc), each with the board, issue types, link types and workflow its style needs; where the one-time admin setup is missing, the closest fallback type is used and reported."
+    },
+    {
+     "id": "R102",
+     "text": "Every lifecycle phase has issues, and every planted problem exists at least once, created through real transitions where the changelog matters."
+    },
+    {
+     "id": "R103",
+     "text": "One Confluence space holds dummy process pages that are linked to Jira issues."
+    },
+    {
+     "id": "R104",
+     "text": "Teamwork Graph relations derived from the seeded objects are checked and reported as visible, not visible or skipped."
+    },
+    {
+     "id": "R111",
+     "text": "Every read and write goes through the TWG CLI with the user's OAuth session on an allowlisted site (passed with --site on every call); preflight runs twg doctor, checks free project keys and the admin setup, and no object without the PA-TEST marker is modified."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 323,
+    "y": 1168,
+    "w": 360.2,
+    "h": 88
+   }
+  },
+  {
+   "id": "jira-seeder",
+   "name": "Jira seeder",
+   "view": "phase-advisor-test-env/seeding",
+   "type": "component",
+   "stereotype": "Node.js module",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R101",
+     "text": "One Jira project per management style (Scrum, Kanban, V-model / regulated, Hybrid, Ad hoc), each with the board, issue types, link types and workflow its style needs; where the one-time admin setup is missing, the closest fallback type is used and reported."
+    },
+    {
+     "id": "R102",
+     "text": "Every lifecycle phase has issues, and every planted problem exists at least once, created through real transitions where the changelog matters."
+    },
+    {
+     "id": "R105",
+     "text": "Seeding is idempotent, marks every object, can be reset, writes only to allowlisted sites, uses only the signed-in twg session and has a dry-run mode."
+    },
+    {
+     "id": "R108",
+     "text": "All data is invented, and the documentation states the steps, limitations and demo order."
+    },
+    {
+     "id": "R110",
+     "text": "Each style project models its own invented product domain with its own Confluence space, loaded only from scenario files, with at least one cross-domain dependency link; the Ad hoc domain space holds no process pages."
+    },
+    {
+     "id": "R111",
+     "text": "Every read and write goes through the TWG CLI with the user's OAuth session on an allowlisted site (passed with --site on every call); preflight runs twg doctor, checks free project keys and the admin setup, and no object without the PA-TEST marker is modified."
+    }
+   ],
+   "code": [
+    "src/jira-seeder.js"
+   ],
+   "tests": [
+    "test/jira-seeder.test.js",
+    "test/seeding.hierarchy.test.js",
+    "test/seeding.jira.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "ledger",
+   "name": "Marker and state ledger",
+   "view": "phase-advisor-test-env/seeding",
+   "type": "store",
+   "stereotype": "JSON state file outside the repository",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "files",
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R105",
+     "text": "Seeding is idempotent, marks every object, can be reset, writes only to allowlisted sites, uses only the signed-in twg session and has a dry-run mode."
+    }
+   ],
+   "code": [
+    "src/ledger.js"
+   ],
+   "tests": [
+    "test/ledger.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "lifecycle-model",
+   "name": "Lifecycle model",
+   "view": "codegeist-phase-advisor/evidence/process-advice",
+   "type": "component",
+   "stereotype": "default JSON model plus admin overrides",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R19",
+     "text": "A fixed seven-phase lifecycle (requirements, design, implementation, test, review, deliver, done) defines per phase the entry and exit expectations and the actions with the evidence that proves them; advice names the missing actions."
+    },
+    {
+     "id": "R22",
+     "text": "An administrator can map statuses and issue types to phases and edit phase actions; admin values win."
+    },
+    {
+     "id": "R24",
+     "text": "Each management style selects its own phases, triggers, checks, strictness and specialists; the severity of every finding is limited to the strictness of the project."
+    }
+   ],
+   "code": [
+    "phase-advisor/src/lifecycle.js"
+   ],
+   "tests": [
+    "phase-advisor/test/lifecycle.test.js"
+   ],
+   "box": {
+    "x": 160,
+    "y": 410,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "link-seeder",
+   "name": "Link and traceability seeder",
+   "view": "phase-advisor-test-env/seeding",
+   "type": "component",
+   "stereotype": "Node.js module",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R103",
+     "text": "One Confluence space holds dummy process pages that are linked to Jira issues."
+    },
+    {
+     "id": "R104",
+     "text": "Teamwork Graph relations derived from the seeded objects are checked and reported as visible, not visible or skipped."
+    },
+    {
+     "id": "R105",
+     "text": "Seeding is idempotent, marks every object, can be reset, writes only to allowlisted sites, uses only the signed-in twg session and has a dry-run mode."
+    },
+    {
+     "id": "R110",
+     "text": "Each style project models its own invented product domain with its own Confluence space, loaded only from scenario files, with at least one cross-domain dependency link; the Ad hoc domain space holds no process pages."
+    },
+    {
+     "id": "R111",
+     "text": "Every read and write goes through the TWG CLI with the user's OAuth session on an allowlisted site (passed with --site on every call); preflight runs twg doctor, checks free project keys and the admin setup, and no object without the PA-TEST marker is modified."
+    }
+   ],
+   "code": [
+    "src/link-seeder.js"
+   ],
+   "tests": [
+    "test/link-seeder.test.js",
+    "test/seeding.links.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "mcp-module",
+   "name": "MCP module",
+   "view": "codegeist-phase-advisor/evidence",
+   "type": "component",
+   "stereotype": "rovo:mcp module",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R47",
+     "text": "One read-only action get-cr-risks(issueKey) returns the panel's JSON for the Rovo agent; rovo:mcp exposes analyze_change_request with the same result."
+    },
+    {
+     "id": "R5",
+     "text": "The read-only analysis is available as a Rovo action and over MCP."
+    }
+   ],
+   "code": [
+    "phase-advisor/src/index.js"
+   ],
+   "tests": [
+    "phase-advisor/test/index.test.js"
+   ],
+   "box": {
+    "x": 489.3,
+    "y": 1995,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "model-reader",
+   "name": "Model reader",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "type": "component",
+   "stereotype": "Forge function, page finder, schema check and SVG sanitizer",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R38",
+     "text": "ModelReader finds the parent page by the label phase-advisor-architecture and the Jira project key, reads model.json and the SVG of the needed view in the documented exchange format, validates schema v1, removes scripts, foreignObject, on attributes and external references from the SVG, and caches by page id and version; it depends on the format only, never on the tool that produced it; page content is untrusted."
+    },
+    {
+     "id": "R45",
+     "text": "ArchitectureDiff compares the model at first analysis with the latest published model and reports added, changed and removed blocks and edges."
+    },
+    {
+     "id": "R50",
+     "text": "The architecture source is a documented exchange format (docs/architecture-format.md): model.json schema v1 (views, blocks, edges, contexts, platform, constraints) plus one SVG per view whose block groups carry data-block=\"<block id>\", delivered as a Confluence page tree labelled phase-advisor-architecture or written by hand; optional v2 fields (edge data, consumers, protocol, auth; block owner, external, privileged[], trustZone) are used only by the packs that need them."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 1312,
+    "y": 207,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "object-checker",
+   "name": "Object checker",
+   "view": "phase-advisor-test-env/verification",
+   "type": "component",
+   "stereotype": "Node.js module",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R106",
+     "text": "An expected-results file lists every planted problem; the verify command compares it with the site and with the Phase Advisor report and fails on any mismatch."
+    },
+    {
+     "id": "R110",
+     "text": "Each style project models its own invented product domain with its own Confluence space, loaded only from scenario files, with at least one cross-domain dependency link; the Ad hoc domain space holds no process pages."
+    },
+    {
+     "id": "R111",
+     "text": "Every read and write goes through the TWG CLI with the user's OAuth session on an allowlisted site (passed with --site on every call); preflight runs twg doctor, checks free project keys and the admin setup, and no object without the PA-TEST marker is modified."
+    }
+   ],
+   "code": [
+    "src/object-checker.js"
+   ],
+   "tests": [
+    "test/styles.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "operator",
+   "name": "Operator",
+   "view": "phase-advisor-test-env",
+   "type": "ui",
+   "stereotype": "command-line user",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R105",
+     "text": "Seeding is idempotent, marks every object, can be reset, writes only to allowlisted sites, uses only the signed-in twg session and has a dry-run mode."
+    },
+    {
+     "id": "R107",
+     "text": "A judge can reproduce the environment on their own site with one configuration file that holds no secret."
+    },
+    {
+     "id": "R109",
+     "text": "The coding agent runs one non-interactive run-all command (preflight, seed, trigger, poll with timeout, verify, report); the user reviews latest.md. No credential reaches logs or reports, the exit status is 0 only when every required check passes, and nothing is deleted without --reset. The config field styles can limit run-all, verify and seed to the listed styles (kanban, vmodel, scrum)."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 582,
+    "y": 12,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "output-poller",
+   "name": "Output poller",
+   "view": "phase-advisor-test-env/verification",
+   "type": "component",
+   "stereotype": "Node.js module",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R109",
+     "text": "The coding agent runs one non-interactive run-all command (preflight, seed, trigger, poll with timeout, verify, report); the user reviews latest.md. No credential reaches logs or reports, the exit status is 0 only when every required check passes, and nothing is deleted without --reset. The config field styles can limit run-all, verify and seed to the listed styles (kanban, vmodel, scrum)."
+    },
+    {
+     "id": "R111",
+     "text": "Every read and write goes through the TWG CLI with the user's OAuth session on an allowlisted site (passed with --site on every call); preflight runs twg doctor, checks free project keys and the admin setup, and no object without the PA-TEST marker is modified."
+    }
+   ],
+   "code": [
+    "src/output-poller.js"
+   ],
+   "tests": [
+    "test/output-poller.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "phase-advisor",
+   "name": "Phase Advisor app",
+   "view": "phase-advisor-test-env",
+   "type": "external",
+   "stereotype": "external",
+   "role": "external",
+   "detail": null,
+   "runsOn": [
+    "advisor"
+   ],
+   "requirements": [
+    {
+     "id": "R106",
+     "text": "An expected-results file lists every planted problem; the verify command compares it with the site and with the Phase Advisor report and fails on any mismatch."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 71.5,
+    "y": 934,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "phase-gap-checker",
+   "name": "Phase gap checker",
+   "view": "codegeist-phase-advisor/evidence/process-advice",
+   "type": "component",
+   "stereotype": "Forge function",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R19",
+     "text": "A fixed seven-phase lifecycle (requirements, design, implementation, test, review, deliver, done) defines per phase the entry and exit expectations and the actions with the evidence that proves them; advice names the missing actions."
+    }
+   ],
+   "code": [
+    "phase-advisor/src/gaps.js"
+   ],
+   "tests": [
+    "phase-advisor/test/gaps.property.test.js",
+    "phase-advisor/test/gaps.test.js"
+   ],
+   "box": {
+    "x": 274,
+    "y": 616,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "process-advice",
+   "name": "Process advice, deferred",
+   "view": "codegeist-phase-advisor/evidence",
+   "type": "component",
+   "stereotype": "deferred Forge functions, storage and settings page",
+   "role": "internal",
+   "detail": "codegeist-phase-advisor/evidence/process-advice",
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R10",
+     "text": "The tool learns the organization's workflow, link types, gates and process pages, with an optional admin profile."
+    },
+    {
+     "id": "R19",
+     "text": "A fixed seven-phase lifecycle (requirements, design, implementation, test, review, deliver, done) defines per phase the entry and exit expectations and the actions with the evidence that proves them; advice names the missing actions."
+    },
+    {
+     "id": "R20",
+     "text": "The phase is decided per issue layer in a fixed order, and ticket state is checked for six inconsistencies, each reported with evidence."
+    },
+    {
+     "id": "R21",
+     "text": "A style scan classifies each project (Scrum, Kanban, V-model / regulated, hybrid, ad hoc) with confidence and selects phases, actions and specialists; unknown style lowers depth."
+    },
+    {
+     "id": "R22",
+     "text": "An administrator can map statuses and issue types to phases and edit phase actions; admin values win."
+    },
+    {
+     "id": "R23",
+     "text": "A guided setup on the project settings page, shown on first install and when style confidence is below 0.5, confirms the style, the phase mapping, the specialists and the strictness, and saves them as an admin override; until it is done, output shows a setup prompt and depth is capped at Partial."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 981.3,
+    "y": 1893,
+    "w": 220.8,
+    "h": 88
+   }
+  },
+  {
+   "id": "profile-builder",
+   "name": "Process profile builder",
+   "view": "codegeist-phase-advisor/evidence/process-advice",
+   "type": "component",
+   "stereotype": "Forge functions, includes the style scanner",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R10",
+     "text": "The tool learns the organization's workflow, link types, gates and process pages, with an optional admin profile."
+    },
+    {
+     "id": "R21",
+     "text": "A style scan classifies each project (Scrum, Kanban, V-model / regulated, hybrid, ad hoc) with confidence and selects phases, actions and specialists; unknown style lowers depth."
+    }
+   ],
+   "code": [
+    "phase-advisor/src/profile.js"
+   ],
+   "tests": [
+    "phase-advisor/test/profile-builder.property.test.js",
+    "phase-advisor/test/profile.property.test.js",
+    "phase-advisor/test/profile.test.js"
+   ],
+   "box": {
+    "x": 432,
+    "y": 218,
+    "w": 212.6,
+    "h": 88
+   }
+  },
+  {
+   "id": "profile-store",
+   "name": "Admin settings store",
+   "view": "codegeist-phase-advisor/evidence/process-advice",
+   "type": "store",
+   "stereotype": "Forge storage",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R10",
+     "text": "The tool learns the organization's workflow, link types, gates and process pages, with an optional admin profile."
+    },
+    {
+     "id": "R22",
+     "text": "An administrator can map statuses and issue types to phases and edit phase actions; admin values win."
+    },
+    {
+     "id": "R23",
+     "text": "A guided setup on the project settings page, shown on first install and when style confidence is below 0.5, confirms the style, the phase mapping, the specialists and the strictness, and saves them as an admin override; until it is done, output shows a setup prompt and depth is capped at Partial."
+    }
+   ],
+   "code": [
+    "phase-advisor/src/profile-store.js"
+   ],
+   "tests": [
+    "phase-advisor/test/profile-store.test.js"
+   ],
+   "box": {
+    "x": 491.3,
+    "y": 616,
+    "w": 0,
+    "h": 0
+   }
+  },
+  {
+   "id": "publisher",
+   "name": "Publisher",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "type": "component",
+   "stereotype": "Forge function",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R34",
+     "text": ""
+    }
+   ],
+   "code": [
+    "phase-advisor/src/publisher.js"
+   ],
+   "tests": [
+    "phase-advisor/test/publisher.property.test.js",
+    "phase-advisor/test/publisher.test.js"
+   ],
+   "box": {
+    "x": 513.8,
+    "y": 138,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "report-comparer",
+   "name": "Report comparer",
+   "view": "phase-advisor-test-env/verification",
+   "type": "component",
+   "stereotype": "Node.js module",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R106",
+     "text": "An expected-results file lists every planted problem; the verify command compares it with the site and with the Phase Advisor report and fails on any mismatch."
+    }
+   ],
+   "code": [
+    "src/report-comparer.js"
+   ],
+   "tests": [
+    "test/report-comparer.cases.test.js",
+    "test/report-comparer.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "report-writer",
+   "name": "Report writer",
+   "view": "phase-advisor-test-env/run-control",
+   "type": "component",
+   "stereotype": "Node.js module",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R109",
+     "text": "The coding agent runs one non-interactive run-all command (preflight, seed, trigger, poll with timeout, verify, report); the user reviews latest.md. No credential reaches logs or reports, the exit status is 0 only when every required check passes, and nothing is deleted without --reset. The config field styles can limit run-all, verify and seed to the listed styles (kanban, vmodel, scrum)."
+    },
+    {
+     "id": "R111",
+     "text": "Every read and write goes through the TWG CLI with the user's OAuth session on an allowlisted site (passed with --site on every call); preflight runs twg doctor, checks free project keys and the admin setup, and no object without the PA-TEST marker is modified."
+    }
+   ],
+   "code": [
+    "src/report-writer.js"
+   ],
+   "tests": [
+    "test/report-writer.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "reset-tool",
+   "name": "Reset tool",
+   "view": "phase-advisor-test-env/seeding",
+   "type": "component",
+   "stereotype": "Node.js module",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R105",
+     "text": "Seeding is idempotent, marks every object, can be reset, writes only to allowlisted sites, uses only the signed-in twg session and has a dry-run mode."
+    },
+    {
+     "id": "R111",
+     "text": "Every read and write goes through the TWG CLI with the user's OAuth session on an allowlisted site (passed with --site on every call); preflight runs twg doctor, checks free project keys and the admin setup, and no object without the PA-TEST marker is modified."
+    }
+   ],
+   "code": [
+    "src/reset-tool.js"
+   ],
+   "tests": [
+    "test/reset-tool.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "results-store",
+   "name": "Results folder",
+   "view": "phase-advisor-test-env/run-control",
+   "type": "store",
+   "stereotype": "JSON and Markdown files, git-ignored except latest sample",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "files",
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R109",
+     "text": "The coding agent runs one non-interactive run-all command (preflight, seed, trigger, poll with timeout, verify, report); the user reviews latest.md. No credential reaches logs or reports, the exit status is 0 only when every required check passes, and nothing is deleted without --reset. The config field styles can limit run-all, verify and seed to the listed styles (kanban, vmodel, scrum)."
+    }
+   ],
+   "code": [
+    "src/results-store.js",
+    "test-env/results/20261208T063607Z-7ae2/run.log",
+    "test-env/results/20261208T063709Z-d49c/run.log",
+    "test-env/results/20261208T063754Z-2988/run.log",
+    "test-env/results/20261208T063918Z-d460/run.log",
+    "test-env/results/20261208T064019Z-94bb/run.log",
+    "test-env/results/20261208T064426Z-5dbc/run.log",
+    "test-env/results/20261208T064453Z-d3c1/run.log",
+    "test-env/results/20261208T064849Z-a02f/run.log",
+    "test-env/results/seed-vmodel-attempt1.log"
+   ],
+   "tests": [
+    "test/results-store.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "review-state",
+   "name": "Review state",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "type": "store",
+   "stereotype": "Forge storage",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R44",
+     "text": "Review state is kept in app storage per issue: the analysis, handled marks per risk and flag markers per transition."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 1786,
+    "y": 393,
+    "w": 0,
+    "h": 0
+   }
+  },
+  {
+   "id": "risk-reasoner",
+   "name": "Risk reasoner",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "type": "component",
+   "stereotype": "Forge function, optional cited LLM layer",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R41",
+     "text": "The optional RiskReasoner adds a risk only when it cites fact ids or model elements, and abstains otherwise."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 1312,
+    "y": 585,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "rule-engine",
+   "name": "Rule engine",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "type": "component",
+   "stereotype": "Forge function, pure code over rule packs held as data",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R40",
+     "text": "A rule engine runs rule packs over the model; each rule has an id, pack, tags, severity, the model fields it needs and the elements it cites. Core packs, always on: impact (changed block to neighbours, shared data, requirements it carries), verification (changed block or requirement without a test), interfaces (edge label changes, data read by more than one consumer, an external system that must change). Optional packs, switched on per project: security as an example (plain link across a boundary, second entry path to a privileged action, no audit record; STRIDE letters are tags of this pack only) and custom packs in the same rule format. A rule whose optional fields are missing is skipped, never reported as a risk. Each risk is { id, pack, rule, tags[], severity, blocks[], edges[], facts[{text, source}], focus, checks[] } and cites a block, edge, requirement or code fact of the model; transition history is never evidence."
+    },
+    {
+     "id": "R51",
+     "text": "The project settings page switches the optional packs (security and custom packs) on or off per project; custom packs use the same rule format; the core packs are always on."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 856,
+    "y": 507,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "run-control",
+   "name": "Run control",
+   "view": "phase-advisor-test-env",
+   "type": "component",
+   "stereotype": "Node.js command line",
+   "role": "internal",
+   "detail": "phase-advisor-test-env/run-control",
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R101",
+     "text": "One Jira project per management style (Scrum, Kanban, V-model / regulated, Hybrid, Ad hoc), each with the board, issue types, link types and workflow its style needs; where the one-time admin setup is missing, the closest fallback type is used and reported."
+    },
+    {
+     "id": "R105",
+     "text": "Seeding is idempotent, marks every object, can be reset, writes only to allowlisted sites, uses only the signed-in twg session and has a dry-run mode."
+    },
+    {
+     "id": "R107",
+     "text": "A judge can reproduce the environment on their own site with one configuration file that holds no secret."
+    },
+    {
+     "id": "R109",
+     "text": "The coding agent runs one non-interactive run-all command (preflight, seed, trigger, poll with timeout, verify, report); the user reviews latest.md. No credential reaches logs or reports, the exit status is 0 only when every required check passes, and nothing is deleted without --reset. The config field styles can limit run-all, verify and seed to the listed styles (kanban, vmodel, scrum)."
+    },
+    {
+     "id": "R110",
+     "text": "Each style project models its own invented product domain with its own Confluence space, loaded only from scenario files, with at least one cross-domain dependency link; the Ad hoc domain space holds no process pages."
+    },
+    {
+     "id": "R111",
+     "text": "Every read and write goes through the TWG CLI with the user's OAuth session on an allowlisted site (passed with --site on every call); preflight runs twg doctor, checks free project keys and the admin setup, and no object without the PA-TEST marker is modified."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 582,
+    "y": 246,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "run-ledger",
+   "name": "Run ledger",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "type": "store",
+   "stereotype": "Forge storage",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R15",
+     "text": "The flag is shown at most once per issue and transition."
+    }
+   ],
+   "code": [
+    "phase-advisor/src/ledger.js"
+   ],
+   "tests": [
+    "phase-advisor/test/ledger.test.js"
+   ],
+   "box": {
+    "x": 299.8,
+    "y": 58,
+    "w": 0,
+    "h": 0
+   }
+  },
+  {
+   "id": "run-log",
+   "name": "Run log",
+   "view": "phase-advisor-test-env/run-control",
+   "type": "component",
+   "stereotype": "Node.js module that never logs credentials",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R109",
+     "text": "The coding agent runs one non-interactive run-all command (preflight, seed, trigger, poll with timeout, verify, report); the user reviews latest.md. No credential reaches logs or reports, the exit status is 0 only when every required check passes, and nothing is deleted without --reset. The config field styles can limit run-all, verify and seed to the listed styles (kanban, vmodel, scrum)."
+    }
+   ],
+   "code": [
+    "src/run-log.js"
+   ],
+   "tests": [
+    "test/run-log.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "run-orchestrator",
+   "name": "Run-all orchestrator",
+   "view": "phase-advisor-test-env/run-control",
+   "type": "component",
+   "stereotype": "Node.js module",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R109",
+     "text": "The coding agent runs one non-interactive run-all command (preflight, seed, trigger, poll with timeout, verify, report); the user reviews latest.md. No credential reaches logs or reports, the exit status is 0 only when every required check passes, and nothing is deleted without --reset. The config field styles can limit run-all, verify and seed to the listed styles (kanban, vmodel, scrum)."
+    }
+   ],
+   "code": [
+    "src/run-orchestrator.js"
+   ],
+   "tests": [
+    "test/run-orchestrator.steps.test.js",
+    "test/run-orchestrator.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "run-queue",
+   "name": "Analysis queue",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "type": "queue",
+   "stereotype": "Forge async events queue",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R12",
+     "text": "When an issue changes status into review, the app reacts without a user request."
+    }
+   ],
+   "code": [
+    "phase-advisor/src/intake.js"
+   ],
+   "tests": [
+    "phase-advisor/test/intake.property.test.js"
+   ],
+   "box": {
+    "x": 299.8,
+    "y": 753,
+    "w": 0,
+    "h": 0
+   }
+  },
+  {
+   "id": "safety",
+   "name": "Safety and compliance",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "type": "component",
+   "stereotype": "specialist definition and prompt",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R13",
+     "text": "One specialist per topic (safety and compliance, requirements and traceability, quality and testing, delivery readiness, dependencies and integration) assesses the issue with its own evidence and depth."
+    },
+    {
+     "id": "R3",
+     "text": "Automotive and embedded checks (ISO 26262, ASPICE) are included where the issue refers to them."
+    }
+   ],
+   "code": [
+    "src/safety.ts"
+   ],
+   "tests": [
+    "phase-advisor/test/specialists.test.js"
+   ],
+   "box": {
+    "x": 390,
+    "y": 710,
+    "w": 196.2,
+    "h": 88
+   }
+  },
+  {
+   "id": "scenario-files",
+   "name": "Scenario files",
+   "view": "phase-advisor-test-env/run-control",
+   "type": "store",
+   "stereotype": "JSON files in the repository",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "files",
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R101",
+     "text": "One Jira project per management style (Scrum, Kanban, V-model / regulated, Hybrid, Ad hoc), each with the board, issue types, link types and workflow its style needs; where the one-time admin setup is missing, the closest fallback type is used and reported."
+    },
+    {
+     "id": "R102",
+     "text": "Every lifecycle phase has issues, and every planted problem exists at least once, created through real transitions where the changelog matters."
+    },
+    {
+     "id": "R103",
+     "text": "One Confluence space holds dummy process pages that are linked to Jira issues."
+    },
+    {
+     "id": "R108",
+     "text": "All data is invented, and the documentation states the steps, limitations and demo order."
+    },
+    {
+     "id": "R109",
+     "text": "The coding agent runs one non-interactive run-all command (preflight, seed, trigger, poll with timeout, verify, report); the user reviews latest.md. No credential reaches logs or reports, the exit status is 0 only when every required check passes, and nothing is deleted without --reset. The config field styles can limit run-all, verify and seed to the listed styles (kanban, vmodel, scrum)."
+    },
+    {
+     "id": "R110",
+     "text": "Each style project models its own invented product domain with its own Confluence space, loaded only from scenario files, with at least one cross-domain dependency link; the Ad hoc domain space holds no process pages."
+    }
+   ],
+   "code": [
+    "src/scenario-files.js",
+    "test-env/scenarios/adhoc-marketing-site.json",
+    "test-env/scenarios/hybrid-infotainment.json",
+    "test-env/scenarios/kanban-web-shop.json",
+    "test-env/scenarios/scrum-mobile-banking.json",
+    "test-env/scenarios/shared.json",
+    "test-env/scenarios/vmodel-brake-ecu.json"
+   ],
+   "tests": [
+    "test/scenario-files.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "scenario-planner",
+   "name": "Seed planner",
+   "view": "phase-advisor-test-env/run-control",
+   "type": "component",
+   "stereotype": "Node.js module",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R101",
+     "text": "One Jira project per management style (Scrum, Kanban, V-model / regulated, Hybrid, Ad hoc), each with the board, issue types, link types and workflow its style needs; where the one-time admin setup is missing, the closest fallback type is used and reported."
+    },
+    {
+     "id": "R102",
+     "text": "Every lifecycle phase has issues, and every planted problem exists at least once, created through real transitions where the changelog matters."
+    },
+    {
+     "id": "R103",
+     "text": "One Confluence space holds dummy process pages that are linked to Jira issues."
+    },
+    {
+     "id": "R105",
+     "text": "Seeding is idempotent, marks every object, can be reset, writes only to allowlisted sites, uses only the signed-in twg session and has a dry-run mode."
+    },
+    {
+     "id": "R110",
+     "text": "Each style project models its own invented product domain with its own Confluence space, loaded only from scenario files, with at least one cross-domain dependency link; the Ad hoc domain space holds no process pages."
+    }
+   ],
+   "code": [
+    "src/scenario-planner.js"
+   ],
+   "tests": [
+    "test/scenario-planner.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "seed-runner",
+   "name": "Seed runner",
+   "view": "phase-advisor-test-env/seeding",
+   "type": "component",
+   "stereotype": "Node.js module",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R101",
+     "text": "One Jira project per management style (Scrum, Kanban, V-model / regulated, Hybrid, Ad hoc), each with the board, issue types, link types and workflow its style needs; where the one-time admin setup is missing, the closest fallback type is used and reported."
+    },
+    {
+     "id": "R102",
+     "text": "Every lifecycle phase has issues, and every planted problem exists at least once, created through real transitions where the changelog matters."
+    },
+    {
+     "id": "R105",
+     "text": "Seeding is idempotent, marks every object, can be reset, writes only to allowlisted sites, uses only the signed-in twg session and has a dry-run mode."
+    },
+    {
+     "id": "R111",
+     "text": "Every read and write goes through the TWG CLI with the user's OAuth session on an allowlisted site (passed with --site on every call); preflight runs twg doctor, checks free project keys and the admin setup, and no object without the PA-TEST marker is modified."
+    }
+   ],
+   "code": [
+    "src/seed-runner.js"
+   ],
+   "tests": [
+    "test/seed-runner.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "seeding",
+   "name": "Seeding and reset",
+   "view": "phase-advisor-test-env",
+   "type": "component",
+   "stereotype": "Node.js modules",
+   "role": "internal",
+   "detail": "phase-advisor-test-env/seeding",
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R101",
+     "text": "One Jira project per management style (Scrum, Kanban, V-model / regulated, Hybrid, Ad hoc), each with the board, issue types, link types and workflow its style needs; where the one-time admin setup is missing, the closest fallback type is used and reported."
+    },
+    {
+     "id": "R102",
+     "text": "Every lifecycle phase has issues, and every planted problem exists at least once, created through real transitions where the changelog matters."
+    },
+    {
+     "id": "R103",
+     "text": "One Confluence space holds dummy process pages that are linked to Jira issues."
+    },
+    {
+     "id": "R105",
+     "text": "Seeding is idempotent, marks every object, can be reset, writes only to allowlisted sites, uses only the signed-in twg session and has a dry-run mode."
+    },
+    {
+     "id": "R108",
+     "text": "All data is invented, and the documentation states the steps, limitations and demo order."
+    },
+    {
+     "id": "R109",
+     "text": "The coding agent runs one non-interactive run-all command (preflight, seed, trigger, poll with timeout, verify, report); the user reviews latest.md. No credential reaches logs or reports, the exit status is 0 only when every required check passes, and nothing is deleted without --reset. The config field styles can limit run-all, verify and seed to the listed styles (kanban, vmodel, scrum)."
+    },
+    {
+     "id": "R110",
+     "text": "Each style project models its own invented product domain with its own Confluence space, loaded only from scenario files, with at least one cross-domain dependency link; the Ad hoc domain space holds no process pages."
+    },
+    {
+     "id": "R111",
+     "text": "Every read and write goes through the TWG CLI with the user's OAuth session on an allowlisted site (passed with --site on every call); preflight runs twg doctor, checks free project keys and the admin setup, and no object without the PA-TEST marker is modified."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 375.5,
+    "y": 480,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "settings-page",
+   "name": "Project settings page",
+   "view": "codegeist-phase-advisor/evidence",
+   "type": "ui",
+   "stereotype": "jira:projectSettingsPage, UI Kit",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R51",
+     "text": "The project settings page switches the optional packs (security and custom packs) on or off per project; custom packs use the same rule format; the core packs are always on."
+    }
+   ],
+   "code": [
+    "phase-advisor/src/settings-page.jsx",
+    "phase-advisor/src/settings-resolvers.js"
+   ],
+   "tests": [
+    "phase-advisor/test/settings-resolvers.test.js"
+   ],
+   "box": {
+    "x": 489.3,
+    "y": 1871,
+    "w": 196.2,
+    "h": 88
+   }
+  },
+  {
+   "id": "settings-store",
+   "name": "Project settings",
+   "view": "codegeist-phase-advisor/evidence",
+   "type": "store",
+   "stereotype": "Forge storage",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R51",
+     "text": "The project settings page switches the optional packs (security and custom packs) on or off per project; custom packs use the same rule format; the core packs are always on."
+    }
+   ],
+   "code": [
+    "phase-advisor/src/settings.js"
+   ],
+   "tests": [
+    "phase-advisor/test/ledger.test.js"
+   ],
+   "box": {
+    "x": 981.3,
+    "y": 1762,
+    "w": 0,
+    "h": 0
+   }
+  },
+  {
+   "id": "specialist-panel",
+   "name": "Specialist panel",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "type": "component",
+   "stereotype": "Forge functions with model calls",
+   "role": "internal",
+   "detail": "codegeist-phase-advisor/auto-advice/panel",
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R13",
+     "text": "One specialist per topic (safety and compliance, requirements and traceability, quality and testing, delivery readiness, dependencies and integration) assesses the issue with its own evidence and depth."
+    },
+    {
+     "id": "R30",
+     "text": ""
+    }
+   ],
+   "code": [
+    "phase-advisor/src/panel.js",
+    "phase-advisor/src/schemas.js"
+   ],
+   "tests": [
+    "phase-advisor/test/panel.property.test.js",
+    "phase-advisor/test/panel.test.js"
+   ],
+   "box": {
+    "x": 513.8,
+    "y": 905,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "state-checker",
+   "name": "State checker",
+   "view": "codegeist-phase-advisor/evidence/process-advice",
+   "type": "component",
+   "stereotype": "Forge function",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R20",
+     "text": "The phase is decided per issue layer in a fixed order, and ticket state is checked for six inconsistencies, each reported with evidence."
+    }
+   ],
+   "code": [
+    "phase-advisor/src/state.js"
+   ],
+   "tests": [
+    "phase-advisor/test/state.property.test.js",
+    "phase-advisor/test/state.test.js"
+   ],
+   "box": {
+    "x": 75,
+    "y": 616,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "svg-renderer",
+   "name": "SVG renderer",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "type": "component",
+   "stereotype": "Forge Custom UI, SVG, only with the Forge CLI",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R48",
+     "text": "Where the Forge CLI is available, a Custom UI SVG renderer draws clickable blocks from the box positions in model.json; otherwise the UI Kit image is used."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 3481,
+    "y": 303,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "teamwork-graph",
+   "name": "Teamwork Graph",
+   "view": "codegeist-phase-advisor",
+   "type": "external",
+   "stereotype": "external",
+   "role": "external",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R4",
+     "text": "Teamwork Graph relations are used as evidence, with graceful fallback."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 1891,
+    "y": 423,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "teamwork-graph",
+   "name": "Teamwork Graph API",
+   "view": "phase-advisor-test-env/verification",
+   "type": "external",
+   "stereotype": "external",
+   "role": "external",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [],
+   "code": [],
+   "tests": [],
+   "box": null
+  },
+  {
+   "id": "testing",
+   "name": "Quality and testing",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "type": "component",
+   "stereotype": "specialist definition and prompt",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R13",
+     "text": "One specialist per topic (safety and compliance, requirements and traceability, quality and testing, delivery readiness, dependencies and integration) assesses the issue with its own evidence and depth."
+    }
+   ],
+   "code": [
+    "src/testing.ts"
+   ],
+   "tests": [
+    "phase-advisor/test/specialists.test.js"
+   ],
+   "box": {
+    "x": 390,
+    "y": 866,
+    "w": 179.8,
+    "h": 88
+   }
+  },
+  {
+   "id": "traceability",
+   "name": "Requirements and traceability",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "type": "component",
+   "stereotype": "specialist definition and prompt",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R13",
+     "text": "One specialist per topic (safety and compliance, requirements and traceability, quality and testing, delivery readiness, dependencies and integration) assesses the issue with its own evidence and depth."
+    }
+   ],
+   "code": [
+    "src/traceability.ts"
+   ],
+   "tests": [
+    "phase-advisor/test/specialists.test.js"
+   ],
+   "box": {
+    "x": 390,
+    "y": 390,
+    "w": 261.8,
+    "h": 88
+   }
+  },
+  {
+   "id": "transition-driver",
+   "name": "Transition driver",
+   "view": "phase-advisor-test-env/seeding",
+   "type": "component",
+   "stereotype": "Node.js module",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R102",
+     "text": "Every lifecycle phase has issues, and every planted problem exists at least once, created through real transitions where the changelog matters."
+    },
+    {
+     "id": "R109",
+     "text": "The coding agent runs one non-interactive run-all command (preflight, seed, trigger, poll with timeout, verify, report); the user reviews latest.md. No credential reaches logs or reports, the exit status is 0 only when every required check passes, and nothing is deleted without --reset. The config field styles can limit run-all, verify and seed to the listed styles (kanban, vmodel, scrum)."
+    },
+    {
+     "id": "R111",
+     "text": "Every read and write goes through the TWG CLI with the user's OAuth session on an allowlisted site (passed with --site on every call); preflight runs twg doctor, checks free project keys and the admin setup, and no object without the PA-TEST marker is modified."
+    }
+   ],
+   "code": [
+    "src/transition-driver.js"
+   ],
+   "tests": [
+    "test/transition-driver.test.js"
+   ],
+   "box": null
+  },
+  {
+   "id": "twg-adapter",
+   "name": "TWG CLI adapter",
+   "view": "phase-advisor-test-env",
+   "type": "component",
+   "stereotype": "Node.js module that spawns twg.exe",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R105",
+     "text": "Seeding is idempotent, marks every object, can be reset, writes only to allowlisted sites, uses only the signed-in twg session and has a dry-run mode."
+    },
+    {
+     "id": "R109",
+     "text": "The coding agent runs one non-interactive run-all command (preflight, seed, trigger, poll with timeout, verify, report); the user reviews latest.md. No credential reaches logs or reports, the exit status is 0 only when every required check passes, and nothing is deleted without --reset. The config field styles can limit run-all, verify and seed to the listed styles (kanban, vmodel, scrum)."
+    },
+    {
+     "id": "R111",
+     "text": "Every read and write goes through the TWG CLI with the user's OAuth session on an allowlisted site (passed with --site on every call); preflight runs twg doctor, checks free project keys and the admin setup, and no object without the PA-TEST marker is modified."
+    }
+   ],
+   "code": [
+    "src/twg-adapter.js"
+   ],
+   "tests": [
+    "test/twg-adapter.property.test.js",
+    "test/twg-adapter.unit.test.js"
+   ],
+   "box": {
+    "x": 418,
+    "y": 934,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "user",
+   "name": "Jira user or MCP client",
+   "view": "codegeist-phase-advisor",
+   "type": "ui",
+   "stereotype": "Jira user, Rovo chat user or MCP client such as Kiro",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [],
+   "requirements": [
+    {
+     "id": "R43",
+     "text": "The issue panel shows one headline, the view SVG as a data URI (recoloured when it carries data-block ids), a freshness line from the optional approval fields of the view, and a Risks list with pack, tags and focus point; a button per risk opens a modal with facts and sources, checks, files, tests and Mark handled with a note."
+    },
+    {
+     "id": "R46",
+     "text": "On a status change into review, a flag says how many risks are still open; it never blocks a transition and never comments."
+    },
+    {
+     "id": "R47",
+     "text": "One read-only action get-cr-risks(issueKey) returns the panel's JSON for the Rovo agent; rovo:mcp exposes analyze_change_request with the same result."
+    },
+    {
+     "id": "R51",
+     "text": "The project settings page switches the optional packs (security and custom packs) on or off per project; custom packs use the same rule format; the core packs are always on."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 12,
+    "y": 60,
+    "w": 212.6,
+    "h": 88
+   }
+  },
+  {
+   "id": "verification",
+   "name": "Verification",
+   "view": "phase-advisor-test-env",
+   "type": "component",
+   "stereotype": "Node.js modules",
+   "role": "internal",
+   "detail": "phase-advisor-test-env/verification",
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R104",
+     "text": "Teamwork Graph relations derived from the seeded objects are checked and reported as visible, not visible or skipped."
+    },
+    {
+     "id": "R106",
+     "text": "An expected-results file lists every planted problem; the verify command compares it with the site and with the Phase Advisor report and fails on any mismatch."
+    },
+    {
+     "id": "R109",
+     "text": "The coding agent runs one non-interactive run-all command (preflight, seed, trigger, poll with timeout, verify, report); the user reviews latest.md. No credential reaches logs or reports, the exit status is 0 only when every required check passes, and nothing is deleted without --reset. The config field styles can limit run-all, verify and seed to the listed styles (kanban, vmodel, scrum)."
+    },
+    {
+     "id": "R110",
+     "text": "Each style project models its own invented product domain with its own Confluence space, loaded only from scenario files, with at least one cross-domain dependency link; the Ad hoc domain space holds no process pages."
+    },
+    {
+     "id": "R111",
+     "text": "Every read and write goes through the TWG CLI with the user's OAuth session on an allowlisted site (passed with --site on every call); preflight runs twg doctor, checks free project keys and the admin setup, and no object without the PA-TEST marker is modified."
+    }
+   ],
+   "code": [],
+   "tests": [],
+   "box": {
+    "x": 114,
+    "y": 728,
+    "w": 170,
+    "h": 88
+   }
+  },
+  {
+   "id": "verify-runner",
+   "name": "Verify runner",
+   "view": "phase-advisor-test-env/verification",
+   "type": "component",
+   "stereotype": "Node.js module",
+   "role": "internal",
+   "detail": null,
+   "runsOn": [
+    "seedtool"
+   ],
+   "requirements": [
+    {
+     "id": "R104",
+     "text": "Teamwork Graph relations derived from the seeded objects are checked and reported as visible, not visible or skipped."
+    },
+    {
+     "id": "R106",
+     "text": "An expected-results file lists every planted problem; the verify command compares it with the site and with the Phase Advisor report and fails on any mismatch."
+    },
+    {
+     "id": "R109",
+     "text": "The coding agent runs one non-interactive run-all command (preflight, seed, trigger, poll with timeout, verify, report); the user reviews latest.md. No credential reaches logs or reports, the exit status is 0 only when every required check passes, and nothing is deleted without --reset. The config field styles can limit run-all, verify and seed to the listed styles (kanban, vmodel, scrum)."
+    }
+   ],
+   "code": [
+    "src/verify-runner.js"
+   ],
+   "tests": [
+    "test/styles.test.js",
+    "test/verify-runner.aggregation.test.js",
+    "test/verify-runner.test.js"
+   ],
+   "box": null
+  }
+ ],
+ "contexts": [
+  {
+   "id": "advisor-agent",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "from": "codegeist-phase-advisor"
+  },
+  {
+   "id": "evidence",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "from": "codegeist-phase-advisor"
+  },
+  {
+   "id": "forge-llm",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "from": "codegeist-phase-advisor"
+  },
+  {
+   "id": "jira-api",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "from": "codegeist-phase-advisor"
+  },
+  {
+   "id": "user",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "from": "codegeist-phase-advisor"
+  },
+  {
+   "id": "coordinator",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "from": "codegeist-phase-advisor/auto-advice"
+  },
+  {
+   "id": "evidence",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "from": "codegeist-phase-advisor/auto-advice"
+  },
+  {
+   "id": "forge-llm",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "from": "codegeist-phase-advisor/auto-advice"
+  },
+  {
+   "id": "advisor-agent",
+   "view": "codegeist-phase-advisor/evidence",
+   "from": "codegeist-phase-advisor"
+  },
+  {
+   "id": "auto-advice",
+   "view": "codegeist-phase-advisor/evidence",
+   "from": "codegeist-phase-advisor"
+  },
+  {
+   "id": "confluence-api",
+   "view": "codegeist-phase-advisor/evidence",
+   "from": "codegeist-phase-advisor"
+  },
+  {
+   "id": "forge-llm",
+   "view": "codegeist-phase-advisor/evidence",
+   "from": "codegeist-phase-advisor"
+  },
+  {
+   "id": "jira-api",
+   "view": "codegeist-phase-advisor/evidence",
+   "from": "codegeist-phase-advisor"
+  },
+  {
+   "id": "teamwork-graph",
+   "view": "codegeist-phase-advisor/evidence",
+   "from": "codegeist-phase-advisor"
+  },
+  {
+   "id": "user",
+   "view": "codegeist-phase-advisor/evidence",
+   "from": "codegeist-phase-advisor"
+  },
+  {
+   "id": "auto-advice",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "from": "codegeist-phase-advisor/evidence"
+  },
+  {
+   "id": "confluence-api",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "from": "codegeist-phase-advisor/evidence"
+  },
+  {
+   "id": "context-actions",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "from": "codegeist-phase-advisor/evidence"
+  },
+  {
+   "id": "forge-llm",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "from": "codegeist-phase-advisor/evidence"
+  },
+  {
+   "id": "settings-store",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "from": "codegeist-phase-advisor/evidence"
+  },
+  {
+   "id": "user",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "from": "codegeist-phase-advisor/evidence"
+  },
+  {
+   "id": "context-actions",
+   "view": "codegeist-phase-advisor/evidence/fact-extraction",
+   "from": "codegeist-phase-advisor/evidence"
+  },
+  {
+   "id": "forge-llm",
+   "view": "codegeist-phase-advisor/evidence/fact-extraction",
+   "from": "codegeist-phase-advisor/evidence"
+  },
+  {
+   "id": "settings-page",
+   "view": "codegeist-phase-advisor/evidence/process-advice",
+   "from": "codegeist-phase-advisor/evidence"
+  },
+  {
+   "id": "operator",
+   "view": "phase-advisor-test-env/run-control",
+   "from": "phase-advisor-test-env"
+  },
+  {
+   "id": "seeding",
+   "view": "phase-advisor-test-env/run-control",
+   "from": "phase-advisor-test-env"
+  },
+  {
+   "id": "twg-adapter",
+   "view": "phase-advisor-test-env/run-control",
+   "from": "phase-advisor-test-env"
+  },
+  {
+   "id": "verification",
+   "view": "phase-advisor-test-env/run-control",
+   "from": "phase-advisor-test-env"
+  },
+  {
+   "id": "jira-api",
+   "view": "phase-advisor-test-env/seeding",
+   "from": "phase-advisor-test-env"
+  },
+  {
+   "id": "run-control",
+   "view": "phase-advisor-test-env/seeding",
+   "from": "phase-advisor-test-env"
+  },
+  {
+   "id": "twg-adapter",
+   "view": "phase-advisor-test-env/seeding",
+   "from": "phase-advisor-test-env"
+  },
+  {
+   "id": "verification",
+   "view": "phase-advisor-test-env/seeding",
+   "from": "phase-advisor-test-env"
+  },
+  {
+   "id": "jira-api",
+   "view": "phase-advisor-test-env/verification",
+   "from": "phase-advisor-test-env"
+  },
+  {
+   "id": "phase-advisor",
+   "view": "phase-advisor-test-env/verification",
+   "from": "phase-advisor-test-env"
+  },
+  {
+   "id": "run-control",
+   "view": "phase-advisor-test-env/verification",
+   "from": "phase-advisor-test-env"
+  },
+  {
+   "id": "seeding",
+   "view": "phase-advisor-test-env/verification",
+   "from": "phase-advisor-test-env"
+  },
+  {
+   "id": "twg-adapter",
+   "view": "phase-advisor-test-env/verification",
+   "from": "phase-advisor-test-env"
+  }
+ ],
+ "edges": [
+  {
+   "from": "coordinator",
+   "to": "delivery",
+   "verb": "specialist runs, challenges (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "coordinator",
+   "to": "dependencies",
+   "verb": "specialist runs, challenges (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "coordinator",
+   "to": "safety",
+   "verb": "specialist runs, challenges (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "coordinator",
+   "to": "testing",
+   "verb": "specialist runs, challenges (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "coordinator",
+   "to": "traceability",
+   "verb": "specialist runs, challenges (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "delivery",
+   "to": "coordinator",
+   "verb": "finding sets, replies (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "delivery",
+   "to": "evidence",
+   "verb": "topic evidence and check requests",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "delivery",
+   "to": "forge-llm",
+   "verb": "specialist prompts (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "dependencies",
+   "to": "coordinator",
+   "verb": "finding sets, replies (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "dependencies",
+   "to": "evidence",
+   "verb": "topic evidence and check requests",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "dependencies",
+   "to": "forge-llm",
+   "verb": "specialist prompts (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "delivery",
+   "verb": "evidence, depth, phase, gap and state findings",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "dependencies",
+   "verb": "evidence, depth, phase, gap and state findings",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "safety",
+   "verb": "evidence, depth, phase, gap and state findings",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "testing",
+   "verb": "evidence, depth, phase, gap and state findings",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "traceability",
+   "verb": "evidence, depth, phase, gap and state findings",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "forge-llm",
+   "to": "delivery",
+   "verb": "findings, replies (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "forge-llm",
+   "to": "dependencies",
+   "verb": "findings, replies (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "forge-llm",
+   "to": "safety",
+   "verb": "findings, replies (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "forge-llm",
+   "to": "testing",
+   "verb": "findings, replies (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "forge-llm",
+   "to": "traceability",
+   "verb": "findings, replies (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "safety",
+   "to": "coordinator",
+   "verb": "finding sets, replies (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "safety",
+   "to": "evidence",
+   "verb": "topic evidence and check requests",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "safety",
+   "to": "forge-llm",
+   "verb": "specialist prompts (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "testing",
+   "to": "coordinator",
+   "verb": "finding sets, replies (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "testing",
+   "to": "evidence",
+   "verb": "topic evidence and check requests",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "testing",
+   "to": "forge-llm",
+   "verb": "specialist prompts (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "traceability",
+   "to": "coordinator",
+   "verb": "finding sets, replies (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "traceability",
+   "to": "evidence",
+   "verb": "topic evidence and check requests",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "traceability",
+   "to": "forge-llm",
+   "verb": "specialist prompts (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice/panel",
+   "drawn": "line"
+  },
+  {
+   "from": "advisor-agent",
+   "to": "publisher",
+   "verb": "latest report request",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "change-flag",
+   "to": "evidence",
+   "verb": "open risk count request, flagged marker",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "change-flag",
+   "to": "user",
+   "verb": "open risk count flag",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "coordinator",
+   "to": "evidence",
+   "verb": "style, strictness request",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "coordinator",
+   "to": "publisher",
+   "verb": "consolidated report (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "connector"
+  },
+  {
+   "from": "coordinator",
+   "to": "run-ledger",
+   "verb": "checkpoints, run status",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "connector"
+  },
+  {
+   "from": "coordinator",
+   "to": "specialist-panel",
+   "verb": "specialist runs, challenges (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "connector"
+  },
+  {
+   "from": "event-intake",
+   "to": "evidence",
+   "verb": "style, trigger set request",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "event-intake",
+   "to": "evidence",
+   "verb": "transition into review",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "event-intake",
+   "to": "jira-api",
+   "verb": "issue reads, scan JQL, sprint and column data · REST",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "event-intake",
+   "to": "run-ledger",
+   "verb": "claim transition key",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "connector"
+  },
+  {
+   "from": "event-intake",
+   "to": "run-queue",
+   "verb": "analysis job (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "connector"
+  },
+  {
+   "from": "evidence",
+   "to": "change-flag",
+   "verb": "open risk count, transition into review",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "coordinator",
+   "verb": "style, strictness",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "event-intake",
+   "verb": "style, strictness, trigger set",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "specialist-panel",
+   "verb": "evidence, depth, phase, gap and state findings",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "forge-llm",
+   "to": "specialist-panel",
+   "verb": "findings, replies (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "jira-api",
+   "to": "event-intake",
+   "verb": "issue updated events",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "publisher",
+   "to": "advisor-agent",
+   "verb": "latest consolidated report",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "publisher",
+   "to": "jira-api",
+   "verb": "advisory comment ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "publisher",
+   "to": "run-ledger",
+   "verb": "last post, counters (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "connector"
+  },
+  {
+   "from": "run-queue",
+   "to": "coordinator",
+   "verb": "analysis job (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "specialist-panel",
+   "to": "coordinator",
+   "verb": "finding sets, replies (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "connector"
+  },
+  {
+   "from": "specialist-panel",
+   "to": "evidence",
+   "verb": "topic evidence and check requests",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "specialist-panel",
+   "to": "forge-llm",
+   "verb": "specialist prompts (deferred)",
+   "view": "codegeist-phase-advisor/auto-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "architecture-diff",
+   "to": "diagram-overlay",
+   "verb": "changed blocks and edges",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "architecture-diff",
+   "to": "issue-panel",
+   "verb": "added, changed and removed blocks and edges",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "auto-advice",
+   "to": "review-state",
+   "verb": "transition into review, open risk count request, flagged marker",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "context-actions",
+   "to": "impact-mapper",
+   "verb": "CR labels, components and text",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "context-actions",
+   "to": "review-state",
+   "verb": "analysis and handled-mark reads",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "diagram-overlay",
+   "to": "issue-panel",
+   "verb": "recoloured SVG as data URI",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "forge-llm",
+   "to": "impact-mapper",
+   "verb": "proposed blocks with verbatim quotes",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "forge-llm",
+   "to": "risk-reasoner",
+   "verb": "cited risks",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "impact-mapper",
+   "to": "forge-llm",
+   "verb": "CR text, block ids and names, when nothing matched (optional)",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "impact-mapper",
+   "to": "rule-engine",
+   "verb": "direct and indirect blocks with match reason, unknown block labels, CR requirements",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "issue-panel",
+   "to": "context-actions",
+   "verb": "analysis requests as the viewing user",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "issue-panel",
+   "to": "review-state",
+   "verb": "mark handled with note",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "issue-panel",
+   "to": "svg-renderer",
+   "verb": "blocks with boxes, severities (fallback)",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "issue-panel",
+   "to": "user",
+   "verb": "headline, recoloured diagram, freshness, risks, details",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "model-reader",
+   "to": "architecture-diff",
+   "verb": "first-analysis and latest model",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "connector"
+  },
+  {
+   "from": "model-reader",
+   "to": "confluence-api",
+   "verb": "label search, architecture page, view page, page versions ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "model-reader",
+   "to": "diagram-overlay",
+   "verb": "sanitized view SVG, freshness",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "connector"
+  },
+  {
+   "from": "model-reader",
+   "to": "impact-mapper",
+   "verb": "block ids, names, requirements, edges",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "connector"
+  },
+  {
+   "from": "model-reader",
+   "to": "review-state",
+   "verb": "model cache by page id and version",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "model-reader",
+   "to": "rule-engine",
+   "verb": "blocks, edges with verbs, views, requirements, files, tests, optional v2 fields",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "connector"
+  },
+  {
+   "from": "review-state",
+   "to": "architecture-diff",
+   "verb": "model version at first analysis",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "review-state",
+   "to": "auto-advice",
+   "verb": "open risk count, transition into review",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "review-state",
+   "to": "context-actions",
+   "verb": "analysis, handled marks",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "review-state",
+   "to": "diagram-overlay",
+   "verb": "risks per block",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "review-state",
+   "to": "issue-panel",
+   "verb": "analysis, handled marks",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "risk-reasoner",
+   "to": "forge-llm",
+   "verb": "risk prompts with fact ids and model elements (optional)",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "risk-reasoner",
+   "to": "review-state",
+   "verb": "analysis: model page, version, commit, impacted blocks, risks",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "rule-engine",
+   "to": "risk-reasoner",
+   "verb": "rule risks with pack, rule, tags, severity, citations",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "settings-store",
+   "to": "rule-engine",
+   "verb": "enabled packs, custom pack rules",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "svg-renderer",
+   "to": "issue-panel",
+   "verb": "selected block",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "user",
+   "to": "issue-panel",
+   "verb": "panel views, risk details, mark handled",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "context-actions",
+   "to": "fact-extractor",
+   "verb": "page prose (deferred)",
+   "view": "codegeist-phase-advisor/evidence/fact-extraction",
+   "drawn": "line"
+  },
+  {
+   "from": "entity-classifier",
+   "to": "edge-builder",
+   "verb": "blocks, constraint chips (deferred)",
+   "view": "codegeist-phase-advisor/evidence/fact-extraction",
+   "drawn": "line"
+  },
+  {
+   "from": "fact-extractor",
+   "to": "entity-classifier",
+   "verb": "validated facts, entity mentions (deferred)",
+   "view": "codegeist-phase-advisor/evidence/fact-extraction",
+   "drawn": "line"
+  },
+  {
+   "from": "fact-extractor",
+   "to": "forge-llm",
+   "verb": "extraction prompts (deferred)",
+   "view": "codegeist-phase-advisor/evidence/fact-extraction",
+   "drawn": "line"
+  },
+  {
+   "from": "lifecycle-model",
+   "to": "phase-gap-checker",
+   "verb": "required actions, evidence (deferred)",
+   "view": "codegeist-phase-advisor/evidence/process-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "lifecycle-model",
+   "to": "profile-store",
+   "verb": "read overrides, per-style table (deferred)",
+   "view": "codegeist-phase-advisor/evidence/process-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "lifecycle-model",
+   "to": "state-checker",
+   "verb": "usual path (deferred)",
+   "view": "codegeist-phase-advisor/evidence/process-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "profile-builder",
+   "to": "lifecycle-model",
+   "verb": "style, confidence (deferred)",
+   "view": "codegeist-phase-advisor/evidence/process-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "profile-builder",
+   "to": "profile-store",
+   "verb": "read profile, style override, setup state (deferred)",
+   "view": "codegeist-phase-advisor/evidence/process-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "profile-builder",
+   "to": "settings-page",
+   "verb": "detected style (deferred)",
+   "view": "codegeist-phase-advisor/evidence/process-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "settings-page",
+   "to": "profile-builder",
+   "verb": "style setup (deferred)",
+   "view": "codegeist-phase-advisor/evidence/process-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "settings-page",
+   "to": "profile-store",
+   "verb": "save setup (deferred)",
+   "view": "codegeist-phase-advisor/evidence/process-advice",
+   "drawn": "line"
+  },
+  {
+   "from": "advisor-agent",
+   "to": "context-actions",
+   "verb": "issue, similar issues, knowledge requests",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "advisor-agent",
+   "to": "context-actions",
+   "verb": "get-cr-risks issue key",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "advisor-agent",
+   "to": "depth-scorer",
+   "verb": "evidence, risks",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "analysis",
+   "to": "auto-advice",
+   "verb": "open risk count, transition into review",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "analysis",
+   "to": "confluence-api",
+   "verb": "label search, architecture page, view page, page versions ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "analysis",
+   "to": "context-actions",
+   "verb": "analysis requests as the viewing user, analysis and handled marks",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "connector"
+  },
+  {
+   "from": "analysis",
+   "to": "depth-scorer",
+   "verb": "cited fact counts (deferred)",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "connector"
+  },
+  {
+   "from": "analysis",
+   "to": "forge-llm",
+   "verb": "fallback mapping and risk prompts with CR text and model elements, model list (optional)",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "analysis",
+   "to": "user",
+   "verb": "headline, recoloured diagram, freshness, risks, details",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "auto-advice",
+   "to": "analysis",
+   "verb": "transition into review, open risk count request, flagged marker",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "auto-advice",
+   "to": "context-actions",
+   "verb": "topic evidence requests",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "auto-advice",
+   "to": "depth-scorer",
+   "verb": "topic evidence counts",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "context-actions",
+   "to": "advisor-agent",
+   "verb": "issue context, similar issues, pages",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "context-actions",
+   "to": "advisor-agent",
+   "verb": "panel JSON: impacted blocks, risks, files, tests",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "context-actions",
+   "to": "analysis",
+   "verb": "CR fields and text, analysis and handled-mark reads",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "connector"
+  },
+  {
+   "from": "context-actions",
+   "to": "auto-advice",
+   "verb": "evidence, phase",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "context-actions",
+   "to": "confluence-api",
+   "verb": "pages, CQL · REST",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "context-actions",
+   "to": "fact-extraction",
+   "verb": "page prose (deferred)",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "context-actions",
+   "to": "jira-api",
+   "verb": "issues, JQL · REST",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "context-actions",
+   "to": "jira-api",
+   "verb": "CR fields, components, labels, links ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST as the user",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "context-actions",
+   "to": "mcp-module",
+   "verb": "panel JSON",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "connector"
+  },
+  {
+   "from": "context-actions",
+   "to": "teamwork-graph",
+   "verb": "related items · REST",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "context-actions",
+   "to": "teamwork-graph",
+   "verb": "related items (deferred)",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "depth-scorer",
+   "to": "advisor-agent",
+   "verb": "depth level, missing, labelled risks",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "depth-scorer",
+   "to": "auto-advice",
+   "verb": "depth per topic",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "fact-extraction",
+   "to": "forge-llm",
+   "verb": "extraction prompts (deferred)",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "forge-llm",
+   "to": "analysis",
+   "verb": "fallback blocks with verbatim quotes, cited risks",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "mcp-module",
+   "to": "context-actions",
+   "verb": "read-only action calls",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "connector"
+  },
+  {
+   "from": "mcp-module",
+   "to": "context-actions",
+   "verb": "analyze_change_request issue key",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "connector"
+  },
+  {
+   "from": "mcp-module",
+   "to": "user",
+   "verb": "panel JSON",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "process-advice",
+   "to": "settings-page",
+   "verb": "detected style (deferred)",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "settings-page",
+   "to": "process-advice",
+   "verb": "style setup (deferred)",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "settings-page",
+   "to": "settings-store",
+   "verb": "save enabled packs and custom packs",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "settings-store",
+   "to": "analysis",
+   "verb": "enabled packs, custom pack rules",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "connector"
+  },
+  {
+   "from": "user",
+   "to": "analysis",
+   "verb": "panel views, risk details, mark handled",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "user",
+   "to": "mcp-module",
+   "verb": "tool calls",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "user",
+   "to": "mcp-module",
+   "verb": "analyze_change_request (MCP, for example Kiro)",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "user",
+   "to": "settings-page",
+   "verb": "rule-pack switches per project",
+   "view": "codegeist-phase-advisor/evidence",
+   "drawn": "line"
+  },
+  {
+   "from": "advisor-agent",
+   "to": "auto-advice",
+   "verb": "latest report request",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "advisor-agent",
+   "to": "evidence",
+   "verb": "action, profile, depth, gap requests",
+   "view": "codegeist-phase-advisor",
+   "drawn": "connector"
+  },
+  {
+   "from": "advisor-agent",
+   "to": "evidence",
+   "verb": "get-cr-risks issue key",
+   "view": "codegeist-phase-advisor",
+   "drawn": "connector"
+  },
+  {
+   "from": "advisor-agent",
+   "to": "user",
+   "verb": "risks with categories and citations",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "auto-advice",
+   "to": "advisor-agent",
+   "verb": "latest consolidated report",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "auto-advice",
+   "to": "evidence",
+   "verb": "topic evidence and check requests, detected style request, style and trigger requests, setup save",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "auto-advice",
+   "to": "evidence",
+   "verb": "transition into review, open risk count request, flagged marker",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "auto-advice",
+   "to": "forge-llm",
+   "verb": "specialist prompts (deferred)",
+   "view": "codegeist-phase-advisor",
+   "drawn": "connector"
+  },
+  {
+   "from": "auto-advice",
+   "to": "jira-api",
+   "verb": "advisory comments, issue reads · REST",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "auto-advice",
+   "to": "jira-api",
+   "verb": "advisory comment ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST (deferred)",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "auto-advice",
+   "to": "user",
+   "verb": "open risk count flag",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "advisor-agent",
+   "verb": "context, evidence, depth, gap results",
+   "view": "codegeist-phase-advisor",
+   "drawn": "connector"
+  },
+  {
+   "from": "evidence",
+   "to": "advisor-agent",
+   "verb": "panel JSON: impacted blocks, risks, files, tests",
+   "view": "codegeist-phase-advisor",
+   "drawn": "connector"
+  },
+  {
+   "from": "evidence",
+   "to": "auto-advice",
+   "verb": "evidence, depth, phase, gap and state findings, detected style and signals, style, strictness and trigger set",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "auto-advice",
+   "verb": "open risk count, transition into review",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "confluence-api",
+   "verb": "pages, CQL · REST",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "confluence-api",
+   "verb": "label search, architecture page, view page, page versions ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "forge-llm",
+   "verb": "fallback mapping and risk prompts with CR text and model elements, model list (optional)",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "jira-api",
+   "verb": "issues, JQL, project and board data · REST",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "jira-api",
+   "verb": "CR fields, components, labels, links ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST as the user",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "teamwork-graph",
+   "verb": "related items · REST",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "teamwork-graph",
+   "verb": "related items (deferred)",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "evidence",
+   "to": "user",
+   "verb": "headline, recoloured diagram, freshness, risks, details, tool results",
+   "view": "codegeist-phase-advisor",
+   "drawn": "connector"
+  },
+  {
+   "from": "forge-llm",
+   "to": "auto-advice",
+   "verb": "findings, replies (deferred)",
+   "view": "codegeist-phase-advisor",
+   "drawn": "connector"
+  },
+  {
+   "from": "forge-llm",
+   "to": "evidence",
+   "verb": "fallback blocks with verbatim quotes, cited risks",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "jira-api",
+   "to": "auto-advice",
+   "verb": "issue updated events",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "user",
+   "to": "advisor-agent",
+   "verb": "asks for advice",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "user",
+   "to": "advisor-agent",
+   "verb": "asks about the risks of a change request",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "user",
+   "to": "auto-advice",
+   "verb": "opt-out settings, setup",
+   "view": "codegeist-phase-advisor",
+   "drawn": "line"
+  },
+  {
+   "from": "user",
+   "to": "evidence",
+   "verb": "panel views, risk details, mark handled, MCP tool calls, rule-pack switches per project",
+   "view": "codegeist-phase-advisor",
+   "drawn": "connector"
+  },
+  {
+   "from": "cli",
+   "to": "config-guard",
+   "verb": "config path, target site, mode",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "cli",
+   "to": "operator",
+   "verb": "summary, latest report path, exit status",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "cli",
+   "to": "run-orchestrator",
+   "verb": "run-all request, reset flag",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "cli",
+   "to": "scenario-planner",
+   "verb": "scenario request",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "cli",
+   "to": "seeding",
+   "verb": "run plan, fallback types, reset request, trigger request",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "cli",
+   "to": "verification",
+   "verb": "verify and poll request, timeout",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "config-guard",
+   "to": "cli",
+   "verb": "validated config, preflight result, fallback types, write permission or refusal",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "config-guard",
+   "to": "twg-adapter",
+   "verb": "doctor and read requests for preflight",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "operator",
+   "to": "cli",
+   "verb": "seed, reset, verify, dry-run, run-all commands",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "report-writer",
+   "to": "results-store",
+   "verb": "write latest and per-run report",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "run-log",
+   "to": "results-store",
+   "verb": "log file by run id",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "run-orchestrator",
+   "to": "cli",
+   "verb": "run result, exit status",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "run-orchestrator",
+   "to": "config-guard",
+   "verb": "preflight request",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "run-orchestrator",
+   "to": "report-writer",
+   "verb": "run result, poll results, verify report",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "run-orchestrator",
+   "to": "run-log",
+   "verb": "step entries",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "run-orchestrator",
+   "to": "scenario-planner",
+   "verb": "scenario request",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "run-orchestrator",
+   "to": "seeding",
+   "verb": "run plan, fallback types, reset request, trigger request",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "run-orchestrator",
+   "to": "verification",
+   "verb": "verify and poll request, timeout",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "scenario-planner",
+   "to": "cli",
+   "verb": "desired state, change list",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "scenario-planner",
+   "to": "scenario-files",
+   "verb": "read scenarios",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "seeding",
+   "to": "cli",
+   "verb": "run result, created counts",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "seeding",
+   "to": "run-orchestrator",
+   "verb": "run result, created counts",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "twg-adapter",
+   "to": "config-guard",
+   "verb": "doctor result, issue types, link types, transitions",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "verification",
+   "to": "cli",
+   "verb": "verify report, per-scenario poll results, exit status",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "verification",
+   "to": "run-orchestrator",
+   "verb": "verify report, per-scenario poll results, exit status",
+   "view": "phase-advisor-test-env/run-control",
+   "drawn": "line"
+  },
+  {
+   "from": "confluence-seeder",
+   "to": "confluence-api",
+   "verb": "space, pages, marker title prefix · REST",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "confluence-seeder",
+   "to": "ledger",
+   "verb": "lookup, record created ids",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "confluence-seeder",
+   "to": "twg-adapter",
+   "verb": "confluence space create, content create, marker title prefix",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "jira-seeder",
+   "to": "jira-api",
+   "verb": "projects, boards, sprints, issues, marker label · REST",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "jira-seeder",
+   "to": "ledger",
+   "verb": "lookup, record created ids",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "jira-seeder",
+   "to": "twg-adapter",
+   "verb": "jira space create, board create, sprint create, update, complete, space version create, workitem create-bulk, marker label",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "ledger",
+   "to": "seed-runner",
+   "verb": "created keys, limitations",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "link-seeder",
+   "to": "confluence-api",
+   "verb": "page to issue links, page properties · REST",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "link-seeder",
+   "to": "jira-api",
+   "verb": "issue links, parent links · REST",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "link-seeder",
+   "to": "ledger",
+   "verb": "lookup, record created links",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "link-seeder",
+   "to": "twg-adapter",
+   "verb": "workitem link workitem, page to issue links",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "reset-tool",
+   "to": "confluence-api",
+   "verb": "search by marker, delete · REST",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "reset-tool",
+   "to": "jira-api",
+   "verb": "search by marker, delete · REST",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "reset-tool",
+   "to": "ledger",
+   "verb": "list marked ids, clear",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "reset-tool",
+   "to": "twg-adapter",
+   "verb": "search by marker, workitem delete",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "run-control",
+   "to": "seed-runner",
+   "verb": "run plan, fallback types, reset request, trigger request",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "seed-runner",
+   "to": "confluence-seeder",
+   "verb": "space, pages",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "seed-runner",
+   "to": "jira-seeder",
+   "verb": "projects, boards, issues",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "seed-runner",
+   "to": "link-seeder",
+   "verb": "issue links, page links, goals",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "seed-runner",
+   "to": "reset-tool",
+   "verb": "reset request",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "seed-runner",
+   "to": "run-control",
+   "verb": "run result, created counts",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "seed-runner",
+   "to": "transition-driver",
+   "verb": "status paths for planted problems",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "seed-runner",
+   "to": "verification",
+   "verb": "issue keys, planted problems, limitations",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "transition-driver",
+   "to": "jira-api",
+   "verb": "transitions, resolution · REST",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "transition-driver",
+   "to": "ledger",
+   "verb": "lookup, record done transitions",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "transition-driver",
+   "to": "twg-adapter",
+   "verb": "workitem transition, resolution",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "twg-adapter",
+   "to": "confluence-seeder",
+   "verb": "created ids, error status",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "twg-adapter",
+   "to": "jira-seeder",
+   "verb": "created ids, error status",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "twg-adapter",
+   "to": "link-seeder",
+   "verb": "link results, error status",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "twg-adapter",
+   "to": "reset-tool",
+   "verb": "marked objects, delete results",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "twg-adapter",
+   "to": "transition-driver",
+   "verb": "transition results, error status",
+   "view": "phase-advisor-test-env/seeding",
+   "drawn": "line"
+  },
+  {
+   "from": "confluence-api",
+   "to": "object-checker",
+   "verb": "pages, properties",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "graph-checker",
+   "to": "teamwork-graph",
+   "verb": "relation queries · TWG API",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "graph-checker",
+   "to": "twg-adapter",
+   "verb": "twg graph relation queries",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "graph-checker",
+   "to": "verify-runner",
+   "verb": "visible, not visible, skipped",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "jira-api",
+   "to": "object-checker",
+   "verb": "issues, changelog, links",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "object-checker",
+   "to": "confluence-api",
+   "verb": "page reads · REST",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "object-checker",
+   "to": "jira-api",
+   "verb": "object reads · REST",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "object-checker",
+   "to": "twg-adapter",
+   "verb": "twg read commands for issues, pages, links",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "object-checker",
+   "to": "verify-runner",
+   "verb": "missing objects",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "output-poller",
+   "to": "jira-api",
+   "verb": "comment reads · REST",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "output-poller",
+   "to": "twg-adapter",
+   "verb": "twg comment reads",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "output-poller",
+   "to": "verify-runner",
+   "verb": "found, no output within timeout",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "phase-advisor",
+   "to": "report-comparer",
+   "verb": "findings, style, depth",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "report-comparer",
+   "to": "phase-advisor",
+   "verb": "panel report request",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "report-comparer",
+   "to": "verify-runner",
+   "verb": "match, mismatch",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "run-control",
+   "to": "verify-runner",
+   "verb": "verify and poll request, timeout",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "seeding",
+   "to": "expected-results",
+   "verb": "issue keys, planted problems, limitations",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "teamwork-graph",
+   "to": "graph-checker",
+   "verb": "relations",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "twg-adapter",
+   "to": "graph-checker",
+   "verb": "relations",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "twg-adapter",
+   "to": "object-checker",
+   "verb": "issues, changelog, links, pages",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "twg-adapter",
+   "to": "output-poller",
+   "verb": "comments",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "verify-runner",
+   "to": "expected-results",
+   "verb": "read expectations",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "verify-runner",
+   "to": "graph-checker",
+   "verb": "expected relations, wait time",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "verify-runner",
+   "to": "object-checker",
+   "verb": "expected objects",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "verify-runner",
+   "to": "output-poller",
+   "verb": "scenarios to wait for, timeout",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "verify-runner",
+   "to": "report-comparer",
+   "verb": "expected findings, style, depth",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "verify-runner",
+   "to": "run-control",
+   "verb": "verify report, per-scenario poll results, exit status",
+   "view": "phase-advisor-test-env/verification",
+   "drawn": "line"
+  },
+  {
+   "from": "jira-api",
+   "to": "twg-adapter",
+   "verb": "JSON output",
+   "view": "phase-advisor-test-env",
+   "drawn": "line"
+  },
+  {
+   "from": "jira-api",
+   "to": "verification",
+   "verb": "issues, changelog, links",
+   "view": "phase-advisor-test-env",
+   "drawn": "connector"
+  },
+  {
+   "from": "operator",
+   "to": "run-control",
+   "verb": "seed, reset, verify, dry-run, run-all commands",
+   "view": "phase-advisor-test-env",
+   "drawn": "line"
+  },
+  {
+   "from": "phase-advisor",
+   "to": "verification",
+   "verb": "findings, style, depth",
+   "view": "phase-advisor-test-env",
+   "drawn": "line"
+  },
+  {
+   "from": "run-control",
+   "to": "operator",
+   "verb": "summary, latest report path, exit status",
+   "view": "phase-advisor-test-env",
+   "drawn": "line"
+  },
+  {
+   "from": "run-control",
+   "to": "seeding",
+   "verb": "run plan, fallback types, reset request, trigger request",
+   "view": "phase-advisor-test-env",
+   "drawn": "line"
+  },
+  {
+   "from": "run-control",
+   "to": "twg-adapter",
+   "verb": "doctor and read requests for preflight",
+   "view": "phase-advisor-test-env",
+   "drawn": "line"
+  },
+  {
+   "from": "run-control",
+   "to": "verification",
+   "verb": "verify and poll request, timeout",
+   "view": "phase-advisor-test-env",
+   "drawn": "connector"
+  },
+  {
+   "from": "seeding",
+   "to": "jira-api",
+   "verb": "projects, boards, issues, transitions, links, marker ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST",
+   "view": "phase-advisor-test-env",
+   "drawn": "connector"
+  },
+  {
+   "from": "seeding",
+   "to": "run-control",
+   "verb": "run result, created counts",
+   "view": "phase-advisor-test-env",
+   "drawn": "line"
+  },
+  {
+   "from": "seeding",
+   "to": "twg-adapter",
+   "verb": "twg write commands, marker",
+   "view": "phase-advisor-test-env",
+   "drawn": "line"
+  },
+  {
+   "from": "seeding",
+   "to": "verification",
+   "verb": "issue keys, planted problems, limitations",
+   "view": "phase-advisor-test-env",
+   "drawn": "line"
+  },
+  {
+   "from": "twg-adapter",
+   "to": "jira-api",
+   "verb": "twg commands ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· OAuth session, HTTPS",
+   "view": "phase-advisor-test-env",
+   "drawn": "line"
+  },
+  {
+   "from": "twg-adapter",
+   "to": "run-control",
+   "verb": "doctor result, issue types, link types, transitions",
+   "view": "phase-advisor-test-env",
+   "drawn": "line"
+  },
+  {
+   "from": "twg-adapter",
+   "to": "seeding",
+   "verb": "command results, created ids, error status",
+   "view": "phase-advisor-test-env",
+   "drawn": "line"
+  },
+  {
+   "from": "twg-adapter",
+   "to": "verification",
+   "verb": "issues, pages, comments, relations",
+   "view": "phase-advisor-test-env",
+   "drawn": "line"
+  },
+  {
+   "from": "verification",
+   "to": "jira-api",
+   "verb": "object reads ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST",
+   "view": "phase-advisor-test-env",
+   "drawn": "connector"
+  },
+  {
+   "from": "verification",
+   "to": "phase-advisor",
+   "verb": "panel report request",
+   "view": "phase-advisor-test-env",
+   "drawn": "line"
+  },
+  {
+   "from": "verification",
+   "to": "run-control",
+   "verb": "verify report, per-scenario poll results, exit status",
+   "view": "phase-advisor-test-env",
+   "drawn": "connector"
+  },
+  {
+   "from": "verification",
+   "to": "twg-adapter",
+   "verb": "twg read commands",
+   "view": "phase-advisor-test-env",
+   "drawn": "line"
+  }
+ ],
+ "platform": [
+  {
+   "id": "advisor",
+   "name": "Phase Advisor Forge app",
+   "kind": "external",
+   "tech": "Forge app",
+   "runs": [
+    "phase-advisor"
+   ]
+  },
+  {
+   "id": "files",
+   "name": "Scenario, expected-results and ledger files",
+   "kind": "store",
+   "tech": "JSON and Markdown files",
+   "runs": [
+    "expected-results",
+    "ledger",
+    "results-store",
+    "scenario-files"
+   ]
+  },
+  {
+   "id": "pc",
+   "name": "Runs on",
+   "kind": "host",
+   "tech": "Developer PC",
+   "runs": []
+  },
+  {
+   "id": "seedtool",
+   "name": "Seed tool",
+   "kind": "runtime",
+   "tech": "Node.js 22, JavaScript modules, node:test with fast-check",
+   "runs": [
+    "cli",
+    "config-guard",
+    "confluence-api",
+    "confluence-seeder",
+    "expected-results",
+    "graph-checker",
+    "jira-seeder",
+    "ledger",
+    "link-seeder",
+    "object-checker",
+    "output-poller",
+    "report-comparer",
+    "report-writer",
+    "reset-tool",
+    "results-store",
+    "run-control",
+    "run-log",
+    "run-orchestrator",
+    "scenario-files",
+    "scenario-planner",
+    "seed-runner",
+    "seeding",
+    "teamwork-graph",
+    "transition-driver",
+    "twg-adapter",
+    "verification",
+    "verify-runner"
+   ]
+  },
+  {
+   "id": "site",
+   "name": "Atlassian Cloud developer site",
+   "kind": "external",
+   "tech": "Atlassian Cloud",
+   "runs": [
+    "jira-api"
+   ]
+  },
+  {
+   "id": "twg",
+   "name": "twg CLI",
+   "kind": "external",
+   "tech": "Teamwork Graph CLI twg 1.4.5 or later",
+   "runs": []
+  }
+ ],
+ "constraints": []
+}

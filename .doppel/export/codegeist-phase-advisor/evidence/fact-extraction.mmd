@@ -1,0 +1,13 @@
+flowchart TD
+  ContextActions[Context actions]
+  ForgeLlm[[Forge LLMs]]
+  %% type: Forge function, @forge/llm chat plus quote check in code
+  FactExtractor[Fact extractor]
+  %% type: Forge function, pure code
+  EntityClassifier[Entity classifier]
+  %% type: Forge function, pure code
+  EdgeBuilder[Edge builder]
+  ContextActions -->|page prose (deferred)| FactExtractor
+  FactExtractor -->|extraction prompts (deferred)| ForgeLlm
+  FactExtractor -->|validated facts, entity mentions (deferred)| EntityClassifier
+  EntityClassifier -->|blocks, constraint chips (deferred)| EdgeBuilder

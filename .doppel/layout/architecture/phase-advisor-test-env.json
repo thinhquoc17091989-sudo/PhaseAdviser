@@ -1,5 +1,5 @@
 {
-  "@arranged-by-engine": {
+  "@stub:jira-api>verification": {
     "x": 0,
     "y": 0
   },
@@ -11,36 +11,40 @@
     "x": 0,
     "y": 0
   },
+  "@stub:verification>jira-api": {
+    "x": 0,
+    "y": 0
+  },
   "@stub:verification>run-control": {
     "x": 0,
     "y": 0
   },
   "jira-api": {
-    "x": 343,
-    "y": 1154
+    "x": 323,
+    "y": 1168
   },
   "operator": {
-    "x": 837,
+    "x": 582,
     "y": 12
   },
   "phase-advisor": {
-    "x": 86,
+    "x": 71.5,
     "y": 934
   },
   "run-control": {
-    "x": 837,
+    "x": 582,
     "y": 246
   },
   "seeding": {
-    "x": 630.5,
+    "x": 375.5,
     "y": 480
   },
   "twg-adapter": {
-    "x": 673,
+    "x": 418,
     "y": 934
   },
   "verification": {
-    "x": 369,
+    "x": 114,
     "y": 728
   }
 }

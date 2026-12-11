@@ -1,0 +1,44 @@
+{
+ "boxes": {
+  "profile-builder": {
+   "x": 432,
+   "y": 218,
+   "w": 212.60000610351562,
+   "h": 88
+  },
+  "lifecycle-model": {
+   "x": 160,
+   "y": 410,
+   "w": 170,
+   "h": 88
+  },
+  "phase-gap-checker": {
+   "x": 274,
+   "y": 616,
+   "w": 170,
+   "h": 88
+  },
+  "state-checker": {
+   "x": 75,
+   "y": 616,
+   "w": 170,
+   "h": 88
+  },
+  "profile-store": {
+   "x": 491.29999999999995,
+   "y": 616,
+   "w": 0,
+   "h": 0
+  }
+ },
+ "drawn": {
+  "settings-page>profile-builder": "line",
+  "profile-builder>settings-page": "line",
+  "settings-page>profile-store": "line",
+  "profile-builder>lifecycle-model": "line",
+  "profile-builder>profile-store": "line",
+  "lifecycle-model>profile-store": "line",
+  "lifecycle-model>phase-gap-checker": "line",
+  "lifecycle-model>state-checker": "line"
+ }
+}

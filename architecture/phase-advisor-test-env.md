@@ -24,8 +24,8 @@ flowchart TD
   RunControl -->|verify and poll request, timeout| Verification
   Verification -->|verify report, per-scenario poll results, exit status| RunControl
   Seeding -->|issue keys, planted problems, limitations| Verification
-  Seeding -->|projects, boards, issues, transitions, links, marker · REST| JiraApi
-  Verification -->|object reads · REST| JiraApi
+  Seeding -->|projects, boards, issues, transitions, links, marker ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST| JiraApi
+  Verification -->|object reads ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST| JiraApi
   JiraApi -->|issues, changelog, links| Verification
   Verification -->|panel report request| PhaseAdvisor
   PhaseAdvisor -->|findings, style, depth| Verification
@@ -35,7 +35,7 @@ flowchart TD
   TwgAdapter -->|command results, created ids, error status| Seeding
   Verification -->|twg read commands| TwgAdapter
   TwgAdapter -->|issues, pages, comments, relations| Verification
-  TwgAdapter -->|twg commands · OAuth session, HTTPS| JiraApi
+  TwgAdapter -->|twg commands ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· OAuth session, HTTPS| JiraApi
   JiraApi -->|JSON output| TwgAdapter
 ```
 

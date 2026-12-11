@@ -1,0 +1,28 @@
+{
+ "boxes": {
+  "fact-extractor": {
+   "x": 207,
+   "y": 94,
+   "w": 170,
+   "h": 88
+  },
+  "entity-classifier": {
+   "x": 164.5,
+   "y": 222,
+   "w": 170,
+   "h": 88
+  },
+  "edge-builder": {
+   "x": 179,
+   "y": 350,
+   "w": 170,
+   "h": 88
+  }
+ },
+ "drawn": {
+  "context-actions>fact-extractor": "line",
+  "fact-extractor>forge-llm": "line",
+  "fact-extractor>entity-classifier": "line",
+  "entity-classifier>edge-builder": "line"
+ }
+}

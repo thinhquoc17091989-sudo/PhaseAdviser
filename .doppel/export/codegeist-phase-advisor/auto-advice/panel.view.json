@@ -1,0 +1,66 @@
+{
+ "boxes": {
+  "safety": {
+   "x": 390,
+   "y": 710,
+   "w": 196.20001220703125,
+   "h": 88
+  },
+  "traceability": {
+   "x": 390,
+   "y": 390,
+   "w": 261.79998779296875,
+   "h": 88
+  },
+  "testing": {
+   "x": 390,
+   "y": 866,
+   "w": 179.8000030517578,
+   "h": 88
+  },
+  "delivery": {
+   "x": 390,
+   "y": 554,
+   "w": 171.60000610351562,
+   "h": 88
+  },
+  "dependencies": {
+   "x": 390,
+   "y": 234,
+   "w": 253.59999084472656,
+   "h": 88
+  }
+ },
+ "drawn": {
+  "coordinator>safety": "line",
+  "coordinator>traceability": "line",
+  "coordinator>testing": "line",
+  "coordinator>delivery": "line",
+  "coordinator>dependencies": "line",
+  "safety>coordinator": "line",
+  "traceability>coordinator": "line",
+  "testing>coordinator": "line",
+  "delivery>coordinator": "line",
+  "dependencies>coordinator": "line",
+  "safety>evidence": "line",
+  "traceability>evidence": "line",
+  "testing>evidence": "line",
+  "delivery>evidence": "line",
+  "dependencies>evidence": "line",
+  "evidence>safety": "line",
+  "evidence>traceability": "line",
+  "evidence>testing": "line",
+  "evidence>delivery": "line",
+  "evidence>dependencies": "line",
+  "safety>forge-llm": "line",
+  "traceability>forge-llm": "line",
+  "testing>forge-llm": "line",
+  "delivery>forge-llm": "line",
+  "dependencies>forge-llm": "line",
+  "forge-llm>safety": "line",
+  "forge-llm>traceability": "line",
+  "forge-llm>testing": "line",
+  "forge-llm>delivery": "line",
+  "forge-llm>dependencies": "line"
+ }
+}

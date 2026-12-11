@@ -1,6 +1,6 @@
 {
- "at": "2026-12-09T07:00:25.805Z",
- "head": "324a018a304d3528b13daf343994efc3cab226d5",
+ "at": "2026-12-11T04:17:28.180Z",
+ "head": "a882fb8279c847e226e69439954e7aed5603bd54",
  "files": {
   "phase-advisor/src/agent-actions.js": "bc38e3df1fc3df90",
   "phase-advisor/test/agent-actions.test.js": "b25a4340c81448c6"
@@ -150,8 +150,5 @@
   "phase-advisor/test/agent-actions.test.js": [
    "phase-advisor/src/agent-actions.js"
   ]
- },
- "built": {
-  "advisor-agent": "324a018a304d3528b13daf343994efc3cab226d5"
  }
 }

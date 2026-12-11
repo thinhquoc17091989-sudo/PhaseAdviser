@@ -1,10 +1,7 @@
 {
- "at": "2026-12-09T07:00:25.874Z",
- "head": "324a018a304d3528b13daf343994efc3cab226d5",
+ "at": "2026-12-11T04:17:30.803Z",
+ "head": "a882fb8279c847e226e69439954e7aed5603bd54",
  "files": {
-  "phase-advisor/src/coordinator.js": "c73d3c217ef031bc",
-  "phase-advisor/test/coordinator.property.test.js": "df3acf51b98d8eb1",
-  "phase-advisor/test/coordinator.test.js": "b2f8049da068266b",
   "phase-advisor/test/specialists.test.js": "136c3bb29ab1f331"
  },
  "project": [
@@ -141,7 +138,6 @@
   "trace.json"
  ],
  "blocks": {
-  "coordinator": "bb6b560e",
   "safety": "e32deea0",
   "traceability": "aa0d03d7",
   "testing": "048cd40d",
@@ -150,33 +146,8 @@
  },
  "config": true,
  "refs": {
-  "phase-advisor/src/coordinator.js": [
-   "phase-advisor/src/depth.js",
-   "phase-advisor/src/ledger.js",
-   "phase-advisor/src/lifecycle.js",
-   "phase-advisor/src/panel.js",
-   "phase-advisor/src/schemas.js"
-  ],
-  "phase-advisor/test/coordinator.property.test.js": [
-   "phase-advisor/src/coordinator.js",
-   "phase-advisor/src/ledger.js",
-   "phase-advisor/src/lifecycle.js",
-   "phase-advisor/src/schemas.js"
-  ],
-  "phase-advisor/test/coordinator.test.js": [
-   "phase-advisor/src/coordinator.js",
-   "phase-advisor/src/ledger.js"
-  ],
   "phase-advisor/test/specialists.test.js": [
    "phase-advisor/src/lifecycle.js"
   ]
- },
- "built": {
-  "coordinator": "324a018a304d3528b13daf343994efc3cab226d5",
-  "safety": "324a018a304d3528b13daf343994efc3cab226d5",
-  "traceability": "324a018a304d3528b13daf343994efc3cab226d5",
-  "testing": "324a018a304d3528b13daf343994efc3cab226d5",
-  "delivery": "324a018a304d3528b13daf343994efc3cab226d5",
-  "dependencies": "324a018a304d3528b13daf343994efc3cab226d5"
  }
 }

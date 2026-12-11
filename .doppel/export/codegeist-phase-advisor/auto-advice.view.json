@@ -1,0 +1,72 @@
+{
+ "boxes": {
+  "event-intake": {
+   "x": 513.75,
+   "y": 262,
+   "w": 170,
+   "h": 88
+  },
+  "run-queue": {
+   "x": 299.75,
+   "y": 753,
+   "w": 0,
+   "h": 0
+  },
+  "coordinator": {
+   "x": 753.75,
+   "y": 775,
+   "w": 170,
+   "h": 88
+  },
+  "specialist-panel": {
+   "x": 513.75,
+   "y": 905,
+   "w": 170,
+   "h": 88
+  },
+  "publisher": {
+   "x": 513.75,
+   "y": 138,
+   "w": 170,
+   "h": 88
+  },
+  "run-ledger": {
+   "x": 299.75,
+   "y": 58,
+   "w": 0,
+   "h": 0
+  },
+  "change-flag": {
+   "x": 513.75,
+   "y": 386,
+   "w": 170,
+   "h": 88
+  }
+ },
+ "drawn": {
+  "jira-api>event-intake": "line",
+  "event-intake>jira-api": "line",
+  "run-queue>coordinator": "line",
+  "specialist-panel>evidence": "line",
+  "evidence>specialist-panel": "line",
+  "specialist-panel>forge-llm": "line",
+  "forge-llm>specialist-panel": "line",
+  "publisher>jira-api": "line",
+  "advisor-agent>publisher": "line",
+  "publisher>advisor-agent": "line",
+  "event-intake>evidence": "line",
+  "evidence>event-intake": "line",
+  "coordinator>evidence": "line",
+  "evidence>coordinator": "line",
+  "change-flag>evidence": "line",
+  "evidence>change-flag": "line",
+  "change-flag>user": "line",
+  "event-intake>run-ledger": "connector",
+  "event-intake>run-queue": "connector",
+  "coordinator>specialist-panel": "connector",
+  "specialist-panel>coordinator": "connector",
+  "coordinator>run-ledger": "connector",
+  "coordinator>publisher": "connector",
+  "publisher>run-ledger": "connector"
+ }
+}

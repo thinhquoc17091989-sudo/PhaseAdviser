@@ -1,0 +1,75 @@
+{
+ "boxes": {
+  "user": {
+   "x": 12,
+   "y": 60,
+   "w": 212.60000610351562,
+   "h": 88
+  },
+  "advisor-agent": {
+   "x": 474,
+   "y": 38,
+   "w": 170,
+   "h": 88
+  },
+  "auto-advice": {
+   "x": 911,
+   "y": 60,
+   "w": 212.60000610351562,
+   "h": 88
+  },
+  "evidence": {
+   "x": 1378,
+   "y": 184,
+   "w": 245.40000915527344,
+   "h": 88
+  },
+  "jira-api": {
+   "x": 1891,
+   "y": 60,
+   "w": 170,
+   "h": 88
+  },
+  "confluence-api": {
+   "x": 1891,
+   "y": 184,
+   "w": 170,
+   "h": 88
+  },
+  "teamwork-graph": {
+   "x": 1891,
+   "y": 423,
+   "w": 170,
+   "h": 88
+  },
+  "forge-llm": {
+   "x": 1891,
+   "y": 299,
+   "w": 170,
+   "h": 88
+  }
+ },
+ "drawn": {
+  "user>advisor-agent": "line",
+  "advisor-agent>user": "line",
+  "user>auto-advice": "line",
+  "auto-advice>user": "line",
+  "advisor-agent>auto-advice": "line",
+  "auto-advice>advisor-agent": "line",
+  "jira-api>auto-advice": "line",
+  "auto-advice>jira-api": "line",
+  "auto-advice>evidence": "line",
+  "evidence>auto-advice": "line",
+  "evidence>jira-api": "line",
+  "evidence>confluence-api": "line",
+  "evidence>teamwork-graph": "line",
+  "evidence>forge-llm": "line",
+  "forge-llm>evidence": "line",
+  "user>evidence": "connector",
+  "advisor-agent>evidence": "connector",
+  "evidence>advisor-agent": "connector",
+  "auto-advice>forge-llm": "connector",
+  "forge-llm>auto-advice": "connector",
+  "evidence>user": "connector"
+ }
+}

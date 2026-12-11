@@ -4,66 +4,68 @@
 flowchart TD
   User[/Jira user or MCP client/]
   AdvisorAgent[Advisor agent]
-  AutoAdvice[Automated advice]
+  AutoAdvice[Change trigger and flag]
   JiraApi[[Jira Cloud]]
   ConfluenceApi[[Confluence REST]]
   TeamworkGraph[[Teamwork Graph]]
   %% type: rovo:mcp module
   McpModule[MCP module]
-  %% type: Forge functions
+  %% type: Forge functions, CR reader and action entry
   ContextActions[Context actions]
-  %% type: Forge functions, includes the style scanner
-  ProfileBuilder[Process profile builder]
-  %% type: Forge functions
+  %% type: Forge function, pure code
   DepthScorer[Depth scorer]
-  %% type: default JSON model plus admin overrides
-  LifecycleModel[Lifecycle model]
-  %% type: Forge function
-  PhaseGapChecker[Phase gap checker]
-  %% type: Forge function
-  StateChecker[State checker]
+  ForgeLlm[[Forge LLMs]]
+  %% detail: codegeist-phase-advisor/evidence/analysis
+  %% type: Forge functions, Forge storage and issue panel
+  Analysis[Impact and risk analysis]
+  %% detail: codegeist-phase-advisor/evidence/fact-extraction
+  %% type: deferred Forge functions with model calls
+  FactExtraction[Fact extraction, deferred]
+  %% detail: codegeist-phase-advisor/evidence/process-advice
+  %% type: deferred Forge functions, storage and settings page
+  ProcessAdvice[Process advice, deferred]
   %% type: Forge storage
-  ProfileStore[(Admin settings store)]
+  SettingsStore[(Project settings)]
+  %% type: jira:projectSettingsPage, UI Kit
+  SettingsPage[/Project settings page/]
   User -->|tool calls| McpModule
   McpModule -->|read-only action calls| ContextActions
-  McpModule -->|profile request| ProfileBuilder
   AdvisorAgent -->|issue, similar issues, knowledge requests| ContextActions
   ContextActions -->|issue context, similar issues, pages| AdvisorAgent
-  AdvisorAgent -->|profile request| ProfileBuilder
-  ProfileBuilder -->|process profile| AdvisorAgent
   AdvisorAgent -->|evidence, risks| DepthScorer
   DepthScorer -->|depth level, missing, labelled risks| AdvisorAgent
-  AdvisorAgent -->|gap requests| PhaseGapChecker
-  PhaseGapChecker -->|gap results| AdvisorAgent
   AutoAdvice -->|topic evidence requests| ContextActions
   ContextActions -->|evidence, phase| AutoAdvice
   AutoAdvice -->|topic evidence counts| DepthScorer
   DepthScorer -->|depth per topic| AutoAdvice
-  AutoAdvice -->|check requests| PhaseGapChecker
-  AutoAdvice -->|check requests| StateChecker
-  PhaseGapChecker -->|gap findings| AutoAdvice
-  StateChecker -->|state findings| AutoAdvice
-  ContextActions -->|issue facts, found evidence| PhaseGapChecker
-  ContextActions -->|changelog, parent, children, links| StateChecker
-  LifecycleModel -->|phase map, applicable phases| ContextActions
-  LifecycleModel -->|required actions, evidence| PhaseGapChecker
-  LifecycleModel -->|usual path| StateChecker
-  ProfileBuilder -->|profile terms, status map| ContextActions
-  ProfileBuilder -->|style, confidence| LifecycleModel
-  ProfileBuilder -->|style confidence, setup state, missing| DepthScorer
-  LifecycleModel -->|read overrides, per-style table| ProfileStore
-  ProfileBuilder -->|read profile, style override, setup state| ProfileStore
-  ProfileBuilder -->|project, board, sprint, workflow, link type, version data · REST| JiraApi
-  ProfileBuilder -->|process pages · REST| ConfluenceApi
-  ProfileBuilder -->|relation types · REST| TeamworkGraph
   ContextActions -->|issues, JQL · REST| JiraApi
   ContextActions -->|pages, CQL · REST| ConfluenceApi
   ContextActions -->|related items · REST| TeamworkGraph
-  AutoAdvice -->|detected style request| ProfileBuilder
-  ProfileBuilder -->|detected style, confidence, signals, phase mapping| AutoAdvice
-  AutoAdvice -->|save setup| ProfileStore
-  AutoAdvice -->|style, strictness, trigger set requests| LifecycleModel
-  LifecycleModel -->|style, strictness, trigger set| AutoAdvice
+  User -->|analyze_change_request (MCP, for example Kiro)| McpModule
+  McpModule -->|panel JSON| User
+  McpModule -->|analyze_change_request issue key| ContextActions
+  ContextActions -->|panel JSON| McpModule
+  AdvisorAgent -->|get-cr-risks issue key| ContextActions
+  ContextActions -->|panel JSON: impacted blocks, risks, files, tests| AdvisorAgent
+  User -->|panel views, risk details, mark handled| Analysis
+  Analysis -->|headline, recoloured diagram, freshness, risks, details| User
+  AutoAdvice -->|transition into review, open risk count request, flagged marker| Analysis
+  Analysis -->|open risk count, transition into review| AutoAdvice
+  ContextActions -->|CR fields and text, analysis and handled-mark reads| Analysis
+  Analysis -->|analysis requests as the viewing user, analysis and handled marks| ContextActions
+  Analysis -->|fallback mapping and risk prompts with CR text and model elements, model list (optional)| ForgeLlm
+  ForgeLlm -->|fallback blocks with verbatim quotes, cited risks| Analysis
+  Analysis -->|label search, architecture page, view page, page versions ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST| ConfluenceApi
+  ContextActions -->|CR fields, components, labels, links ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST as the user| JiraApi
+  ContextActions -->|related items (deferred)| TeamworkGraph
+  Analysis -->|cited fact counts (deferred)| DepthScorer
+  ContextActions -->|page prose (deferred)| FactExtraction
+  FactExtraction -->|extraction prompts (deferred)| ForgeLlm
+  User -->|rule-pack switches per project| SettingsPage
+  SettingsPage -->|save enabled packs and custom packs| SettingsStore
+  SettingsStore -->|enabled packs, custom pack rules| Analysis
+  SettingsPage -->|style setup (deferred)| ProcessAdvice
+  ProcessAdvice -->|detected style (deferred)| SettingsPage
 ```
 
 | Element | Responsibility | Requirements | Status | Code |
@@ -74,11 +76,12 @@ flowchart TD
 | JiraApi |  |  | approved | - |
 | ConfluenceApi |  |  | approved | - |
 | TeamworkGraph |  |  | approved | - |
-| McpModule | Exposes the read-only actions and the profile to external clients | R5 R6 | approved | - |
-| ContextActions | Decides the phase per issue layer (override, profile map per issue type, name patterns, status category, unknown), finds similar issues, searches pages and reads graph relations filtered by a topic's terms and link types; formats errors without response bodies | R1 R2 R3 R4 R13 R20 | approved | phase-advisor/src/, phase-advisor/test/logic.test.js, phase-advisor/test/context.property.test.js, phase-advisor/test/context.test.js, phase-advisor/test/handlers.test.js, phase-advisor/test/manifest.test.js, phase-advisor/test/phase.property.test.js |
-| ProfileBuilder | Derives the organization profile from Jira, Confluence and Teamwork Graph, merges the admin profile (admin wins), and runs the style scanner: reads project, board, sprint, workflow, issue type, link type and version signals, scores Scrum, Kanban, V-model / regulated, hybrid or ad hoc with confidence and evidence, refreshes weekly and on demand; answers the setup page's detected style request with style, confidence, signals and a pre-filled phase mapping, and reports the setup state to the depth scorer | R10 R21 R23 | approved | - |
-| DepthScorer | Scores depth per topic from evidence counts, caps depth at Partial and lists the style as missing when style is unknown or low-confidence, and while setup is not completed adds a setup prompt; caps ad hoc projects at Partial; labels each risk org-specific or generic, renders the depth block | R9 R11 R13 R21 R23 R24 | approved | - |
-| LifecycleModel | Holds the seven-phase lifecycle as data (default JSON plus admin overrides), maps old phase names, and holds the per-style table of phases, triggers, checks, strictness and specialists; returns them for a style and the admin setup | R1 R19 R21 R22 R24 | approved | - |
-| PhaseGapChecker | Compares the required actions of the current phase with the evidence found and returns one finding per missing action, citing the absent evidence | R19 | approved | - |
-| StateChecker | Checks category mismatch, resolution on a non-done phase, skipped phases, backward moves, a parent ahead of its children and open linked tickets, from the changelog, parent, children and links; each finding carries evidence | R20 | approved | - |
-| ProfileStore | Holds the admin process profile, lifecycle overrides, management style override and the saved setup (chosen style, phase mapping, specialist toggles, strictness, completion) per project | R10 R22 R23 | approved | - |
+| McpModule | rovo:mcp module (Preview) exposing one read-only tool analyze_change_request(issueKey) that returns the same panel JSON as get-cr-risks, so Kiro can use it next to doppel-drift | R5 R47 | approved | - |
+| ContextActions | CR reader and action entry: serves get-cr-risks(issueKey), the MCP tool and the panel's analysis requests; reads the CR as the viewing or invoking user (summary, description from ADF as plain text, components, labels, linked issues, fix versions); starts the analysis and returns the stored analysis with handled marks as the panel JSON; no transition history and no similar-issue ranking; errors without response bodies | R2 R5 R35 R47 | approved | phase-advisor/src/, phase-advisor/test/logic.test.js, phase-advisor/test/context.property.test.js, phase-advisor/test/context.test.js, phase-advisor/test/handlers.test.js, phase-advisor/test/manifest.test.js, phase-advisor/test/phase.property.test.js |
+| DepthScorer | Depth labels from cited-fact counts; deferred, risks now cite model elements directly | R9 R11 | approved | - |
+| ForgeLlm |  |  | approved | - |
+| Analysis | Subsystem: reads the architecture exchange format from Confluence, maps the CR to blocks, runs the rule packs on for the project and an optional cited LLM layer, recolours the SVG when it carries data-block ids, compares the model with the one at first analysis, keeps the review state and shows the issue panel | R38 R39 R40 R41 R42 R43 R44 R45 R48 R50 | approved | - |
+| FactExtraction | Subsystem holding the deferred fact extraction over Confluence prose: fact extractor, entity classifier, edge builder; model.json now provides blocks, edges and types | R26 R27 R38 | approved | - |
+| ProcessAdvice | Subsystem holding the deferred process advice: profile and style scan, lifecycle model, phase gap and ticket-state checks and the admin settings store | R10 R19 R20 R21 R22 R23 | approved | - |
+| SettingsStore | Forge storage per project: which optional rule packs are on (security off by default) and the custom packs in the rule format; the earlier switch, mode, caps and aging thresholds are deferred | R51 | approved | - |
+| SettingsPage | UI Kit project settings page: lists the core packs (always on), switches the security example pack and custom packs on or off, and checks a custom pack against the rule format before saving; the style setup stays deferred | R51 | approved | - |

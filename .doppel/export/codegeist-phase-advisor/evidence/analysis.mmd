@@ -1,0 +1,56 @@
+flowchart TD
+  User[/Jira user or MCP client/]
+  AutoAdvice[Change trigger and flag]
+  ContextActions[Context actions]
+  ForgeLlm[[Forge LLMs]]
+  ConfluenceApi[[Confluence REST]]
+  SettingsStore[(Project settings)]
+  %% type: Forge function, page finder, schema check and SVG sanitizer
+  ModelReader[Model reader]
+  %% type: Forge function, deterministic matcher plus optional quoted LLM step
+  ImpactMapper[Impact mapper]
+  %% type: Forge function, pure code over rule packs held as data
+  RuleEngine[Rule engine]
+  %% type: Forge function, optional cited LLM layer
+  RiskReasoner[Risk reasoner]
+  %% type: Forge function, pure code
+  ArchitectureDiff[Architecture diff]
+  %% type: Forge function, pure code over the sanitized SVG
+  DiagramOverlay[Diagram overlay]
+  %% type: Forge storage
+  ReviewState[(Review state)]
+  %% type: jira:issuePanel, UI Kit with resolver
+  IssuePanel[/Issue panel/]
+  %% type: Forge Custom UI, SVG, only with the Forge CLI
+  SvgRenderer[SVG renderer]
+  ModelReader -->|label search, architecture page, view page, page versions ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST| ConfluenceApi
+  ModelReader -->|model cache by page id and version| ReviewState
+  SettingsStore -->|enabled packs, custom pack rules| RuleEngine
+  ContextActions -->|CR labels, components and text| ImpactMapper
+  ModelReader -->|block ids, names, requirements, edges| ImpactMapper
+  ImpactMapper -->|CR text, block ids and names, when nothing matched (optional)| ForgeLlm
+  ForgeLlm -->|proposed blocks with verbatim quotes| ImpactMapper
+  ImpactMapper -->|direct and indirect blocks with match reason, unknown block labels, CR requirements| RuleEngine
+  ModelReader -->|blocks, edges with verbs, views, requirements, files, tests, optional v2 fields| RuleEngine
+  RuleEngine -->|rule risks with pack, rule, tags, severity, citations| RiskReasoner
+  RiskReasoner -->|risk prompts with fact ids and model elements (optional)| ForgeLlm
+  ForgeLlm -->|cited risks| RiskReasoner
+  RiskReasoner -->|analysis: model page, version, commit, impacted blocks, risks| ReviewState
+  ReviewState -->|model version at first analysis| ArchitectureDiff
+  ModelReader -->|first-analysis and latest model| ArchitectureDiff
+  ArchitectureDiff -->|changed blocks and edges| DiagramOverlay
+  ModelReader -->|sanitized view SVG, freshness| DiagramOverlay
+  ReviewState -->|risks per block| DiagramOverlay
+  DiagramOverlay -->|recoloured SVG as data URI| IssuePanel
+  ArchitectureDiff -->|added, changed and removed blocks and edges| IssuePanel
+  ReviewState -->|analysis, handled marks| IssuePanel
+  IssuePanel -->|mark handled with note| ReviewState
+  ReviewState -->|analysis, handled marks| ContextActions
+  ContextActions -->|analysis and handled-mark reads| ReviewState
+  IssuePanel -->|analysis requests as the viewing user| ContextActions
+  User -->|panel views, risk details, mark handled| IssuePanel
+  IssuePanel -->|headline, recoloured diagram, freshness, risks, details| User
+  AutoAdvice -->|transition into review, open risk count request, flagged marker| ReviewState
+  ReviewState -->|open risk count, transition into review| AutoAdvice
+  IssuePanel -->|blocks with boxes, severities (fallback)| SvgRenderer
+  SvgRenderer -->|selected block| IssuePanel

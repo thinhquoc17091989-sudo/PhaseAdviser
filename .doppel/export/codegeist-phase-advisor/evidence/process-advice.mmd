@@ -1,0 +1,20 @@
+flowchart TD
+  SettingsPage[/Project settings page/]
+  %% type: Forge functions, includes the style scanner
+  ProfileBuilder[Process profile builder]
+  %% type: default JSON model plus admin overrides
+  LifecycleModel[Lifecycle model]
+  %% type: Forge function
+  PhaseGapChecker[Phase gap checker]
+  %% type: Forge function
+  StateChecker[State checker]
+  %% type: Forge storage
+  ProfileStore[(Admin settings store)]
+  SettingsPage -->|style setup (deferred)| ProfileBuilder
+  ProfileBuilder -->|detected style (deferred)| SettingsPage
+  SettingsPage -->|save setup (deferred)| ProfileStore
+  ProfileBuilder -->|style, confidence (deferred)| LifecycleModel
+  ProfileBuilder -->|read profile, style override, setup state (deferred)| ProfileStore
+  LifecycleModel -->|read overrides, per-style table (deferred)| ProfileStore
+  LifecycleModel -->|required actions, evidence (deferred)| PhaseGapChecker
+  LifecycleModel -->|usual path (deferred)| StateChecker

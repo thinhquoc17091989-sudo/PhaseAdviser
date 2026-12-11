@@ -1,0 +1,45 @@
+flowchart TD
+  %% type: Jira user, Rovo chat user or MCP client such as Kiro
+  User[/Jira user or MCP client/]
+  %% type: rovo:agent with skill
+  AdvisorAgent[Advisor agent]
+  %% detail: codegeist-phase-advisor/auto-advice
+  %% type: Forge trigger and issue-view background script
+  AutoAdvice[Change trigger and flag]
+  %% detail: codegeist-phase-advisor/evidence
+  %% type: Forge functions, storage and issue panel
+  Evidence[CR impact and risk analysis]
+  JiraApi[[Jira Cloud]]
+  ConfluenceApi[[Confluence REST]]
+  TeamworkGraph[[Teamwork Graph]]
+  ForgeLlm[[Forge LLMs]]
+  User -->|asks for advice| AdvisorAgent
+  User -->|panel views, risk details, mark handled, MCP tool calls, rule-pack switches per project| Evidence
+  User -->|opt-out settings, setup| AutoAdvice
+  AdvisorAgent -->|action, profile, depth, gap requests| Evidence
+  Evidence -->|context, evidence, depth, gap results| AdvisorAgent
+  AdvisorAgent -->|latest report request| AutoAdvice
+  AutoAdvice -->|latest consolidated report| AdvisorAgent
+  JiraApi -->|issue updated events| AutoAdvice
+  AutoAdvice -->|advisory comments, issue reads · REST| JiraApi
+  AutoAdvice -->|topic evidence and check requests, detected style request, style and trigger requests, setup save| Evidence
+  Evidence -->|evidence, depth, phase, gap and state findings, detected style and signals, style, strictness and trigger set| AutoAdvice
+  AutoAdvice -->|specialist prompts (deferred)| ForgeLlm
+  ForgeLlm -->|findings, replies (deferred)| AutoAdvice
+  Evidence -->|issues, JQL, project and board data · REST| JiraApi
+  Evidence -->|pages, CQL · REST| ConfluenceApi
+  Evidence -->|related items · REST| TeamworkGraph
+  User -->|asks about the risks of a change request| AdvisorAgent
+  AdvisorAgent -->|risks with categories and citations| User
+  Evidence -->|headline, recoloured diagram, freshness, risks, details, tool results| User
+  AutoAdvice -->|open risk count flag| User
+  AdvisorAgent -->|get-cr-risks issue key| Evidence
+  Evidence -->|panel JSON: impacted blocks, risks, files, tests| AdvisorAgent
+  AutoAdvice -->|transition into review, open risk count request, flagged marker| Evidence
+  Evidence -->|open risk count, transition into review| AutoAdvice
+  AutoAdvice -->|advisory comment ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST (deferred)| JiraApi
+  Evidence -->|fallback mapping and risk prompts with CR text and model elements, model list (optional)| ForgeLlm
+  ForgeLlm -->|fallback blocks with verbatim quotes, cited risks| Evidence
+  Evidence -->|CR fields, components, labels, links ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST as the user| JiraApi
+  Evidence -->|label search, architecture page, view page, page versions ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST| ConfluenceApi
+  Evidence -->|related items (deferred)| TeamworkGraph

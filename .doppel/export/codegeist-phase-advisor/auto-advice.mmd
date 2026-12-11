@@ -1,0 +1,46 @@
+flowchart TD
+  User[/Jira user or MCP client/]
+  AdvisorAgent[Advisor agent]
+  JiraApi[[Jira Cloud]]
+  Evidence[CR impact and risk analysis]
+  ForgeLlm[[Forge LLMs]]
+  %% type: Forge trigger function
+  EventIntake[Event intake]
+  %% type: Forge async events queue
+  RunQueue>Analysis queue]
+  %% type: Forge queue consumer
+  Coordinator[Coordinator]
+  %% detail: codegeist-phase-advisor/auto-advice/panel
+  %% type: Forge functions with model calls
+  SpecialistPanel[Specialist panel]
+  %% type: Forge function
+  Publisher[Publisher]
+  %% type: Forge storage
+  RunLedger[(Run ledger)]
+  %% type: jira:issueViewBackgroundScript with resolver
+  ChangeFlag[/Change flag/]
+  JiraApi -->|issue updated events| EventIntake
+  EventIntake -->|issue reads, scan JQL, sprint and column data · REST| JiraApi
+  EventIntake -->|claim transition key| RunLedger
+  EventIntake -->|analysis job (deferred)| RunQueue
+  RunQueue -->|analysis job (deferred)| Coordinator
+  Coordinator -->|specialist runs, challenges (deferred)| SpecialistPanel
+  SpecialistPanel -->|finding sets, replies (deferred)| Coordinator
+  SpecialistPanel -->|topic evidence and check requests| Evidence
+  Evidence -->|evidence, depth, phase, gap and state findings| SpecialistPanel
+  SpecialistPanel -->|specialist prompts (deferred)| ForgeLlm
+  ForgeLlm -->|findings, replies (deferred)| SpecialistPanel
+  Coordinator -->|checkpoints, run status| RunLedger
+  Coordinator -->|consolidated report (deferred)| Publisher
+  Publisher -->|last post, counters (deferred)| RunLedger
+  Publisher -->|advisory comment ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST (deferred)| JiraApi
+  AdvisorAgent -->|latest report request| Publisher
+  Publisher -->|latest consolidated report| AdvisorAgent
+  EventIntake -->|style, trigger set request| Evidence
+  Evidence -->|style, strictness, trigger set| EventIntake
+  Coordinator -->|style, strictness request| Evidence
+  Evidence -->|style, strictness| Coordinator
+  EventIntake -->|transition into review| Evidence
+  ChangeFlag -->|open risk count request, flagged marker| Evidence
+  Evidence -->|open risk count, transition into review| ChangeFlag
+  ChangeFlag -->|open risk count flag| User

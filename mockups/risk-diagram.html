@@ -1,0 +1,323 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase Advisor - Risk Diagram mockup</title>
+<!-- Static design mockup only. Dummy brake ECU data; not part of the app. -->
+<style>
+  :root {
+    --bg: #ffffff; --surface: #ffffff; --surface-sunken: #f7f8f9; --text: #172b4d; --text-subtle: #44546f;
+    --border: #dcdfe4; --border-bold: #758195; --link: #0c66e4; --focus: #388bff;
+    --sev-high: #c9372c; --sev-high-bg: #ffeceb; --sev-medium: #b65c02; --sev-medium-bg: #fff3eb;
+    --sev-none: #1f845a; --sev-none-bg: #dcfff1; --edge: #8590a2; --group: #f1f2f4; --shadow: 0 1px 1px #091e4240, 0 0 1px #091e424f;
+  }
+  [data-theme="dark"] {
+    --bg: #1d2125; --surface: #22272b; --surface-sunken: #161a1d; --text: #dee4ea; --text-subtle: #9fadbc;
+    --border: #38414a; --border-bold: #738496; --link: #579dff; --focus: #85b8ff;
+    --sev-high: #f87168; --sev-high-bg: #42221f; --sev-medium: #fea362; --sev-medium-bg: #3e2b1a;
+    --sev-none: #4bce97; --sev-none-bg: #1c3329; --edge: #738496; --group: #282e33; --shadow: 0 1px 1px #03040442, 0 0 1px #03040480;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text);
+         font: 14px/1.43 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  .panel { max-width: 860px; margin: 0 auto; background: var(--surface); border: 1px solid var(--border);
+           border-radius: 8px; padding: 16px 20px; box-shadow: var(--shadow); }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+  .title { font-weight: 600; font-size: 16px; }
+  .headline { color: var(--text-subtle); margin: 0 0 12px; }
+  .headline b { color: var(--sev-high); }
+  button.theme { background: var(--surface-sunken); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+  svg { width: 100%; height: auto; display: block; }
+  .group-frame { fill: var(--group); stroke: var(--border); stroke-dasharray: 4 4; }
+  .group-label { fill: var(--text-subtle); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+  .edge { fill: none; stroke: var(--edge); stroke-width: 1.6; transition: opacity .15s, stroke .15s; }
+  .edge-label rect { fill: var(--surface); stroke: var(--border); }
+  .edge-label text { fill: var(--text-subtle); font-size: 11px; }
+  .block { cursor: pointer; transition: opacity .15s; }
+  .block .card { fill: var(--surface); stroke: var(--border-bold); stroke-width: 1; filter: drop-shadow(0 1px 1px rgba(9,30,66,.25)); }
+  .block.external .card { stroke-dasharray: 5 4; fill: var(--surface-sunken); }
+  .block .accent { fill: var(--sev-none); }
+  .block.high .card { fill: var(--sev-high-bg); stroke: var(--sev-high); stroke-width: 1.5; }
+  .block.high .accent, .block.high .badge { fill: var(--sev-high); }
+  .block.medium .card { fill: var(--sev-medium-bg); stroke: var(--sev-medium); stroke-width: 1.5; }
+  .block.medium .accent, .block.medium .badge { fill: var(--sev-medium); }
+  .block .name { fill: var(--text); font-weight: 600; font-size: 13px; }
+  .block .cats { fill: var(--text-subtle); font-size: 11px; }
+  .block .badge-text { fill: #fff; font-size: 11px; font-weight: 700; }
+  .block:focus { outline: none; }
+  .block:focus .card { stroke: var(--focus); stroke-width: 3; }
+  svg.focusing .block.dim, svg.focusing .edge.dim, svg.focusing .edge-label.dim { opacity: .25; }
+  svg.focusing .edge.hot { stroke: var(--text); stroke-width: 2.2; }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 10px; color: var(--text-subtle); font-size: 12px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .legend .l-high::before { background: var(--sev-high); } .legend .l-medium::before { background: var(--sev-medium); }
+  .legend .l-none::before { background: var(--sev-none); } .legend .l-ext::before { border: 1px dashed var(--border-bold); }
+  .hint { color: var(--text-subtle); font-size: 12px; margin-top: 6px; }
+  .overlay { position: fixed; inset: 0; background: rgba(9,30,66,.54); display: flex; align-items: flex-start; justify-content: center; padding: 60px 16px; }
+  .overlay[hidden] { display: none; }
+  .dialog { background: var(--surface); color: var(--text); width: min(600px, 100%); max-height: calc(100% - 40px); overflow: auto;
+            border-radius: 8px; box-shadow: 0 8px 12px #091e4226, 0 0 1px #091e424f; }
+  .dialog header { padding: 20px 24px 8px; display: flex; align-items: center; gap: 10px; }
+  .dialog h2 { margin: 0; font-size: 20px; }
+  .dialog section { padding: 8px 24px; }
+  .dialog h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-subtle); margin: 12px 0 6px; }
+  .dialog ul, .dialog ol { margin: 0; padding-left: 20px; } .dialog li { margin: 4px 0; }
+  .dialog a { color: var(--link); } .dialog a:focus, .dialog button:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .quote { color: var(--text-subtle); font-style: italic; }
+  .lozenge { font-size: 11px; font-weight: 700; text-transform: uppercase; border-radius: 3px; padding: 1px 6px; color: #fff; }
+  .lozenge.high { background: var(--sev-high); } .lozenge.medium { background: var(--sev-medium); } .lozenge.none { background: var(--sev-none); }
+  .chip { background: none; border: 1px solid var(--border-bold); color: var(--link); border-radius: 12px; padding: 2px 10px; margin: 2px 4px 2px 0; cursor: pointer; font: inherit; font-size: 12px; }
+  .dialog footer { padding: 16px 24px 20px; display: flex; justify-content: flex-end; }
+  .primary { background: var(--link); color: #fff; border: 0; border-radius: 4px; padding: 6px 14px; cursor: pointer; font: inherit; }
+</style>
+</head>
+<body>
+<div class="panel">
+  <div class="bar">
+    <div class="title">Phase Advisor &middot; Risk diagram</div>
+    <button class="theme" id="themeBtn" type="button">Dark mode</button>
+  </div>
+  <p class="headline" id="headline"></p>
+  <svg id="diagram" role="group" aria-label="Risk diagram of the system blocks"></svg>
+  <div class="legend">
+    <span class="l-high">High risk</span><span class="l-medium">Medium risk</span>
+    <span class="l-none">No risk found</span><span class="l-ext">Outside this component</span>
+  </div>
+  <div class="hint">Select a block (click, or Tab then Enter) to see its facts, sources and checks. Dummy data for the mockup.</div>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <header><h2 id="dlgTitle"></h2><span id="dlgLozenge" class="lozenge"></span></header>
+    <section id="dlgBody"></section>
+    <footer><button class="primary" id="closeBtn" type="button">Close</button></footer>
+  </div>
+</div>
+
+<script>
+const SITE = 'https://one-atlas-ibep.atlassian.net';
+const issue = (key, summary) => ({ kind: 'issue', key, summary });
+const page = (title) => ({ kind: 'page', title });
+
+const MODEL = {
+  headline: { risks: 2, blocks: 2, depth: 'Partial', facts: 9 },
+  groups: [{ id: 'ecu', name: 'BRAKE ECU (PAV)', blocks: ['pedal', 'pressure', 'can', 'nvm'] }],
+  blocks: [
+    { id: 'pedal', name: 'Pedal sensor', col: 0, row: 0, severity: null, cats: ['timing', 'safety'] },
+    { id: 'pressure', name: 'Pressure controller', col: 1, row: 0, severity: 'medium', cats: ['timing', 'diagnostics'] },
+    { id: 'can', name: 'CAN interface', col: 2, row: 0, severity: null, cats: ['interface', 'safety'] },
+    { id: 'nvm', name: 'Fault code NVM store', col: 1, row: 1, severity: 'high', cats: ['memory', 'diagnostics'] },
+    { id: 'bus', name: 'Chassis CAN bus', col: 3, row: 0, severity: null, cats: ['external'], external: true },
+  ],
+  edges: [
+    { from: 'pedal', to: 'pressure', label: 'pedal request, 2 ms' },
+    { from: 'pressure', to: 'can', label: 'pressure status' },
+    { from: 'can', to: 'bus', label: 'frames, 10 ms, CRC' },
+    { from: 'pressure', to: 'nvm', label: 'fault codes' },
+  ],
+  details: {
+    pedal: {
+      facts: [
+        { text: 'Dual-channel Hall sensor sampled every 2 ms.', quote: 'sampled every 2 ms on both channels', src: issue('PAV-3', 'Pedal sensor acquisition') },
+        { text: 'Both channels are compared within 5 % tolerance.', quote: 'plausibility check within 5 % tolerance', src: issue('PAV-7', 'Pedal plausibility check') },
+      ],
+      checks: ['Check whether both channels use separate ADC inputs.', 'Check whether the 5 % tolerance matches the current sensor datasheet.'],
+      related: [issue('PAV-3', 'Pedal sensor acquisition'), page('Brake ECU - pedal sensor interface')],
+    },
+    pressure: {
+      facts: [
+        { text: 'Computes the pressure target every 5 ms.', quote: 'control loop runs every 5 ms', src: issue('PAV-4', 'Pressure control loop') },
+        { text: 'Writes a fault code when a deviation lasts 100 ms.', quote: 'persists for 100 ms a fault code is written', src: issue('PAV-9', 'Fault logging for pressure deviation') },
+      ],
+      why: 'Fault logging runs in the same 5 ms loop. A burst of NVM writes may delay the loop past its deadline.',
+      checks: ['Check whether the 5 ms deadline still holds with fault logging active.', 'Check whether fault writes are queued outside the control loop.'],
+      related: [issue('PAV-4', 'Pressure control loop'), issue('PAV-9', 'Fault logging for pressure deviation'), page('Brake ECU - timing budget')],
+    },
+    can: {
+      facts: [
+        { text: 'Publishes pressure status every 10 ms.', quote: 'published on the chassis CAN every 10 ms', src: issue('PAV-5', 'Brake status CAN message') },
+        { text: 'Each frame carries a message counter and a CRC.', quote: 'message counter and CRC protect each frame', src: page('Brake ECU - CAN message catalogue') },
+      ],
+      checks: ['Check whether the receiver handles the counter wrap after 15.', 'Check whether bus-off is reported to the pressure controller.'],
+      related: [issue('PAV-5', 'Brake status CAN message'), page('Brake ECU - CAN message catalogue')],
+    },
+    nvm: {
+      facts: [
+        { text: 'The flash sector is rated for 100,000 erase cycles.', quote: 'rated for 100,000 erase cycles', src: page('Brake ECU - memory map') },
+        { text: 'Fault codes are written without wear levelling.', quote: 'written without wear levelling in the current build', src: issue('PAV-12', 'NVM fault code storage') },
+        { text: 'No verification issue is linked to the NVM store.', quote: 'no "is tested by" link', src: issue('PAV-12', 'NVM fault code storage') },
+      ],
+      why: 'Frequent fault writes from the pressure controller can wear out the flash sector, and stored fault codes may be lost. Nothing verifies the write rate.',
+      checks: ['Check whether the expected fault write rate stays within the erase-cycle budget over the vehicle life.', 'Check whether wear levelling or write buffering can be enabled for this sector.', 'Check whether a test case covers the worst-case write rate.'],
+      related: [issue('PAV-12', 'NVM fault code storage'), issue('PAV-9', 'Fault logging for pressure deviation'), page('Brake ECU - memory map')],
+    },
+    bus: {
+      facts: [{ text: 'Shared by the brake ECU and the infotainment system.', quote: 'used by brake ECU and infotainment', src: issue('PAH-2', 'Vehicle speed on infotainment display') }],
+      checks: ['Check whether the infotainment owner knows about changes to the brake frames.'],
+      related: [issue('PAH-2', 'Vehicle speed on infotainment display')],
+    },
+  },
+};
+const W = 190, H = 78, NS = 'http://www.w3.org/2000/svg';
+const pos = (b) => ({ x: 40 + b.col * 240, y: 56 + b.row * 150 });
+const byId = Object.fromEntries(MODEL.blocks.map((b) => [b.id, b]));
+const svg = document.getElementById('diagram');
+const el = (name, attrs = {}, parent = svg) => {
+  const n = document.createElementNS(NS, name);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  parent.appendChild(n);
+  return n;
+};
+const label = (sev) => (sev === 'high' ? 'High risk' : sev === 'medium' ? 'Medium risk' : 'No risk found');
+
+function render() {
+  const h = MODEL.headline;
+  const head = document.getElementById('headline');
+  head.innerHTML = '';
+  const b = document.createElement('b');
+  b.textContent = `${h.risks} risks on ${h.blocks} blocks`;
+  head.append(b, ` \u00b7 Depth: ${h.depth} \u00b7 ${h.facts} cited facts`);
+
+  svg.setAttribute('viewBox', '0 0 990 300');
+  const defs = el('defs');
+  const m = el('marker', { id: 'arrow', viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' }, defs);
+  el('path', { d: 'M0,0 L10,5 L0,10 z', style: 'fill: var(--edge)' }, m);
+
+  for (const g of MODEL.groups) {
+    const ps = g.blocks.map((id) => pos(byId[id]));
+    const x = Math.min(...ps.map((p) => p.x)) - 20, y = Math.min(...ps.map((p) => p.y)) - 34;
+    const x2 = Math.max(...ps.map((p) => p.x)) + W + 20, y2 = Math.max(...ps.map((p) => p.y)) + H + 20;
+    el('rect', { class: 'group-frame', x, y, width: x2 - x, height: y2 - y, rx: 10 });
+    el('text', { class: 'group-label', x: x + 14, y: y + 20 }).textContent = g.name;
+  }
+
+  MODEL.edges.forEach((e, i) => {
+    const a = pos(byId[e.from]), c = pos(byId[e.to]);
+    let d, lx, ly;
+    if (a.y === c.y) {
+      const x1 = a.x + W, x2 = c.x - 2, y = a.y + H / 2;
+      d = `M${x1},${y} L${x2},${y}`; lx = (x1 + x2) / 2; ly = y - 12;
+    } else {
+      const x1 = a.x + W / 2, y1 = a.y + H, x2 = c.x + W / 2, y2 = c.y - 2;
+      d = `M${x1},${y1} C${x1},${(y1 + y2) / 2} ${x2},${(y1 + y2) / 2} ${x2},${y2}`; lx = (x1 + x2) / 2 + (x1 === x2 ? 52 : 0); ly = (y1 + y2) / 2;
+    }
+    el('path', { class: 'edge', d, 'marker-end': 'url(#arrow)', 'data-from': e.from, 'data-to': e.to, id: `edge-${i}` });
+    const g = el('g', { class: 'edge-label', 'data-from': e.from, 'data-to': e.to });
+    const w = e.label.length * 6.1 + 14;
+    el('rect', { x: lx - w / 2, y: ly - 10, width: w, height: 18, rx: 9 }, g);
+    el('text', { x: lx, y: ly + 3, 'text-anchor': 'middle' }, g).textContent = e.label;
+  });
+
+  for (const blk of MODEL.blocks) {
+    const p = pos(blk);
+    const risks = blk.severity ? 1 : 0;
+    const g = el('g', {
+      class: `block ${blk.severity || ''} ${blk.external ? 'external' : ''}`.trim(), tabindex: 0, role: 'button', 'data-id': blk.id,
+      'aria-label': `${blk.name}, ${label(blk.severity)}. Open details`,
+    });
+    el('rect', { class: 'card', x: p.x, y: p.y, width: W, height: H, rx: 8 }, g);
+    if (!blk.external) el('rect', { class: 'accent', x: p.x, y: p.y + 10, width: 4, height: H - 20, rx: 2 }, g);
+    el('text', { class: 'name', x: p.x + 16, y: p.y + 32 }, g).textContent = blk.name;
+    el('text', { class: 'cats', x: p.x + 16, y: p.y + 54 }, g).textContent = blk.cats.join(' \u00b7 ');
+    if (risks) {
+      el('circle', { class: 'badge', cx: p.x + W - 14, cy: p.y + 14, r: 10 }, g);
+      el('text', { class: 'badge-text', x: p.x + W - 14, y: p.y + 18, 'text-anchor': 'middle' }, g).textContent = '!';
+    }
+    g.addEventListener('click', () => openBlock(blk.id, g));
+    g.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openBlock(blk.id, g); } });
+    g.addEventListener('mouseenter', () => focusOn(blk.id));
+    g.addEventListener('focus', () => focusOn(blk.id));
+    g.addEventListener('mouseleave', clearFocus);
+    g.addEventListener('blur', clearFocus);
+  }
+}
+
+function focusOn(id) {
+  const near = new Set([id]);
+  MODEL.edges.forEach((e) => { if (e.from === id) near.add(e.to); if (e.to === id) near.add(e.from); });
+  svg.classList.add('focusing');
+  svg.querySelectorAll('.block').forEach((n) => n.classList.toggle('dim', !near.has(n.dataset.id)));
+  svg.querySelectorAll('.edge, .edge-label').forEach((n) => {
+    const hot = n.dataset.from === id || n.dataset.to === id;
+    n.classList.toggle('dim', !hot); n.classList.toggle('hot', hot);
+  });
+}
+function clearFocus() { svg.classList.remove('focusing'); }
+const overlay = document.getElementById('overlay');
+let returnFocus = null;
+
+function linkFor(src) {
+  const a = document.createElement('a');
+  a.target = '_blank'; a.rel = 'noopener noreferrer';
+  if (src.kind === 'issue') { a.href = `${SITE}/browse/${encodeURIComponent(src.key)}`; a.textContent = `${src.key} \u00b7 ${src.summary}`; }
+  else { a.href = `${SITE}/wiki/search?text=${encodeURIComponent(src.title)}`; a.textContent = src.title; }
+  a.title = 'Opens in a new tab';
+  return a;
+}
+const heading = (text) => { const h = document.createElement('h3'); h.textContent = text; return h; };
+
+function openBlock(id, from) {
+  const blk = byId[id], det = MODEL.details[id];
+  returnFocus = from || returnFocus;
+  document.getElementById('dlgTitle').textContent = blk.name;
+  const loz = document.getElementById('dlgLozenge');
+  loz.className = `lozenge ${blk.severity || 'none'}`; loz.textContent = label(blk.severity);
+  const body = document.getElementById('dlgBody');
+  body.replaceChildren();
+
+  if (det.why) { body.append(heading('Why it is a risk')); const p = document.createElement('p'); p.textContent = det.why; body.append(p); }
+
+  body.append(heading('Facts'));
+  const ul = document.createElement('ul');
+  for (const f of det.facts) {
+    const li = document.createElement('li');
+    const q = document.createElement('div'); q.className = 'quote'; q.textContent = `\u201c${f.quote}\u201d`;
+    li.append(`${f.text} `, document.createElement('br'), q, 'Source: ', linkFor(f.src));
+    ul.append(li);
+  }
+  body.append(ul);
+
+  body.append(heading('Checks'));
+  const ol = document.createElement('ol');
+  det.checks.forEach((c) => { const li = document.createElement('li'); li.textContent = c; ol.append(li); });
+  body.append(ol);
+
+  const near = MODEL.edges.filter((e) => e.from === id || e.to === id);
+  if (near.length) {
+    body.append(heading('Connected blocks'));
+    const wrap = document.createElement('div');
+    for (const e of near) {
+      const other = e.from === id ? e.to : e.from;
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'chip';
+      btn.textContent = `${e.from === id ? '\u2192' : '\u2190'} ${byId[other].name} (${e.label})`;
+      btn.addEventListener('click', () => openBlock(other));
+      wrap.append(btn);
+    }
+    body.append(wrap);
+  }
+
+  body.append(heading('Related links'));
+  const rl = document.createElement('ul');
+  det.related.forEach((r) => { const li = document.createElement('li'); li.append(linkFor(r)); rl.append(li); });
+  body.append(rl);
+
+  overlay.hidden = false;
+  document.getElementById('closeBtn').focus();
+}
+
+function closeDialog() { overlay.hidden = true; if (returnFocus) returnFocus.focus(); }
+document.getElementById('closeBtn').addEventListener('click', closeDialog);
+overlay.addEventListener('click', (ev) => { if (ev.target === overlay) closeDialog(); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !overlay.hidden) closeDialog(); });
+
+const root = document.documentElement, themeBtn = document.getElementById('themeBtn');
+const setTheme = (t) => { root.dataset.theme = t; themeBtn.textContent = t === 'dark' ? 'Light mode' : 'Dark mode'; };
+setTheme(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+themeBtn.addEventListener('click', () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'));
+
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+{
+ "boxes": {
+  "mcp-module": {
+   "x": 489.29999999999995,
+   "y": 1995,
+   "w": 170,
+   "h": 88
+  },
+  "context-actions": {
+   "x": 489.29999999999995,
+   "y": 724,
+   "w": 170,
+   "h": 88
+  },
+  "depth-scorer": {
+   "x": 981.3,
+   "y": 289,
+   "w": 170,
+   "h": 88
+  },
+  "analysis": {
+   "x": 489.29999999999995,
+   "y": 1503,
+   "w": 220.8000030517578,
+   "h": 88
+  },
+  "fact-extraction": {
+   "x": 981.3,
+   "y": 869,
+   "w": 229,
+   "h": 88
+  },
+  "process-advice": {
+   "x": 981.3,
+   "y": 1893,
+   "w": 220.8000030517578,
+   "h": 88
+  },
+  "settings-store": {
+   "x": 981.3,
+   "y": 1762,
+   "w": 0,
+   "h": 0
+  },
+  "settings-page": {
+   "x": 489.29999999999995,
+   "y": 1871,
+   "w": 196.20001220703125,
+   "h": 88
+  }
+ },
+ "drawn": {
+  "user>mcp-module": "line",
+  "advisor-agent>context-actions": "line",
+  "context-actions>advisor-agent": "line",
+  "advisor-agent>depth-scorer": "line",
+  "depth-scorer>advisor-agent": "line",
+  "auto-advice>context-actions": "line",
+  "context-actions>auto-advice": "line",
+  "auto-advice>depth-scorer": "line",
+  "depth-scorer>auto-advice": "line",
+  "context-actions>jira-api": "line",
+  "context-actions>confluence-api": "line",
+  "context-actions>teamwork-graph": "line",
+  "mcp-module>user": "line",
+  "user>analysis": "line",
+  "analysis>user": "line",
+  "auto-advice>analysis": "line",
+  "analysis>auto-advice": "line",
+  "analysis>forge-llm": "line",
+  "forge-llm>analysis": "line",
+  "analysis>confluence-api": "line",
+  "context-actions>fact-extraction": "line",
+  "fact-extraction>forge-llm": "line",
+  "user>settings-page": "line",
+  "settings-page>settings-store": "line",
+  "settings-page>process-advice": "line",
+  "process-advice>settings-page": "line",
+  "mcp-module>context-actions": "connector",
+  "context-actions>mcp-module": "connector",
+  "context-actions>analysis": "connector",
+  "analysis>context-actions": "connector",
+  "analysis>depth-scorer": "connector",
+  "settings-store>analysis": "connector"
+ }
+}

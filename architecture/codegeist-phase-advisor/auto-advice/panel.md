@@ -15,16 +15,16 @@ flowchart TD
   Delivery[Delivery readiness]
   %% type: specialist definition and prompt
   Dependencies[Dependencies and integration]
-  Coordinator -->|specialist runs, challenges| Safety
-  Coordinator -->|specialist runs, challenges| Traceability
-  Coordinator -->|specialist runs, challenges| Testing
-  Coordinator -->|specialist runs, challenges| Delivery
-  Coordinator -->|specialist runs, challenges| Dependencies
-  Safety -->|finding sets, replies| Coordinator
-  Traceability -->|finding sets, replies| Coordinator
-  Testing -->|finding sets, replies| Coordinator
-  Delivery -->|finding sets, replies| Coordinator
-  Dependencies -->|finding sets, replies| Coordinator
+  Coordinator -->|specialist runs, challenges (deferred)| Safety
+  Coordinator -->|specialist runs, challenges (deferred)| Traceability
+  Coordinator -->|specialist runs, challenges (deferred)| Testing
+  Coordinator -->|specialist runs, challenges (deferred)| Delivery
+  Coordinator -->|specialist runs, challenges (deferred)| Dependencies
+  Safety -->|finding sets, replies (deferred)| Coordinator
+  Traceability -->|finding sets, replies (deferred)| Coordinator
+  Testing -->|finding sets, replies (deferred)| Coordinator
+  Delivery -->|finding sets, replies (deferred)| Coordinator
+  Dependencies -->|finding sets, replies (deferred)| Coordinator
   Safety -->|topic evidence and check requests| Evidence
   Traceability -->|topic evidence and check requests| Evidence
   Testing -->|topic evidence and check requests| Evidence
@@ -35,16 +35,16 @@ flowchart TD
   Evidence -->|evidence, depth, phase, gap and state findings| Testing
   Evidence -->|evidence, depth, phase, gap and state findings| Delivery
   Evidence -->|evidence, depth, phase, gap and state findings| Dependencies
-  Safety -->|specialist prompts| ForgeLlm
-  Traceability -->|specialist prompts| ForgeLlm
-  Testing -->|specialist prompts| ForgeLlm
-  Delivery -->|specialist prompts| ForgeLlm
-  Dependencies -->|specialist prompts| ForgeLlm
-  ForgeLlm -->|findings, replies| Safety
-  ForgeLlm -->|findings, replies| Traceability
-  ForgeLlm -->|findings, replies| Testing
-  ForgeLlm -->|findings, replies| Delivery
-  ForgeLlm -->|findings, replies| Dependencies
+  Safety -->|specialist prompts (deferred)| ForgeLlm
+  Traceability -->|specialist prompts (deferred)| ForgeLlm
+  Testing -->|specialist prompts (deferred)| ForgeLlm
+  Delivery -->|specialist prompts (deferred)| ForgeLlm
+  Dependencies -->|specialist prompts (deferred)| ForgeLlm
+  ForgeLlm -->|findings, replies (deferred)| Safety
+  ForgeLlm -->|findings, replies (deferred)| Traceability
+  ForgeLlm -->|findings, replies (deferred)| Testing
+  ForgeLlm -->|findings, replies (deferred)| Delivery
+  ForgeLlm -->|findings, replies (deferred)| Dependencies
 ```
 
 | Element | Responsibility | Requirements | Status |
@@ -52,8 +52,8 @@ flowchart TD
 | Coordinator |  |  | approved |
 | Evidence |  |  | approved |
 | ForgeLlm |  |  | approved |
-| Safety | Checks ISO 26262 safety goals, ASPICE process evidence and the safety case; runs in every phase except done | R3 R9 R13 R19 | approved |
-| Traceability | Checks requirement links, changed requirements and missing verification links; runs in requirements, design, implementation and test | R9 R13 | approved |
-| Testing | Checks test coverage, regression history and test evidence; runs in implementation, test and review | R9 R13 | approved |
-| Delivery | Checks review gates, open blockers and release criteria; runs in review, deliver and done | R9 R13 | approved |
-| Dependencies | Checks blocking links, interface changes and other-team work; runs in requirements, design, implementation and test | R9 R13 | approved |
+| Safety | Safety and compliance specialist; deferred | R3 R13 | approved |
+| Traceability | Requirements and traceability specialist; deferred | R13 | approved |
+| Testing | Quality and testing specialist; deferred, its test-gap idea lives on in rule S4 | R13 | approved |
+| Delivery | Delivery readiness specialist; deferred | R13 | approved |
+| Dependencies | Dependencies and integration specialist; deferred | R13 | approved |

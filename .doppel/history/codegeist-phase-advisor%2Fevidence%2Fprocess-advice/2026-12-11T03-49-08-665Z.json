@@ -1,0 +1,17 @@
+{
+ "at": "2026-12-11T03:49:08.665Z",
+ "text": "# codegeist-phase-advisor/evidence/process-advice\n\n```mermaid\nflowchart TD\n  SettingsPage[/Project settings page/]\n  %% type: Forge functions, includes the style scanner\n  ProfileBuilder[Process profile builder]\n  %% type: default JSON model plus admin overrides\n  LifecycleModel[Lifecycle model]\n  %% type: Forge function\n  PhaseGapChecker[Phase gap checker]\n  %% type: Forge function\n  StateChecker[State checker]\n  %% type: Forge storage\n  ProfileStore[(Admin settings store)]\n  SettingsPage -->|style setup (deferred)| ProfileBuilder\n  ProfileBuilder -->|detected style (deferred)| SettingsPage\n  SettingsPage -->|save setup (deferred)| ProfileStore\n  ProfileBuilder -->|style, confidence (deferred)| LifecycleModel\n  ProfileBuilder -->|read profile, style override, setup state (deferred)| ProfileStore\n  LifecycleModel -->|read overrides, per-style table (deferred)| ProfileStore\n  LifecycleModel -->|required actions, evidence (deferred)| PhaseGapChecker\n  LifecycleModel -->|usual path (deferred)| StateChecker\n```\n\n| Element | Responsibility | Requirements | Status | Code |\n|---|---|---|---|---|\n| SettingsPage |  |  | approved | - |\n| ProfileBuilder | Process profile and management-style scan; deferred | R10 R21 | approved | - |\n| LifecycleModel | Seven-phase lifecycle and per-style table; deferred | R19 R22 R24 | approved | - |\n| PhaseGapChecker | Missing phase actions; deferred | R19 | approved | - |\n| StateChecker | Ticket-state checks from the changelog; deferred, transition history is not evidence | R20 | approved | - |\n| ProfileStore | Admin profile, lifecycle and style overrides and the saved setup; deferred | R10 R22 R23 | approved | - |\n",
+ "head": "a882fb8279c847e226e69439954e7aed5603bd54",
+ "request": "Correct the direction in proposals.md, .kiro/specs/codegeist-phase-advisor/* and the code. Phase Advisor is a general CR impact and risk advisor, not a security analyser.",
+ "why": "RuleEngine now runs rule packs: impact, verification and interfaces are core and always on; security is an optional example pack (STRIDE as its tags only); custom packs use the same rule format and are switched on per project. Every risk has one shape and cites a model element, and rules whose optional fields are missing are skipped. ModelReader reads a documented, tool-neutral exchange format (model.json and SVGs with data-block ids) from a page tree labelled phase-advisor-architecture; Doppelgeist is one producer. SettingsPage and SettingsStore move from process-advice into evidence to hold the pack switches (R50, R51).",
+ "approved": {
+  "by": "Thinh Lam",
+  "at": "2026-12-11T04:17:33.820Z",
+  "head": "a882fb8279c847e226e69439954e7aed5603bd54",
+  "exact": true
+ },
+ "built": {
+  "head": "324a018a304d3528b13daf343994efc3cab226d5",
+  "at": "2026-12-11T04:17:35.067Z"
+ }
+}
