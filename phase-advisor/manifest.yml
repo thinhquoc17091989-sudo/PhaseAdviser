@@ -27,7 +27,9 @@ modules:
   jira:issuePanel:
     - key: phase-advisor-issue-panel
       title: Phase Advisor
-      icon: resource:icons;phase-advisor.svg
+      # Absolute URL (documented alternative): the bundled resource:icons;phase-advisor.svg showed the generic
+      # icon on the demo site. Served from the public repo by jsDelivr as image/svg+xml; needs the repo public.
+      icon: https://cdn.jsdelivr.net/gh/thinhquoc17091989-sudo/PhaseAdviser@main/phase-advisor/static/icons/phase-advisor.svg
       resource: issue-panel
       render: native
       resolver:
