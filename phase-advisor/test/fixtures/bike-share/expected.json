@@ -1,0 +1,87 @@
+{
+  "about": "Acceptance targets for the CR impact and risk analysis on the bike-share demo. Model: published-v1 (approved 2026-12-03, before BIKE-2). CRs: crs.json. Targets say what must and must not be found; rule ids and wording are free.",
+  "conventions": {
+    "edge": "from->to, both block ids, in the named view",
+    "direct": "blocks named by block:<id> labels that exist in the model",
+    "indirect": "minimum set of blocks one edge away from a direct block (more is allowed)",
+    "mustCite": "at least one risk of that pack cites this element (block, edge or requirement id)",
+    "mustNotHave": "no risk may match this",
+    "overlay": "colours on the top view bike-share; blocks inside bike-share/riding colour their parent block riding",
+    "maxRed": "upper bound on red blocks in the top view; guards against the earlier 'everything is red' prototype"
+  },
+  "cases": [
+    {
+      "key": "BIKE-1",
+      "title": "Technician login for slot reset and repair fixes",
+      "packs": ["impact", "verification", "interfaces", "security"],
+      "direct": ["technician-page", "http-api", "maintenance"],
+      "unknownLabels": [],
+      "indirect": ["dock-terminals", "dock-network", "riding", "status-page"],
+      "mustCite": [
+        { "pack": "impact", "edge": "dock-terminals->http-api", "view": "bike-share", "why": "the edge carries 'technician reset': a second way into slot reset that a login on the technician page does not cover" },
+        { "pack": "interfaces", "edge": "technician-page->http-api", "view": "bike-share", "why": "the request from the technician page changes (it now needs a session)" },
+        { "pack": "impact", "requirement": "R4", "why": "R4 (technician reset) is carried by http-api and dock-network" },
+        { "pack": "security", "edge": "technician-page->http-api", "view": "bike-share", "why": "verb ends in '· HTTP': a login would cross a plain link" }
+      ],
+      "mustNotHave": [
+        { "pack": "verification", "block": "technician-page", "why": "the model lists test/technician-page.test.js" }
+      ],
+      "overlay": { "red": ["http-api"], "amberAtLeast": ["technician-page", "maintenance"], "maxRed": 2 }
+    },
+    {
+      "key": "BIKE-2",
+      "title": "Dock terminals sign every request and use HTTPS",
+      "packs": ["impact", "verification", "interfaces", "security"],
+      "direct": ["dock-terminals", "http-api"],
+      "unknownLabels": ["terminal-auth"],
+      "unknownLabelMessage": "block not in the published architecture",
+      "indirect": ["dock-network", "riding", "maintenance"],
+      "mustCite": [
+        { "pack": "interfaces", "block": "dock-terminals", "why": "external block must change: the terminal vendor has to sign requests" },
+        { "pack": "interfaces", "edge": "dock-terminals->http-api", "view": "bike-share", "why": "all four terminal operations change their request format" },
+        { "pack": "impact", "requirement": "R3", "why": "card unlock (R3) goes through the changed edge" },
+        { "pack": "security", "edge": "dock-terminals->http-api", "view": "bike-share", "why": "published model: external to internal over '· HTTP'" }
+      ],
+      "mustNotHave": [],
+      "overlay": { "red": ["http-api"], "amberAtLeast": ["dock-terminals"], "maxRed": 2 },
+      "diffPending": "after the cr/terminal-signing export is added as published-v2: added block terminal-auth, added edges http-api->terminal-auth and terminal-auth->http-api, changed verb on dock-terminals->http-api ('· HTTP' to '· HTTPS, signed'), unknown label terminal-auth resolved"
+    },
+    {
+      "key": "BIKE-3",
+      "title": "Reservations last 15 minutes instead of 10",
+      "packs": ["impact", "verification", "interfaces", "security"],
+      "direct": ["reservations", "ride-service"],
+      "unknownLabels": [],
+      "indirect": ["billing", "dock-network"],
+      "mustCite": [
+        { "pack": "impact", "requirement": "R10", "why": "R10 says 10 minutes; the CR changes it, so the requirement text must change too" },
+        { "pack": "interfaces", "edge": "ride-service->reservations", "view": "bike-share/riding", "why": "reserved-by-other check depends on the expiry" }
+      ],
+      "mustNotHave": [
+        { "pack": "security", "why": "nothing in this CR crosses a boundary; the tool must stay quiet with the security pack on" }
+      ],
+      "overlay": { "red": [], "amberAtLeast": ["riding"], "maxRed": 0 }
+    },
+    {
+      "key": "BIKE-4",
+      "title": "Show each dock's bike battery level on the status page",
+      "packs": ["impact", "verification", "interfaces"],
+      "direct": ["dock-network", "dock-terminals", "http-api", "status-page"],
+      "unknownLabels": [],
+      "indirect": ["riding", "maintenance", "technician-page"],
+      "mustCite": [
+        { "pack": "interfaces", "edge": "http-api->status-page", "view": "bike-share", "why": "dock status JSON changes shape; keep existing fields" },
+        { "pack": "interfaces", "block": "dock-terminals", "why": "external block must change: terminals must report battery level" },
+        { "pack": "impact", "block": "dock-network", "why": "new data per bike; dock-network carries R2, R4 and R7" },
+        { "pack": "impact", "requirement": "R7", "why": "status page requirement changes" }
+      ],
+      "mustNotHave": [
+        { "pack": "security", "why": "security pack is off for this case" }
+      ],
+      "overlay": { "red": ["dock-network"], "amberAtLeast": ["http-api", "status-page", "dock-terminals"], "maxRed": 2 }
+    }
+  ],
+  "knownDataIssues": [
+    "status-page lists test/status-page.test.js, which was deleted in bike-share commit b29760e (S15a); the Doppelgeist trace is stale. Phase Advisor cannot see the repository, so it trusts the model."
+  ]
+}

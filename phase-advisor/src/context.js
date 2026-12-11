@@ -1,6 +1,16 @@
+import { createHash } from 'node:crypto';
 import { inferPhase } from './phase.js';
+import { adfToText } from './adf.js';
+import { createModelReader, ModelReaderError } from './model-reader.js';
+import { mapImpactWithFallback } from './impact-mapper.js';
+import { colourBlocks, loadCorePackRules, loadSecurityPackRules, runRules } from './rule-engine.js';
+import { diffModels } from './architecture-diff.js';
+import { overlayDiagram } from './diagram-overlay.js';
+import { reasonRisks } from './risk-reasoner.js';
+import { createReviewState } from './review-state.js';
+import { createSettingsStore } from './settings.js';
 
-// @doppel:begin block=context-actions req=R1,R2,R3,R4,R6,R8,R13,R20 design=codegeist-phase-advisor/evidence
+// @doppel:begin block=context-actions req=R1,R2,R3,R4,R5,R6,R8,R13,R20,R35,R47 design=codegeist-phase-advisor/evidence
 
 /*
  * Evidence reads for the automated panel, the state checker and the gap checker.
@@ -297,6 +307,248 @@ export function wantedNamesFor(model, phase) {
     }
   }
   return out;
+}
+
+// ------------------------------------------------------------ CR reader and analysis entry
+
+const CR_FIELDS = 'summary,description,labels,components,project';
+const CR_DESCRIPTION_LIMIT = 20000;
+
+// @doppel:req R2,R35 -- the CR is read as the viewing or invoking user: summary, description as plain text, labels, components, project key
+/**
+ * Reads one change request through `client.jira` (which wraps `api.asUser()`).
+ * Returns `{ issueKey, projectKey, summary, description, labels, components }`; `description` is plain text.
+ */
+export async function readChangeRequest(issueKey, { client } = {}) {
+  const key = requireKey(issueKey);
+  const issue = await readJson(
+    await client.jira(`/rest/api/3/issue/${key}?fields=${CR_FIELDS}`, { headers: { Accept: 'application/json' } }),
+    `read change request ${key}`,
+  );
+  const f = issue?.fields ?? {};
+  return {
+    issueKey: key,
+    projectKey: String(f.project?.key ?? key.split('-')[0]).toUpperCase(),
+    summary: String(f.summary ?? ''),
+    description: adfToText(f.description, CR_DESCRIPTION_LIMIT),
+    labels: (Array.isArray(f.labels) ? f.labels : []).filter((l) => typeof l === 'string'),
+    components: (Array.isArray(f.components) ? f.components : []).map((c) => c?.name).filter((n) => typeof n === 'string' && n !== ''),
+  };
+}
+
+const inputHashOf = (cr, model) => createHash('sha256')
+  .update(JSON.stringify([cr.summary, cr.description, cr.labels, cr.components, model.pageId, model.version]))
+  .digest('hex');
+
+// @doppel:req R35,R47 -- the pipeline for one CR: ModelReader, ImpactMapper, RuleEngine with the project's packs, RiskReasoner, ReviewState
+/**
+ * Runs the analysis of one change request and stores it.
+ * deps: { client: { jira, confluence }, reviewState?, settingsStore?, llm?, reasonerEnabled? }
+ * Returns the stored Analysis ({ status: 'ok', ... }), or `{ status: 'no-pages' | 'invalid-model', issueKey, projectKey, message }`
+ * when there is nothing to analyse; those are not stored and report no risk.
+ * The first analysis records the model page version; later analyses keep it as `firstModel`.
+ */
+export async function analyzeChangeRequest(issueKey, deps = {}) {
+  const { client, llm, reasonerEnabled = false } = deps;
+  const reviewState = deps.reviewState ?? createReviewState();
+  const settingsStore = deps.settingsStore ?? createSettingsStore();
+  const now = deps.now ?? (() => Date.now());
+
+  const cr = await readChangeRequest(issueKey, { client });
+  const reader = createModelReader({ client, cache: reviewState.cache });
+
+  let current;
+  try {
+    current = await reader.readModel(cr.projectKey);
+  } catch (error) {
+    if (error instanceof ModelReaderError && (error.operation === 'validate model' || error.operation === 'read model.json')) {
+      return { status: 'invalid-model', issueKey: cr.issueKey, projectKey: cr.projectKey, message: error.message };
+    }
+    throw error;
+  }
+  if (!current) {
+    return {
+      status: 'no-pages',
+      issueKey: cr.issueKey,
+      projectKey: cr.projectKey,
+      message: 'No architecture pages found for this project. See docs/architecture-format.md.',
+    };
+  }
+
+  const previous = await reviewState.getAnalysis(cr.issueKey);
+  const firstRef = previous?.firstModel?.version != null
+    ? { pageId: previous.firstModel.pageId, version: previous.firstModel.version }
+    : { pageId: current.pageId, version: current.version };
+
+  // The first-analysis model feeds the changed-edge check; a failed read only loses that comparison.
+  let firstModel = null;
+  if (firstRef.version === current.version) firstModel = current.model;
+  else {
+    try { firstModel = (await reader.readModel(cr.projectKey, { version: firstRef.version }))?.model ?? null; } catch { firstModel = null; }
+  }
+
+  const impact = await mapImpactWithFallback(
+    { model: current.model, labels: cr.labels, components: cr.components, summary: cr.summary, description: cr.description },
+    { llm, cache: reviewState.hashCache },
+  );
+
+  const packSettings = await settingsStore.getPackSettings(cr.projectKey);
+  const packs = packSettings.security ? ['security'] : [];
+  const rules = [...loadCorePackRules(), ...(packSettings.security ? loadSecurityPackRules() : [])];
+  const crText = { summary: cr.summary, description: cr.description };
+  const ran = runRules({
+    model: current.model, firstModel, impact, packs, rules, custom: packSettings.custom,
+    issueKey: cr.issueKey, pageId: current.pageId, version: current.version, cr: crText,
+  });
+
+  const risks = await reasonRisks(
+    { model: current.model, risks: ran.risks, cr: crText, enabled: reasonerEnabled === true, issueKey: cr.issueKey, pageId: current.pageId, version: current.version },
+    { llm },
+  );
+
+  const analysis = {
+    status: 'ok',
+    issueKey: cr.issueKey,
+    projectKey: cr.projectKey,
+    analysedAt: now(),
+    inputHash: inputHashOf(cr, current),
+    model: { pageId: current.pageId, version: current.version, viewId: current.model.views?.[0]?.id ?? null, ...(current.model.approved ? { approved: current.model.approved } : {}) },
+    firstModel: firstRef,
+    impacted: [
+      ...impact.direct.map((d) => ({ block: d.id, how: 'direct', via: d.via[0]?.kind ?? null, evidence: d.via })),
+      ...impact.indirect.map((d) => ({ block: d.id, how: 'indirect', via: 'edge', evidence: d.via })),
+    ],
+    unknownLabels: impact.unknownLabels,
+    risks,
+    skipped: ran.skipped,
+    colours: ran.colours,
+    packs: [...new Set(rules.map((r) => r.pack).concat(packSettings.custom.filter((p) => p.on === true).map((p) => p.pack)))],
+  };
+  await reviewState.saveAnalysis(cr.issueKey, analysis);
+  return analysis;
+}
+
+// ------------------------------------------------------------ panel JSON and the get-cr-risks action
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// @doppel:req R43,R47 -- the freshness line comes from the optional approval fields of the view, else of the model
+function freshnessLine(model, viewId) {
+  const view = (model?.views ?? []).find((v) => v.id === viewId);
+  const approved = view?.approved ?? model?.approved ?? null;
+  const none = 'The published architecture does not say when it was approved.';
+  if (!approved || typeof approved !== 'object') return none;
+  const parts = [];
+  if (approved.at) parts.push(`on ${approved.at}`);
+  if (approved.by) parts.push(`by ${approved.by}`);
+  if (approved.commit) parts.push(`at commit ${approved.commit}`);
+  return parts.length ? `Architecture approved ${parts.join(' ')}.` : none;
+}
+
+// @doppel:req R43,R47 -- one headline: open and handled risks and the blocks the change request touches
+function headlineOf(analysis, risks) {
+  const open = risks.filter((r) => r.status === 'open').length;
+  const handled = risks.length - open;
+  const blocks = analysis.impacted.filter((i) => i.how === 'direct').length;
+  if (analysis.impacted.length === 0) return 'No block of the published architecture was matched. Add block:<block id> labels to the change request.';
+  const tail = handled > 0 ? `, ${handled} handled` : '';
+  return `${plural(open, 'open risk', 'open risks')}${tail}; the change request touches ${plural(blocks, 'block', 'blocks')} directly.`;
+}
+
+/**
+ * Builds the panel JSON from an analysis. Reads only: the model (cached), the handled marks and the view SVG.
+ * Risk status comes from the `handled:` marks. The colours are recomputed with those marks, so a handled
+ * risk no longer colours its block, in the JSON and in the SVG.
+ */
+export async function buildPanel(analysis, deps = {}) {
+  const { client } = deps;
+  const reviewState = deps.reviewState ?? createReviewState();
+  const reader = createModelReader({ client, cache: reviewState.cache });
+
+  const current = await reader.readModel(analysis.projectKey);
+  const model = current?.model ?? { views: [], blocks: [], edges: [] };
+  const names = new Map((model.blocks ?? []).map((b) => [b.id, b.name ?? b.id]));
+
+  const marks = new Map();
+  for (const risk of analysis.risks) {
+    const mark = await reviewState.getHandled(analysis.issueKey, risk.id);
+    if (mark) marks.set(risk.id, mark);
+  }
+  // @doppel:req R43 -- the files and tests of a risk are the code and tests of its blocks in the model, so the modal can list them
+  const blockById = new Map((model.blocks ?? []).map((b) => [b.id, b]));
+  const mapped = (risk, field) => {
+    const ids = (Array.isArray(risk.blocks) ? risk.blocks : []).filter((id) => typeof id === 'string');
+    const out = [];
+    for (const id of new Set(ids)) {
+      for (const path of Array.isArray(blockById.get(id)?.[field]) ? blockById.get(id)[field] : []) {
+        if (typeof path === 'string' && path && !out.includes(path)) out.push(path);
+      }
+    }
+    return out;
+  };
+  const risks = analysis.risks.map((r) => {
+    const mark = marks.get(r.id);
+    const withFiles = { ...r, files: mapped(r, 'code'), tests: mapped(r, 'tests') };
+    return mark
+      ? { ...withFiles, status: 'handled', handled: { by: mark.by ?? null, at: mark.at ?? null, note: mark.note ?? '' } }
+      : { ...withFiles, status: 'open' };
+  });
+
+  // @doppel:req R42,R47 -- handled marks apply to the colours: a handled high risk leaves the red count and the fill
+  const impact = {
+    indirect: analysis.impacted
+      .filter((i) => i.how === 'indirect')
+      .map((i) => ({ id: i.block, via: Array.isArray(i.evidence) ? i.evidence : [] })),
+  };
+  const colours = colourBlocks(model, analysis.risks, impact, new Set(marks.keys()));
+
+  let diff = diffModels(null, null);
+  if (analysis.firstModel?.version != null && analysis.firstModel.version !== current?.version) {
+    try {
+      const first = await reader.readModel(analysis.projectKey, { version: analysis.firstModel.version });
+      diff = diffModels(first?.model ?? null, model);
+    } catch { /* the comparison is lost, the panel still shows the risks */ }
+  }
+  const changedBlocks = [...diff.blocks.added.map((b) => b.id), ...diff.blocks.changed.map((b) => b.id)];
+
+  const direct = analysis.impacted.find((i) => i.how === 'direct');
+  const viewId = (model.blocks ?? []).find((b) => b.id === direct?.block)?.view ?? analysis.model?.viewId ?? model.views?.[0]?.id ?? null;
+  const viewDef = (model.views ?? []).find((v) => v.id === viewId) ?? null;
+  let image = null;
+  if (viewDef) {
+    try {
+      const page = await reader.readViewSvg(analysis.projectKey, viewDef);
+      if (page) image = overlayDiagram({ svg: page.svg, risks: analysis.risks, handled: [...marks.keys()], changedBlocks });
+    } catch { image = null; }
+  }
+
+  return {
+    status: 'ok',
+    issueKey: analysis.issueKey,
+    headline: headlineOf(analysis, risks),
+    view: viewDef ? { id: viewDef.id, title: viewDef.title ?? viewDef.id, image } : null,
+    freshness: freshnessLine(model, viewId),
+    impacted: analysis.impacted.map((i) => ({ block: i.block, name: names.get(i.block) ?? i.block, how: i.how, via: i.via })),
+    unknownLabels: analysis.unknownLabels ?? [],
+    risks,
+    skipped: analysis.skipped ?? [],
+    diff,
+    colours,
+    packs: analysis.packs ?? [],
+  };
+}
+
+// @doppel:req R47 -- get-cr-risks(issueKey) returns the panel JSON, read-only: nothing is written to Jira and no handled mark changes
+/**
+ * The action behind `get-cr-risks` and the MCP tool `analyze_change_request`.
+ * Without an architecture or with an invalid model it returns { status, issueKey, message, headline, risks: [] }.
+ */
+export async function getCrRisks(issueKey, deps = {}) {
+  const analysis = await analyzeChangeRequest(issueKey, deps);
+  if (analysis.status !== 'ok') {
+    return { status: analysis.status, issueKey: analysis.issueKey, message: analysis.message, headline: analysis.message, risks: [] };
+  }
+  return buildPanel(analysis, deps);
 }
 
 // @doppel:end block=context-actions

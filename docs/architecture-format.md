@@ -1,4 +1,4 @@
-﻿# Architecture exchange format
+# Architecture exchange format
 
 Phase Advisor reads the architecture of a system from one documented format. It does not care
 which tool produced it. Doppelgeist writes this format on approval; a C4/Structurizr or draw.io
@@ -46,7 +46,7 @@ the freshness line).
 | `tests` | string[] | no | Test files |
 | `box` | `{ x, y, w, h }` | no | Position in the view's SVG; needed only by the clickable renderer |
 
-**Edge**: `from` and `to` (block ids), `verb` (what flows, for example `unlock request Â· HTTPS`),
+**Edge**: `from` and `to` (block ids), `verb` (what flows, for example `unlock request · HTTPS`),
 `view` (where it is drawn).
 
 **Context**: `id` (block id), `view` (where it appears), `from` (view it belongs to).
@@ -73,12 +73,12 @@ missing field is **skipped** and listed as skipped. It is never reported as a ri
 | Block | `trustZone` | string | security: for example `public`, `internal`, `partner` |
 
 Without these fields, a pack falls back to what version 1 holds: the edge verb (for example
-`Â· HTTP` at the end of the verb) and the block role.
+`· HTTP` at the end of the verb) and the block role.
 
 ## SVG convention
 
 - One SVG per view, named in `views[].svg`.
-- Each block is drawn as one group: `<g data-block="<block id>"> â€¦ </g>`. The id is the block id
+- Each block is drawn as one group: `<g data-block="<block id>"> … </g>`. The id is the block id
   from `model.json`.
 - Labels are plain text (`<text>`), so they can be read and searched.
 - No scripts, no `foreignObject`, no event attributes (`on*`) and no external references. Phase
@@ -134,10 +134,10 @@ Blocks one edge away from a mapped block count as indirectly touched.
     { "id": "status-page", "name": "Status page", "view": "bike-share", "type": "ui", "role": "external" }
   ],
   "edges": [
-    { "from": "rider-app", "to": "rental-api", "verb": "reserve, unlock Â· HTTPS" },
-    { "from": "rental-api", "to": "station-terminal", "verb": "unlock command Â· HTTP" },
-    { "from": "station-terminal", "to": "rental-api", "verb": "dock events, battery level Â· HTTP" },
-    { "from": "rental-api", "to": "status-page", "verb": "station status Â· HTTPS" }
+    { "from": "rider-app", "to": "rental-api", "verb": "reserve, unlock · HTTPS" },
+    { "from": "rental-api", "to": "station-terminal", "verb": "unlock command · HTTP" },
+    { "from": "station-terminal", "to": "rental-api", "verb": "dock events, battery level · HTTP" },
+    { "from": "rental-api", "to": "status-page", "verb": "station status · HTTPS" }
   ]
 }
 ```

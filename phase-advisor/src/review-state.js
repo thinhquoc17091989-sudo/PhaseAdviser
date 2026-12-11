@@ -1,0 +1,129 @@
+// @doppel:begin block=review-state req=R44 design=codegeist-phase-advisor/evidence/analysis
+
+export const MAX_VALUE_BYTES = 240 * 1024;
+// A character takes at most 4 UTF-8 bytes, so chunks of this many characters stay within the limit.
+const CHUNK_CHARS = MAX_VALUE_BYTES / 4;
+
+export const analysisKey = (issue) => `analysis:${issue}`;
+export const handledKey = (issue, risk) => `handled:${issue}:${risk}`;
+export const flaggedKey = (issue, transition) => `flagged:${issue}:${transition}`;
+export const transitionKey = (issue) => `transition:${issue}`;
+export const modelKey = (pageId, version) => `model:${pageId}:${version}`;
+export const impactKey = (hash) => `impact:${hash}`;
+const metaKey = (key) => `${key}:meta`;
+const chunkKey = (key, n) => `${key}:chunk:${n}`;
+
+const present = (v) => v !== undefined && v !== null;
+
+let defaultClient = null;
+// Lazy so tests (and code that injects a client) never load @forge/kvs.
+async function forgeKvs() {
+  if (!defaultClient) defaultClient = (await import('@forge/kvs')).kvs;
+  return defaultClient;
+}
+
+export function createReviewState({ kvs } = {}) {
+  const client = async () => kvs ?? forgeKvs();
+
+  // @doppel:req R44 -- a value above 240 KB is split into <key>:meta and <key>:chunk:<n>
+  async function removeChunks(db, key) {
+    const meta = await db.get(metaKey(key));
+    if (present(meta) && Number.isInteger(meta.chunks)) {
+      for (let n = 0; n < meta.chunks; n += 1) await db.delete(chunkKey(key, n));
+    }
+    if (present(meta)) await db.delete(metaKey(key));
+  }
+
+  async function put(key, value) {
+    const db = await client();
+    const json = JSON.stringify(value);
+    await removeChunks(db, key);
+    if (Buffer.byteLength(json, 'utf8') <= MAX_VALUE_BYTES) {
+      await db.set(key, value);
+      return;
+    }
+    const parts = [];
+    for (let i = 0; i < json.length; i += CHUNK_CHARS) parts.push(json.slice(i, i + CHUNK_CHARS));
+    for (let n = 0; n < parts.length; n += 1) await db.set(chunkKey(key, n), parts[n]);
+    await db.set(metaKey(key), { chunks: parts.length });
+    await db.delete(key);
+  }
+
+  async function get(key) {
+    const db = await client();
+    const meta = await db.get(metaKey(key));
+    if (present(meta) && Number.isInteger(meta.chunks)) {
+      let json = '';
+      for (let n = 0; n < meta.chunks; n += 1) {
+        const part = await db.get(chunkKey(key, n));
+        if (typeof part !== 'string') return null;
+        json += part;
+      }
+      try {
+        return JSON.parse(json);
+      } catch {
+        return null;
+      }
+    }
+    const raw = await db.get(key);
+    return present(raw) ? raw : null;
+  }
+
+  async function remove(key) {
+    const db = await client();
+    await removeChunks(db, key);
+    await db.delete(key);
+  }
+
+  return {
+    // @doppel:req R44 -- analysis per Change_Request: model page id, version, commit, impacted blocks, risks
+    saveAnalysis: (issue, analysis) => put(analysisKey(issue), analysis),
+    getAnalysis: (issue) => get(analysisKey(issue)),
+
+    // @doppel:req R44 -- handled mark per Change_Request and risk: who, when, note, evidence
+    async markHandled(issue, risk, { by, at = Date.now(), note = '', evidence = null } = {}) {
+      const mark = { by, at, note, evidence };
+      await put(handledKey(issue, risk), mark);
+      return mark;
+    },
+    getHandled: (issue, risk) => get(handledKey(issue, risk)),
+    clearHandled: (issue, risk) => remove(handledKey(issue, risk)),
+
+    // @doppel:req R44 -- open-risk count = risks without a handled mark
+    async openRiskCount(issue) {
+      const analysis = await get(analysisKey(issue));
+      const risks = Array.isArray(analysis?.risks) ? analysis.risks : [];
+      let open = 0;
+      for (const risk of risks) {
+        if (!present(await get(handledKey(issue, risk.id)))) open += 1;
+      }
+      return open;
+    },
+
+    // @doppel:req R44 -- flag marker per Change_Request and transition
+    setFlagged: (issue, transition, marker = { at: Date.now() }) => put(flaggedKey(issue, transition), marker),
+    getFlagged: (issue, transition) => get(flaggedKey(issue, transition)),
+
+    // @doppel:req R44 -- the last transition into review per Change_Request
+    setTransition: (issue, transition) => put(transitionKey(issue), transition),
+    getTransition: (issue) => get(transitionKey(issue)),
+
+    // @doppel:req R44 -- model cache by page id and version
+    saveModel: (pageId, version, model) => put(modelKey(pageId, version), model),
+    getModel: (pageId, version) => get(modelKey(pageId, version)),
+
+    // @doppel:req R44 -- the cache shape model-reader expects; a miss is undefined
+    cache: {
+      get: async (pageId, version) => (await get(modelKey(pageId, version))) ?? undefined,
+      set: (pageId, version, value) => put(modelKey(pageId, version), value),
+    },
+
+    // @doppel:req R44 -- the cache shape impact-mapper expects: keyed by the CR content hash, a miss is undefined
+    hashCache: {
+      get: async (hash) => (await get(impactKey(hash))) ?? undefined,
+      set: (hash, value) => put(impactKey(hash), value),
+    },
+  };
+}
+
+// @doppel:end block=review-state

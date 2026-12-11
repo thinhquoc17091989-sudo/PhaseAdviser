@@ -1,0 +1,42 @@
+{
+  "pack": "impact",
+  "title": "Impact",
+  "rules": [
+    {
+      "id": "IMP-1",
+      "pack": "impact",
+      "title": "Neighbours of a changed block",
+      "check": "neighbours",
+      "params": { "scope": "direct" },
+      "needs": ["edges"],
+      "tags": [],
+      "severity": "low",
+      "focus": "{block} changes and its neighbours exchange data with it.",
+      "checks": ["Check whether each neighbour of {block} still works with the changed behaviour.", "Check the labels of the links to and from {block}."]
+    },
+    {
+      "id": "IMP-2",
+      "pack": "impact",
+      "title": "Data shared with other blocks",
+      "check": "sharedData",
+      "params": { "scope": "direct" },
+      "needs": ["edges", "block.type or edge.data"],
+      "tags": [],
+      "severity": "medium",
+      "focus": "{block} changes and the data it holds or passes is used by other blocks.",
+      "checks": ["Check whether the other blocks that use the data of {block} still get what they expect.", "Check whether the change alters a stored or passed value the other blocks read."]
+    },
+    {
+      "id": "IMP-3",
+      "pack": "impact",
+      "title": "Requirements the changed block carries",
+      "check": "carriedRequirements",
+      "params": { "scope": "direct" },
+      "needs": ["block.requirements"],
+      "tags": [],
+      "severity": "medium",
+      "focus": "{block} carries requirements that the change request does not name.",
+      "checks": ["Check whether the change keeps the other requirements of {block} true.", "Check whether the requirements of {block} that the request does not name need a new test."]
+    }
+  ]
+}

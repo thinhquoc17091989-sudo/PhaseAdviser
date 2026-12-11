@@ -1,0 +1,76 @@
+import { getCrRisks as defaultGetCrRisks } from './context.js';
+import { createReviewState } from './review-state.js';
+
+// @doppel:begin block=issue-panel req=R35,R43 design=codegeist-phase-advisor/evidence/analysis
+
+const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
+const MAX_NOTE = 2000;
+
+const fail = (error) => ({ ok: false, error });
+
+// The issue comes from the Forge context (trusted); the payload is only a fallback for tests.
+function issueKeyOf(req) {
+  const k = req?.context?.extension?.issue?.key ?? req?.payload?.issueKey;
+  return typeof k === 'string' && ISSUE_KEY.test(k.trim()) ? k.trim() : null;
+}
+
+/** Jira and Confluence as the viewing user. `@forge/api` is loaded on first use, so tests never need it. */
+export function createViewerClient() {
+  const call = (product) => async (path, init) => {
+    const { default: api, assumeTrustedRoute } = await import('@forge/api');
+    const as = api.asUser();
+    return (product === 'jira' ? as.requestJira : as.requestConfluence)(assumeTrustedRoute(path), init);
+  };
+  return { jira: call('jira'), confluence: call('confluence') };
+}
+
+/**
+ * Resolver functions behind the issue panel. Content is read as the viewing user (`client`);
+ * the only write is the handled mark in Forge storage.
+ */
+export function createIssuePanelResolvers({
+  client = createViewerClient(),
+  reviewState = createReviewState(),
+  getCrRisks = defaultGetCrRisks,
+  llm,
+  reasonerEnabled = false,
+  now = () => Date.now(),
+} = {}) {
+  return {
+    // @doppel:req R43 -- run or read the analysis as the viewing user; the panel JSON carries the overlay data URI in view.image
+    async getPanel(req) {
+      const issueKey = issueKeyOf(req);
+      if (!issueKey) return fail('No valid Jira issue in this context.');
+      try {
+        const panel = await getCrRisks(issueKey, { client, reviewState, llm, reasonerEnabled, now });
+        return { ok: true, issueKey, panel };
+      } catch (e) {
+        return fail(e?.message ?? 'The panel could not be loaded.');
+      }
+    },
+
+    // @doppel:req R43,R44 -- store who marked the risk handled, when, the note and the evidence
+    async markHandled(req) {
+      const issueKey = issueKeyOf(req);
+      if (!issueKey) return fail('No valid Jira issue in this context.');
+      const by = req?.context?.accountId;
+      if (typeof by !== 'string' || !by) return fail('The viewing user is unknown.');
+      const { riskId, note = '', evidence = null } = req?.payload ?? {};
+      if (typeof riskId !== 'string' || !riskId) return fail('A risk id is required.');
+      if (typeof note !== 'string' || note.length > MAX_NOTE) return fail(`The note must be text of up to ${MAX_NOTE} characters.`);
+      if (evidence !== null && typeof evidence !== 'string' && (typeof evidence !== 'object' || Array.isArray(evidence))) {
+        return fail('The evidence must be text or an object.');
+      }
+      try {
+        const analysis = await reviewState.getAnalysis(issueKey);
+        if (!(analysis?.risks ?? []).some((r) => r.id === riskId)) return fail('This risk is not in the analysis of the change request.');
+        const mark = await reviewState.markHandled(issueKey, riskId, { by, at: now(), note: note.trim(), evidence });
+        return { ok: true, issueKey, riskId, mark };
+      } catch (e) {
+        return fail(e?.message ?? 'The mark could not be saved.');
+      }
+    },
+  };
+}
+
+// @doppel:end block=issue-panel

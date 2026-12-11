@@ -5,6 +5,8 @@ import { createCoordinator } from './coordinator.js';
 import { createPublisher } from './publisher.js';
 import { createRunLedger } from './ledger.js';
 import { createSettingsResolvers } from './settings-resolvers.js';
+import { createChangeFlagResolvers } from './change-flag-resolvers.js';
+import { createIssuePanelResolvers } from './issue-panel-resolvers.js';
 import { createProfileStore } from './profile-store.js';
 import { readStoredScan, refreshStyle, resolveEffective, depthContext } from './profile.js';
 import { inferPhase } from './phase.js';
@@ -175,7 +177,21 @@ export const analysisConsumer = (event) => real().coordinator.handle(event?.body
 const Resolver = typeof resolverModule.default === 'function' ? resolverModule.default : resolverModule.default.default;
 const resolver = new Resolver();
 const settings = () => createSettingsResolvers({ client: real().client });
-for (const name of ['getSettings', 'saveSettings', 'getSetupView', 'saveSetup']) {
+for (const name of ['getSettings', 'saveSettings', 'getPackSettings', 'savePackSettings', 'getSetupView', 'saveSetup']) {
   resolver.define(name, (req) => settings()[name](req));
 }
 export const settingsResolver = resolver.getDefinitions();
+
+// ---------------------------------------------------------------- change flag resolver
+
+const flagResolver = new Resolver();
+flagResolver.define('checkFlag', (req) => createChangeFlagResolvers().checkFlag(req));
+export const changeFlagResolver = flagResolver.getDefinitions();
+
+// ---------------------------------------------------------------- issue panel resolver
+
+const panelResolver = new Resolver();
+for (const name of ['getPanel', 'markHandled']) {
+  panelResolver.define(name, (req) => createIssuePanelResolvers()[name](req));
+}
+export const issuePanelResolver = panelResolver.getDefinitions();

@@ -73,12 +73,6 @@ Logic worth keeping (all unit-tested):
 5. In the app folder: `npm install`, `forge register` (only if the app is not yet registered to this account), `forge lint`, `forge deploy -e development`, `forge install --demo-site`.
 6. Test in Rovo Chat on a real issue: "What should I watch out for on this issue?"
 
-## Open questions
-
-- May the entry be built on a company laptop and submitted as the entrant's own work? The rules require the entrant to solely own it; check employer IP terms first.
-- If the Atlassian account is tied to an employer email with single sign-on, the API token may not be creatable off the company network. A personal Atlassian account avoids this (needs a new `forge register` and dev site).
-- The Teamwork Graph API surface to use from Forge is still to be checked in the Forge documentation.
-
 ## Useful links
 
 - Hackathon: https://codegeist2026.devpost.com

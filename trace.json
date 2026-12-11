@@ -2,12 +2,9 @@
   "advisor-agent": {
     "id": "advisor-agent",
     "req": [
-      "R1",
       "R2",
-      "R3",
-      "R9",
-      "R11",
-      "R18"
+      "R18",
+      "R47"
     ],
     "codePath": "phase-advisor/src/agent-actions.js",
     "testPath": "phase-advisor/test/agent-actions.test.js",
@@ -15,7 +12,35 @@
       "phase-advisor/src/agent-actions.js",
       "phase-advisor/test/agent-actions.test.js"
     ],
-    "hash": "4dd91383"
+    "hash": "1efcbbd9"
+  },
+  "architecture-diff": {
+    "id": "architecture-diff",
+    "req": [
+      "R45"
+    ],
+    "codePath": "phase-advisor/src/architecture-diff.js",
+    "testPath": "phase-advisor/test/architecture-diff.test.js",
+    "files": [
+      "phase-advisor/src/architecture-diff.js",
+      "phase-advisor/test/architecture-diff.test.js"
+    ],
+    "hash": "7de139cd"
+  },
+  "change-flag": {
+    "id": "change-flag",
+    "req": [
+      "R15",
+      "R46"
+    ],
+    "codePath": "phase-advisor/src/change-flag-resolvers.js",
+    "testPath": "phase-advisor/test/change-flag.test.js",
+    "files": [
+      "phase-advisor/src/change-flag-resolvers.js",
+      "phase-advisor/src/change-flag.jsx",
+      "phase-advisor/test/change-flag.test.js"
+    ],
+    "hash": "83b67bb7"
   },
   "cli": {
     "id": "cli",
@@ -74,26 +99,25 @@
   "context-actions": {
     "id": "context-actions",
     "req": [
-      "R1",
       "R2",
-      "R3",
-      "R4",
-      "R13",
-      "R20"
+      "R5",
+      "R35",
+      "R47"
     ],
     "codePath": "phase-advisor/src/context.js",
-    "testPath": "phase-advisor/test/context.property.test.js",
+    "testPath": "phase-advisor/test/context-actions.test.js",
     "files": [
       "phase-advisor/src/context.js",
       "phase-advisor/src/phase.js",
       "phase-advisor/src/query.js",
       "phase-advisor/src/rank.js",
+      "phase-advisor/test/context-actions.test.js",
       "phase-advisor/test/context.property.test.js",
       "phase-advisor/test/context.test.js",
       "phase-advisor/test/logic.test.js",
       "phase-advisor/test/phase.property.test.js"
     ],
-    "hash": "73c7ada6"
+    "hash": "67c382d6"
   },
   "coordinator": {
     "id": "coordinator",
@@ -115,7 +139,6 @@
   "delivery": {
     "id": "delivery",
     "req": [
-      "R9",
       "R13"
     ],
     "codePath": "src/delivery.ts",
@@ -123,12 +146,11 @@
     "files": [
       "phase-advisor/test/specialists.test.js"
     ],
-    "hash": "f054c633"
+    "hash": "53044bb4"
   },
   "dependencies": {
     "id": "dependencies",
     "req": [
-      "R9",
       "R13"
     ],
     "codePath": "src/dependencies.ts",
@@ -136,7 +158,7 @@
     "files": [
       "phase-advisor/test/specialists.test.js"
     ],
-    "hash": "cde76981"
+    "hash": "b0631c02"
   },
   "depth-scorer": {
     "id": "depth-scorer",
@@ -157,13 +179,25 @@
     ],
     "hash": "37a704a8"
   },
+  "diagram-overlay": {
+    "id": "diagram-overlay",
+    "req": [
+      "R42"
+    ],
+    "codePath": "phase-advisor/src/diagram-overlay.js",
+    "testPath": "phase-advisor/test/diagram-overlay.test.js",
+    "files": [
+      "phase-advisor/src/diagram-overlay.js",
+      "phase-advisor/test/diagram-overlay.test.js"
+    ],
+    "hash": "80fbe439"
+  },
   "event-intake": {
     "id": "event-intake",
     "req": [
       "R12",
       "R15",
-      "R17",
-      "R25"
+      "R46"
     ],
     "codePath": "phase-advisor/src/intake.js",
     "testPath": "phase-advisor/test/intake.property.test.js",
@@ -172,7 +206,7 @@
       "phase-advisor/test/intake.property.test.js",
       "phase-advisor/test/intake.test.js"
     ],
-    "hash": "63587df2"
+    "hash": "ef442df1"
   },
   "expected-results": {
     "id": "expected-results",
@@ -204,6 +238,34 @@
       "test/graph-checker.test.js"
     ],
     "hash": "05ed5f3d"
+  },
+  "impact-mapper": {
+    "id": "impact-mapper",
+    "req": [
+      "R39"
+    ],
+    "codePath": "phase-advisor/src/impact-mapper.js",
+    "testPath": "phase-advisor/test/impact-mapper.test.js",
+    "files": [
+      "phase-advisor/src/impact-mapper.js",
+      "phase-advisor/test/impact-mapper.test.js"
+    ],
+    "hash": "2ec98a7d"
+  },
+  "issue-panel": {
+    "id": "issue-panel",
+    "req": [
+      "R35",
+      "R43"
+    ],
+    "codePath": "phase-advisor/src/issue-panel-resolvers.js",
+    "testPath": "phase-advisor/test/issue-panel.test.js",
+    "files": [
+      "phase-advisor/src/issue-panel-resolvers.js",
+      "phase-advisor/src/issue-panel.jsx",
+      "phase-advisor/test/issue-panel.test.js"
+    ],
+    "hash": "cea8abeb"
   },
   "jira-seeder": {
     "id": "jira-seeder",
@@ -277,7 +339,7 @@
     "id": "mcp-module",
     "req": [
       "R5",
-      "R6"
+      "R47"
     ],
     "codePath": "phase-advisor/src/index.js",
     "testPath": "phase-advisor/test/index.test.js",
@@ -285,7 +347,22 @@
       "phase-advisor/src/index.js",
       "phase-advisor/test/index.test.js"
     ],
-    "hash": "4702aedb"
+    "hash": "3cfdf93e"
+  },
+  "model-reader": {
+    "id": "model-reader",
+    "req": [
+      "R38",
+      "R45",
+      "R50"
+    ],
+    "codePath": "phase-advisor/src/model-reader.js",
+    "testPath": "phase-advisor/test/model-reader.test.js",
+    "files": [
+      "phase-advisor/src/model-reader.js",
+      "phase-advisor/test/model-reader.test.js"
+    ],
+    "hash": "1e012ac3"
   },
   "object-checker": {
     "id": "object-checker",
@@ -433,6 +510,47 @@
     ],
     "hash": "921f3b50"
   },
+  "review-state": {
+    "id": "review-state",
+    "req": [
+      "R44"
+    ],
+    "codePath": "phase-advisor/src/review-state.js",
+    "testPath": "phase-advisor/test/review-state.test.js",
+    "files": [
+      "phase-advisor/src/review-state.js",
+      "phase-advisor/test/review-state.test.js"
+    ],
+    "hash": "2ac60e03"
+  },
+  "risk-reasoner": {
+    "id": "risk-reasoner",
+    "req": [
+      "R41"
+    ],
+    "codePath": "phase-advisor/src/risk-reasoner.js",
+    "testPath": "phase-advisor/test/risk-reasoner.test.js",
+    "files": [
+      "phase-advisor/src/risk-reasoner.js",
+      "phase-advisor/test/risk-reasoner.test.js"
+    ],
+    "hash": "30da66a9"
+  },
+  "rule-engine": {
+    "id": "rule-engine",
+    "req": [
+      "R40",
+      "R51"
+    ],
+    "codePath": "phase-advisor/src/rule-engine.js",
+    "testPath": "phase-advisor/test/bike-acceptance.test.js",
+    "files": [
+      "phase-advisor/src/rule-engine.js",
+      "phase-advisor/test/bike-acceptance.test.js",
+      "phase-advisor/test/rule-engine.test.js"
+    ],
+    "hash": "a22f2c8e"
+  },
   "run-ledger": {
     "id": "run-ledger",
     "req": [
@@ -491,16 +609,14 @@
     "id": "safety",
     "req": [
       "R3",
-      "R9",
-      "R13",
-      "R19"
+      "R13"
     ],
     "codePath": "src/safety.ts",
     "testPath": "phase-advisor/test/specialists.test.js",
     "files": [
       "phase-advisor/test/specialists.test.js"
     ],
-    "hash": "e32deea0"
+    "hash": "6fec7aad"
   },
   "scenario-files": {
     "id": "scenario-files",
@@ -556,33 +672,31 @@
   "settings-page": {
     "id": "settings-page",
     "req": [
-      "R15",
-      "R23",
-      "R25"
+      "R51"
     ],
     "codePath": "phase-advisor/src/settings-page.jsx",
-    "testPath": "phase-advisor/test/settings-resolvers.test.js",
+    "testPath": "phase-advisor/test/settings-page-packs.test.js",
     "files": [
       "phase-advisor/src/settings-page.jsx",
       "phase-advisor/src/settings-resolvers.js",
+      "phase-advisor/test/settings-page-packs.test.js",
       "phase-advisor/test/settings-resolvers.test.js"
     ],
-    "hash": "41d486e6"
+    "hash": "8bd90d38"
   },
   "settings-store": {
     "id": "settings-store",
     "req": [
-      "R15",
-      "R16",
-      "R25"
+      "R51"
     ],
     "codePath": "phase-advisor/src/settings.js",
     "testPath": "phase-advisor/test/ledger.test.js",
     "files": [
       "phase-advisor/src/settings.js",
-      "phase-advisor/test/ledger.test.js"
+      "phase-advisor/test/ledger.test.js",
+      "phase-advisor/test/settings-packs.test.js"
     ],
-    "hash": "3a9b71e0"
+    "hash": "4b64c916"
   },
   "specialist-panel": {
     "id": "specialist-panel",
@@ -618,7 +732,6 @@
   "testing": {
     "id": "testing",
     "req": [
-      "R9",
       "R13"
     ],
     "codePath": "src/testing.ts",
@@ -626,12 +739,11 @@
     "files": [
       "phase-advisor/test/specialists.test.js"
     ],
-    "hash": "048cd40d"
+    "hash": "38e25dfe"
   },
   "traceability": {
     "id": "traceability",
     "req": [
-      "R9",
       "R13"
     ],
     "codePath": "src/traceability.ts",
@@ -639,7 +751,7 @@
     "files": [
       "phase-advisor/test/specialists.test.js"
     ],
-    "hash": "aa0d03d7"
+    "hash": "975893e8"
   },
   "transition-driver": {
     "id": "transition-driver",

@@ -71,4 +71,17 @@ test('skill and agent prompt carry the required rules', () => {
   assert.match(skill, /setup prompt/);
   assert.match(skill, /Never state a generic check as a fact/);
 });
+
+// @doppel:req R47 -- the agent explains CR risks from get-cr-risks, STRIDE only for security, advice only
+test('skill and agent prompt explain get-cr-risks results as advice', () => {
+  const skill = readFileSync(new URL('../skills/phase-advice/SKILL.md', import.meta.url), 'utf8');
+  const prompt = readFileSync(new URL('../src/agent-prompt.md', import.meta.url), 'utf8');
+  for (const text of [skill, prompt]) {
+    assert.match(text, /get-cr-risks/);
+    assert.match(text, /touched blocks/);
+    assert.match(text, /pack, rule, tags, citations and checks/);
+    assert.match(text, /STRIDE only for/i);
+    assert.match(text, /never (claim|say)[^.]*(enforce|compliance)/i);
+  }
+});
 // @doppel:end block=advisor-agent

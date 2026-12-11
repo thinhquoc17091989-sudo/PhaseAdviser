@@ -134,6 +134,16 @@ Style detection (expected style per project) tests Requirement 21. Requirements 
 
 The expected finding, phase and depth of each case are in `test-env/expected-results.json`, built by `seed`.
 
+## Follow-up: align expected results with the current Phase Advisor
+
+The expected results in `test-env/expected-results.json` and the scenario files still describe the earlier Phase Advisor design. They must move to:
+
+- **The BIKE project.** The expected findings are to be recorded against the BIKE project instead of the five style projects (PAS, PAK, PAV, PAH, PAA).
+- **The `block:` labels.** Issues carry `block:` labels that tie them to architecture blocks, and the expected findings must cite them.
+- **The pack risks.** The expected findings must match the risks from the pack, not the earlier planted-problem list.
+
+This is a change to the spec `phase-advisor-test-env`, not to `codegeist-phase-advisor`. Until it is made, treat the planted-problem table and the expected results below as out of date.
+
 ## Limitations
 
 - **No back-dating.** `twg` cannot set created or resolved dates. Aging uses an old due date. Values that cannot be back-dated are recorded as limitations in `expected-results.json` and the report.

@@ -1,9 +1,10 @@
 import { LIFECYCLE_PHASES, STYLE_PROFILES } from './lifecycle.js';
-import { createSettingsStore } from './settings.js';
+import { createSettingsStore, validatePackSettings } from './settings.js';
+import { CORE_PACKS } from './rule-engine.js';
 import { createProfileStore } from './profile-store.js';
 import { getSetupView as buildSetupView } from './profile.js';
 
-// @doppel:begin block=settings-page req=R15,R23,R25 design=codegeist-phase-advisor/auto-advice
+// @doppel:begin block=settings-page req=R15,R23,R25,R51 design=codegeist-phase-advisor/evidence
 
 const SPECIALIST_IDS = [
   'safety-compliance',
@@ -125,6 +126,30 @@ export function createSettingsResolvers({
         return { ok: true, projectKey, settings };
       } catch (e) {
         return fail(e?.message ?? 'Settings could not be saved.');
+      }
+    },
+
+    // @doppel:req R51 -- the project's packs: core packs always on, security and custom packs as stored
+    async getPackSettings(req) {
+      const projectKey = projectKeyOf(req);
+      if (!projectKey) return fail('No valid Jira project in this context.');
+      const packs = await settingsStore.getPackSettings(projectKey);
+      return { ok: true, projectKey, corePacks: CORE_PACKS, packs };
+    },
+
+    // @doppel:req R51 -- save the security switch and custom packs; an invalid custom pack is rejected with its first invalid field
+    async savePackSettings(req) {
+      const projectKey = projectKeyOf(req);
+      if (!projectKey) return fail('No valid Jira project in this context.');
+      const input = req?.payload?.packs;
+      if (!isObj(input)) return fail('Pack settings must be an object.');
+      const err = validatePackSettings({ security: input.security, custom: input.custom });
+      if (err) return fail(err);
+      try {
+        const packs = await settingsStore.savePackSettings(projectKey, { security: input.security, custom: input.custom });
+        return { ok: true, projectKey, corePacks: CORE_PACKS, packs };
+      } catch (e) {
+        return fail(e?.message ?? 'Pack settings could not be saved.');
       }
     },
 

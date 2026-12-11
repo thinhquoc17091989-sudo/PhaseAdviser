@@ -10,7 +10,7 @@ const ok = (body) => ({ ok: true, status: 200, json: async () => body });
 test('every function handler named in the manifest is exported', async () => {
   const manifest = readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
   const names = [...manifest.matchAll(/handler: (\w[\w-]*)\.(\w+)/g)];
-  assert.ok(names.length >= 12);
+  assert.ok(names.length >= 11);
   for (const [, file, fn] of names) {
     const mod = file === 'handlers' ? handlers : await import(`../src/${file}.js`);
     assert.ok(mod[fn] !== undefined, `${file}.${fn} is exported`);

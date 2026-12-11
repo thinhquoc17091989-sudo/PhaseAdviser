@@ -1,0 +1,818 @@
+{
+  "schemaVersion": 1,
+  "project": "22r-bike-share-js",
+  "views": [
+    {
+      "id": "bike-share",
+      "parent": null,
+      "title": "bike-share",
+      "svg": "bike-share.svg",
+      "labels": "text",
+      "theme": "light",
+      "approved": {
+        "commit": "022b69b3f2190e050c0362df8dfe168df8f2880d",
+        "at": "2026-12-03T23:41:21.241Z",
+        "by": "Thinh Lam"
+      }
+    },
+    {
+      "id": "bike-share/riding",
+      "parent": "bike-share",
+      "title": "Riding",
+      "svg": "bike-share/riding.svg",
+      "labels": "text",
+      "theme": "light",
+      "approved": {
+        "commit": "022b69b3f2190e050c0362df8dfe168df8f2880d",
+        "at": "2026-12-03T23:41:21.370Z",
+        "by": "Thinh Lam"
+      }
+    }
+  ],
+  "blocks": [
+    {
+      "id": "billing",
+      "name": "Billing",
+      "view": "bike-share/riding",
+      "type": "component",
+      "stereotype": "component",
+      "role": "internal",
+      "detail": null,
+      "runsOn": [
+        "app"
+      ],
+      "requirements": [
+        {
+          "id": "R5",
+          "text": "A ride's first 30 minutes are included, then 0.15 EUR per started minute, capped at 12 EUR per member per day."
+        },
+        {
+          "id": "R6",
+          "text": "A member has an account with a payment card; a ride is charged when it ends."
+        }
+      ],
+      "code": [
+        "src/billing.js"
+      ],
+      "tests": [
+        "test/billing.test.js"
+      ],
+      "box": {
+        "x": 150,
+        "y": 364,
+        "w": 170,
+        "h": 88
+      },
+      "external": false
+    },
+    {
+      "id": "dock-network",
+      "name": "Dock network",
+      "view": "bike-share",
+      "type": "component",
+      "stereotype": "component",
+      "role": "internal",
+      "detail": "bike-share/dock-network.state",
+      "runsOn": [],
+      "requirements": [
+        {
+          "id": "R1",
+          "text": "The city has 40 docks; a dock holds up to 20 bikes in slots; about 600 bikes in total."
+        },
+        {
+          "id": "R11",
+          "text": "A technician sees the list of slots and bikes reported broken and can mark each one fixed."
+        },
+        {
+          "id": "R2",
+          "text": "Each slot's lock is free, holding a bike, or out of order. A slot that fails to lock three times is taken out of order until a technician resets it."
+        },
+        {
+          "id": "R4",
+          "text": "A member returns a bike at any dock that has a free slot."
+        },
+        {
+          "id": "R7",
+          "text": "Operators see each dock's free slots and bikes on a status web page (public/index.html with its own stylesheet)."
+        }
+      ],
+      "code": [
+        "src/dock-network.js"
+      ],
+      "tests": [
+        "test/dock-network.test.js"
+      ],
+      "box": {
+        "x": 905,
+        "y": 452,
+        "w": 170,
+        "h": 88
+      },
+      "owner": "dock-team",
+      "trustZone": "internal",
+      "external": false
+    },
+    {
+      "id": "dock-terminals",
+      "name": "Dock terminals",
+      "view": "bike-share",
+      "type": "external",
+      "stereotype": "external",
+      "role": "external",
+      "detail": null,
+      "runsOn": [],
+      "requirements": [
+        {
+          "id": "R11",
+          "text": "A technician sees the list of slots and bikes reported broken and can mark each one fixed."
+        },
+        {
+          "id": "R3",
+          "text": "A member unlocks a bike at a dock with their card."
+        },
+        {
+          "id": "R4",
+          "text": "A member returns a bike at any dock that has a free slot."
+        }
+      ],
+      "code": [],
+      "tests": [],
+      "box": {
+        "x": 659,
+        "y": 12,
+        "w": 170,
+        "h": 88
+      },
+      "trustZone": "public",
+      "external": true
+    },
+    {
+      "id": "http-api",
+      "name": "HTTP API",
+      "view": "bike-share",
+      "type": "component",
+      "stereotype": "component",
+      "role": "internal",
+      "detail": null,
+      "runsOn": [],
+      "requirements": [
+        {
+          "id": "R11",
+          "text": "A technician sees the list of slots and bikes reported broken and can mark each one fixed."
+        },
+        {
+          "id": "R3",
+          "text": "A member unlocks a bike at a dock with their card."
+        },
+        {
+          "id": "R4",
+          "text": "A member returns a bike at any dock that has a free slot."
+        },
+        {
+          "id": "R7",
+          "text": "Operators see each dock's free slots and bikes on a status web page (public/index.html with its own stylesheet)."
+        },
+        {
+          "id": "R9",
+          "text": "Plain Node.js with ES modules, no framework, no database, state in memory; tests use node --test."
+        }
+      ],
+      "code": [
+        "src/http-api.js"
+      ],
+      "tests": [
+        "test/http-api.test.js"
+      ],
+      "box": {
+        "x": 481,
+        "y": 232,
+        "w": 170,
+        "h": 88
+      },
+      "owner": "api-team",
+      "trustZone": "internal",
+      "external": false,
+      "privileged": [
+        "slot reset",
+        "mark repair fixed"
+      ]
+    },
+    {
+      "id": "maintenance",
+      "name": "Maintenance",
+      "view": "bike-share",
+      "type": "component",
+      "stereotype": "component",
+      "role": "internal",
+      "detail": null,
+      "runsOn": [
+        "app"
+      ],
+      "requirements": [
+        {
+          "id": "R11",
+          "text": "A technician sees the list of slots and bikes reported broken and can mark each one fixed."
+        }
+      ],
+      "code": [
+        "src/maintenance.js"
+      ],
+      "tests": [
+        "test/maintenance.test.js"
+      ],
+      "box": {
+        "x": 438.5,
+        "y": 644,
+        "w": 170,
+        "h": 88
+      },
+      "owner": "service-team",
+      "trustZone": "internal",
+      "external": false
+    },
+    {
+      "id": "payment-gateway",
+      "name": "Payment gateway",
+      "view": "bike-share",
+      "type": "external",
+      "stereotype": "external",
+      "role": "external",
+      "detail": null,
+      "runsOn": [],
+      "requirements": [
+        {
+          "id": "R6",
+          "text": "A member has an account with a payment card; a ride is charged when it ends."
+        }
+      ],
+      "code": [],
+      "tests": [],
+      "box": {
+        "x": 86.5,
+        "y": 232,
+        "w": 170,
+        "h": 88
+      },
+      "trustZone": "partner",
+      "external": true
+    },
+    {
+      "id": "pricing",
+      "name": "Pricing",
+      "view": "bike-share/riding",
+      "type": "component",
+      "stereotype": "component",
+      "role": "internal",
+      "detail": null,
+      "runsOn": [
+        "app"
+      ],
+      "requirements": [
+        {
+          "id": "R5",
+          "text": "A ride's first 30 minutes are included, then 0.15 EUR per started minute, capped at 12 EUR per member per day."
+        }
+      ],
+      "code": [
+        "src/pricing.js"
+      ],
+      "tests": [
+        "test/pricing.test.js"
+      ],
+      "box": {
+        "x": 150,
+        "y": 522,
+        "w": 170,
+        "h": 88
+      },
+      "external": false
+    },
+    {
+      "id": "reservations",
+      "name": "Reservations",
+      "view": "bike-share/riding",
+      "type": "component",
+      "stereotype": "component",
+      "role": "internal",
+      "detail": null,
+      "runsOn": [
+        "app"
+      ],
+      "requirements": [
+        {
+          "id": "R10",
+          "text": "A member can reserve a bike at a dock for 10 minutes; other members cannot unlock a reserved bike, and an unused reservation expires."
+        }
+      ],
+      "code": [
+        "src/reservations.js"
+      ],
+      "tests": [
+        "test/reservations.test.js"
+      ],
+      "box": {
+        "x": 150,
+        "y": 206,
+        "w": 170,
+        "h": 88
+      },
+      "external": false
+    },
+    {
+      "id": "ride-service",
+      "name": "Ride service",
+      "view": "bike-share/riding",
+      "type": "component",
+      "stereotype": "component",
+      "role": "internal",
+      "detail": null,
+      "runsOn": [],
+      "requirements": [
+        {
+          "id": "R10",
+          "text": "A member can reserve a bike at a dock for 10 minutes; other members cannot unlock a reserved bike, and an unused reservation expires."
+        },
+        {
+          "id": "R3",
+          "text": "A member unlocks a bike at a dock with their card."
+        },
+        {
+          "id": "R4",
+          "text": "A member returns a bike at any dock that has a free slot."
+        },
+        {
+          "id": "R6",
+          "text": "A member has an account with a payment card; a ride is charged when it ends."
+        }
+      ],
+      "code": [
+        "src/ride-service.js"
+      ],
+      "tests": [
+        "test/ride-service.test.js"
+      ],
+      "box": {
+        "x": 252,
+        "y": 48,
+        "w": 170,
+        "h": 88
+      },
+      "external": false
+    },
+    {
+      "id": "riding",
+      "name": "Riding",
+      "view": "bike-share",
+      "type": "component",
+      "stereotype": "component",
+      "role": "internal",
+      "detail": "bike-share/riding",
+      "runsOn": [],
+      "requirements": [
+        {
+          "id": "R1",
+          "text": "The city has 40 docks; a dock holds up to 20 bikes in slots; about 600 bikes in total."
+        },
+        {
+          "id": "R10",
+          "text": "A member can reserve a bike at a dock for 10 minutes; other members cannot unlock a reserved bike, and an unused reservation expires."
+        },
+        {
+          "id": "R11",
+          "text": "A technician sees the list of slots and bikes reported broken and can mark each one fixed."
+        },
+        {
+          "id": "R2",
+          "text": "Each slot's lock is free, holding a bike, or out of order. A slot that fails to lock three times is taken out of order until a technician resets it."
+        },
+        {
+          "id": "R3",
+          "text": "A member unlocks a bike at a dock with their card."
+        },
+        {
+          "id": "R4",
+          "text": "A member returns a bike at any dock that has a free slot."
+        },
+        {
+          "id": "R5",
+          "text": "A ride's first 30 minutes are included, then 0.15 EUR per started minute, capped at 12 EUR per member per day."
+        },
+        {
+          "id": "R6",
+          "text": "A member has an account with a payment card; a ride is charged when it ends."
+        },
+        {
+          "id": "R7",
+          "text": "Operators see each dock's free slots and bikes on a status web page (public/index.html with its own stylesheet)."
+        }
+      ],
+      "code": [],
+      "tests": [],
+      "box": {
+        "x": 129,
+        "y": 452,
+        "w": 170,
+        "h": 88
+      },
+      "owner": "rental-team",
+      "trustZone": "internal",
+      "external": false
+    },
+    {
+      "id": "seed-cli",
+      "name": "Seed script",
+      "view": "bike-share/riding",
+      "type": "component",
+      "stereotype": "component",
+      "role": "internal",
+      "detail": null,
+      "runsOn": [],
+      "requirements": [
+        {
+          "id": "R1",
+          "text": "The city has 40 docks; a dock holds up to 20 bikes in slots; about 600 bikes in total."
+        },
+        {
+          "id": "R8",
+          "text": "A command-line script in bin/ seeds the docks for testing."
+        }
+      ],
+      "code": [
+        "src/seed-cli.js"
+      ],
+      "tests": [
+        "test/seed-cli.test.js"
+      ],
+      "box": {
+        "x": 48,
+        "y": 48,
+        "w": 170,
+        "h": 88
+      },
+      "external": false
+    },
+    {
+      "id": "status-page",
+      "name": "Status page",
+      "view": "bike-share",
+      "type": "ui",
+      "stereotype": "ui",
+      "role": "internal",
+      "detail": null,
+      "runsOn": [],
+      "requirements": [
+        {
+          "id": "R7",
+          "text": "Operators see each dock's free slots and bikes on a status web page (public/index.html with its own stylesheet)."
+        }
+      ],
+      "code": [
+        "public/status.js"
+      ],
+      "tests": [
+        "test/status-page.test.js"
+      ],
+      "box": {
+        "x": 438.5,
+        "y": 12,
+        "w": 170,
+        "h": 88
+      },
+      "owner": "web-team",
+      "trustZone": "public",
+      "external": false
+    },
+    {
+      "id": "technician-page",
+      "name": "Technician page",
+      "view": "bike-share",
+      "type": "ui",
+      "stereotype": "ui",
+      "role": "internal",
+      "detail": null,
+      "runsOn": [],
+      "requirements": [
+        {
+          "id": "R11",
+          "text": "A technician sees the list of slots and bikes reported broken and can mark each one fixed."
+        }
+      ],
+      "code": [
+        "public/maintenance.js"
+      ],
+      "tests": [
+        "test/technician-page.test.js"
+      ],
+      "box": {
+        "x": 699,
+        "y": 452,
+        "w": 170,
+        "h": 88
+      },
+      "owner": "web-team",
+      "trustZone": "public",
+      "external": false
+    }
+  ],
+  "contexts": [
+    {
+      "id": "dock-network",
+      "view": "bike-share/riding",
+      "from": "bike-share"
+    },
+    {
+      "id": "http-api",
+      "view": "bike-share/riding",
+      "from": "bike-share"
+    },
+    {
+      "id": "maintenance",
+      "view": "bike-share/riding",
+      "from": "bike-share"
+    },
+    {
+      "id": "payment-gateway",
+      "view": "bike-share/riding",
+      "from": "bike-share"
+    }
+  ],
+  "edges": [
+    {
+      "from": "billing",
+      "to": "payment-gateway",
+      "verb": "card charge · HTTPS",
+      "view": "bike-share/riding",
+      "drawn": "line"
+    },
+    {
+      "from": "billing",
+      "to": "pricing",
+      "verb": "duration, charged today",
+      "view": "bike-share/riding",
+      "drawn": "line"
+    },
+    {
+      "from": "dock-network",
+      "to": "http-api",
+      "verb": "docks, free slots, bikes",
+      "view": "bike-share/riding",
+      "drawn": "line"
+    },
+    {
+      "from": "dock-network",
+      "to": "reservations",
+      "verb": "bike in slot",
+      "view": "bike-share/riding",
+      "drawn": "line"
+    },
+    {
+      "from": "dock-network",
+      "to": "ride-service",
+      "verb": "slot outcome",
+      "view": "bike-share/riding",
+      "drawn": "line"
+    },
+    {
+      "from": "http-api",
+      "to": "dock-network",
+      "verb": "status query, slot reset",
+      "view": "bike-share/riding",
+      "drawn": "line"
+    },
+    {
+      "from": "http-api",
+      "to": "ride-service",
+      "verb": "unlock, return",
+      "view": "bike-share/riding",
+      "drawn": "line"
+    },
+    {
+      "from": "maintenance",
+      "to": "dock-network",
+      "verb": "slot reset when a slot is fixed",
+      "view": "bike-share/riding",
+      "drawn": "line"
+    },
+    {
+      "from": "pricing",
+      "to": "billing",
+      "verb": "amount due",
+      "view": "bike-share/riding",
+      "drawn": "line"
+    },
+    {
+      "from": "reservations",
+      "to": "billing",
+      "verb": "member check",
+      "view": "bike-share/riding",
+      "drawn": "line"
+    },
+    {
+      "from": "reservations",
+      "to": "dock-network",
+      "verb": "dock, slot, bike query",
+      "view": "bike-share/riding",
+      "drawn": "line"
+    },
+    {
+      "from": "reservations",
+      "to": "ride-service",
+      "verb": "reserved or not",
+      "view": "bike-share/riding",
+      "drawn": "line"
+    },
+    {
+      "from": "ride-service",
+      "to": "billing",
+      "verb": "ride ended, member, duration",
+      "view": "bike-share/riding",
+      "drawn": "line"
+    },
+    {
+      "from": "ride-service",
+      "to": "dock-network",
+      "verb": "take bike, put bike, lock attempt",
+      "view": "bike-share/riding",
+      "drawn": "line"
+    },
+    {
+      "from": "ride-service",
+      "to": "reservations",
+      "verb": "reserved-by-other check, cancel own reservation",
+      "view": "bike-share/riding",
+      "drawn": "line"
+    },
+    {
+      "from": "seed-cli",
+      "to": "dock-network",
+      "verb": "docks, slots, bikes",
+      "view": "bike-share/riding",
+      "drawn": "line"
+    },
+    {
+      "from": "dock-network",
+      "to": "http-api",
+      "verb": "docks, free slots, bikes",
+      "view": "bike-share",
+      "drawn": "line",
+      "data": [
+        "docks",
+        "free slots",
+        "bikes"
+      ],
+      "consumers": [
+        "status-page"
+      ]
+    },
+    {
+      "from": "dock-terminals",
+      "to": "http-api",
+      "verb": "card unlock, return, technician reset, broken report · HTTP",
+      "view": "bike-share",
+      "drawn": "line",
+      "data": [
+        "card unlock",
+        "return",
+        "technician reset"
+      ],
+      "auth": "none"
+    },
+    {
+      "from": "http-api",
+      "to": "dock-network",
+      "verb": "status query, slot reset",
+      "view": "bike-share",
+      "drawn": "line"
+    },
+    {
+      "from": "http-api",
+      "to": "maintenance",
+      "verb": "report broken, list, mark fixed",
+      "view": "bike-share",
+      "drawn": "line"
+    },
+    {
+      "from": "http-api",
+      "to": "riding",
+      "verb": "unlock, return, status query, slot reset",
+      "view": "bike-share",
+      "drawn": "line"
+    },
+    {
+      "from": "http-api",
+      "to": "status-page",
+      "verb": "dock status JSON",
+      "view": "bike-share",
+      "drawn": "line",
+      "data": [
+        "dock status"
+      ],
+      "auth": "none"
+    },
+    {
+      "from": "http-api",
+      "to": "technician-page",
+      "verb": "repair list JSON",
+      "view": "bike-share",
+      "drawn": "line"
+    },
+    {
+      "from": "maintenance",
+      "to": "http-api",
+      "verb": "open repair items",
+      "view": "bike-share",
+      "drawn": "line"
+    },
+    {
+      "from": "maintenance",
+      "to": "riding",
+      "verb": "slot reset when a slot is fixed",
+      "view": "bike-share",
+      "drawn": "line"
+    },
+    {
+      "from": "riding",
+      "to": "http-api",
+      "verb": "docks, free slots, bikes",
+      "view": "bike-share",
+      "drawn": "line"
+    },
+    {
+      "from": "riding",
+      "to": "payment-gateway",
+      "verb": "card charge · HTTPS",
+      "view": "bike-share",
+      "drawn": "line",
+      "data": [
+        "payment card"
+      ],
+      "auth": "token"
+    },
+    {
+      "from": "status-page",
+      "to": "http-api",
+      "verb": "status request · HTTP",
+      "view": "bike-share",
+      "drawn": "line",
+      "auth": "none"
+    },
+    {
+      "from": "technician-page",
+      "to": "http-api",
+      "verb": "list request, mark fixed · HTTP",
+      "view": "bike-share",
+      "drawn": "line",
+      "auth": "none"
+    }
+  ],
+  "platform": [
+    {
+      "id": "app",
+      "name": "Bike share server",
+      "kind": "runtime",
+      "tech": "Node.js, ES modules, node:http, node --test",
+      "runs": [
+        "billing",
+        "maintenance",
+        "pricing",
+        "reservations"
+      ]
+    },
+    {
+      "id": "browser",
+      "name": "Operator browser",
+      "kind": "client",
+      "tech": "HTML, CSS, plain JavaScript",
+      "runs": []
+    },
+    {
+      "id": "cli",
+      "name": "Seed script",
+      "kind": "runtime",
+      "tech": "Node.js, ES modules",
+      "runs": []
+    },
+    {
+      "id": "gateway",
+      "name": "Payment gateway",
+      "kind": "external",
+      "tech": "",
+      "runs": []
+    },
+    {
+      "id": "pc",
+      "name": "Runs on",
+      "kind": "runtime",
+      "tech": "Node.js process",
+      "runs": []
+    },
+    {
+      "id": "terminals",
+      "name": "Dock terminals",
+      "kind": "external",
+      "tech": "",
+      "runs": []
+    }
+  ],
+  "constraints": []
+}

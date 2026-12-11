@@ -1,4 +1,6 @@
-// @doppel:begin block=settings-store req=R15,R16,R25 design=codegeist-phase-advisor/auto-advice
+import { validateCustomPack } from './rule-engine.js';
+
+// @doppel:begin block=settings-store req=R15,R16,R25,R51 design=codegeist-phase-advisor/auto-advice
 
 export const SITE_SETTINGS_KEY = 'site-settings';
 export const settingsKey = (projectKey) => `project-settings:${projectKey}`;
@@ -54,6 +56,41 @@ export function withDefaults(partial) {
     : { ...DEFAULT_PROJECT_SETTINGS, agingThresholds: {} };
 }
 
+// @doppel:req R51 -- PackSettings { projectKey, security (default false), custom: [{ pack, rules, on }] }
+export const defaultPackSettings = (projectKey) => ({ projectKey, security: false, custom: [] });
+
+// @doppel:req R51 -- first error of a pack settings value, or null; custom packs are checked by RuleEngine
+export function validatePackSettings(s) {
+  if (!isObj(s)) return 'pack settings must be an object';
+  if (s.security !== undefined && typeof s.security !== 'boolean') return 'security must be a boolean';
+  if (s.custom === undefined) return null;
+  if (!Array.isArray(s.custom)) return 'custom must be an array';
+  const names = new Set();
+  for (let i = 0; i < s.custom.length; i++) {
+    const err = validateCustomPack(s.custom[i]);
+    if (err) return `custom[${i}]: ${err}`;
+    if (names.has(s.custom[i].pack)) return `custom[${i}]: pack "${s.custom[i].pack}" is used twice`;
+    names.add(s.custom[i].pack);
+  }
+  return null;
+}
+
+// @doppel:req R51 -- lenient read: a malformed stored value gives security off and no custom packs; invalid custom packs are dropped
+export function packSettingsFrom(projectKey, raw) {
+  const out = defaultPackSettings(projectKey);
+  if (!isObj(raw)) return out;
+  out.security = raw.security === true;
+  if (Array.isArray(raw.custom)) {
+    const seen = new Set();
+    for (const cp of raw.custom) {
+      if (validateCustomPack(cp) !== null || seen.has(cp.pack)) continue;
+      seen.add(cp.pack);
+      out.custom.push({ pack: cp.pack, rules: cp.rules, on: cp.on });
+    }
+  }
+  return out;
+}
+
 export function createSettingsStore({ kvs } = {}) {
   const client = async () => kvs ?? forgeKvs();
 
@@ -77,8 +114,33 @@ export function createSettingsStore({ kvs } = {}) {
     async saveProjectSettings(projectKey, settings) {
       const full = { ...DEFAULT_PROJECT_SETTINGS, ...settings };
       if (!isValidProjectSettings(full)) throw new Error('invalid project settings');
+      // earlier fields stay readable; pack fields written by savePackSettings are kept
+      const stored = await read(settingsKey(projectKey));
+      if (isObj(stored)) {
+        if (full.security === undefined && stored.security !== undefined) full.security = stored.security;
+        if (full.custom === undefined && stored.custom !== undefined) full.custom = stored.custom;
+      }
       await (await client()).set(settingsKey(projectKey), full);
       return full;
+    },
+    // @doppel:req R51 -- the project's packs: core packs are always on, security is off until switched on
+    async getPackSettings(projectKey) {
+      return packSettingsFrom(projectKey, await read(settingsKey(projectKey)));
+    },
+    // @doppel:req R51 -- written by the settings page only; refuses an invalid custom pack and keeps the earlier fields
+    async savePackSettings(projectKey, packs) {
+      const err = validatePackSettings(packs);
+      if (err) throw new Error(`invalid pack settings: ${err}`);
+      const stored = await read(settingsKey(projectKey));
+      const current = packSettingsFrom(projectKey, stored);
+      const next = {
+        ...(isObj(stored) ? stored : {}),
+        projectKey,
+        security: packs.security ?? current.security,
+        custom: packs.custom ?? current.custom,
+      };
+      await (await client()).set(settingsKey(projectKey), next);
+      return packSettingsFrom(projectKey, next);
     },
     // @doppel:req R15 -- site-wide kill switch and site caps
     async getSiteSettings() {

@@ -40,3 +40,7 @@ Each needs the deployed app. Check them after step 1 and replace "unverified" wi
 | Sprint start/close events fire (`avi:jira-software:started:sprint`, `closed:sprint`) | Start and close a test sprint; check logs | unverified |
 | Queue consumer finishes inside its timeout (900 s) with five LLM calls | Time one analysis in `forge logs` | unverified |
 | LLM module `claude` is approved and callable | First analysis run; check for LLM errors | unverified |
+
+## Parked modules (task 21.2)
+
+The modules of deferred blocks stay in `src/`, unused: `coordinator.js`, `specialists/`, `lifecycle.js`, `profile.js`, `gaps.js`, `state.js`, `publisher.js` and the queue consumer. Their `@doppel` markers and tests stay. Nothing new imports them. Their manifest entries (triggers, queue consumer) are removed in task 39, so they no longer run.

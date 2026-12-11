@@ -1,0 +1,554 @@
+import impactPack from './packs/impact.json' with { type: 'json' };
+import verificationPack from './packs/verification.json' with { type: 'json' };
+import interfacesPack from './packs/interfaces.json' with { type: 'json' };
+import securityPack from './packs/security.json' with { type: 'json' };
+import { adfToText } from './adf.js';
+
+// @doppel:begin block=rule-engine req=R40,R51 design=codegeist-phase-advisor/evidence/analysis
+
+/*
+ * RuleEngine: runs rules held as data against the published model and the impact result.
+ * Pure and deterministic. A rule never carries code: `check` names an entry of the check registry.
+ *
+ * Rule { id, pack, title, check, params?, needs?: string[], tags?: string[], severity: 'high'|'medium'|'low',
+ *        focus: string, checks?: string[] }
+ *   needs   model fields the check reads: 'edges', 'blocks', 'block.<field>', 'edge.<field>';
+ *           'a or b' lists alternatives. A field is present when at least one block or edge has it.
+ *
+ * Check: (ctx) => Finding[]   ctx = { rule, params, model, impact, direct: Set, indirect: Set, blocks: Map, cr, source }
+ *   Finding { target?, block?, blocks?, edges?: [{ from, to, verb }], facts: [{ text, source }], values? }
+ *   source in a fact is { kind: 'model', element } or { kind: 'cr', field }; the engine adds pageId, version, issueKey.
+ *   target defaults to the first block id, else "<from>><to>" of the first edge; the risk id is "<rule>:<target>".
+ *   {block} in focus and checks is replaced by the name of finding.block (default: first block).
+ *
+ * ctx also carries `firstModel` (the first-analysis model, or null) and `cr` = { summary, description (ADF or text) }.
+ *
+ * runRules({ model, firstModel, impact, packs, rules, issueKey, pageId, version, handled, cr })
+ *   -> { risks, skipped: [{ rule, missing: [field] }], invalid: [{ rule, error }], colours: { [blockId]: 'red'|'amber' } }
+ */
+
+export const CORE_PACKS = ['impact', 'verification', 'interfaces'];
+export const SEVERITIES = ['high', 'medium', 'low'];
+export const MAX_RED_PER_VIEW = 2;
+
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isStr = (v) => typeof v === 'string';
+const isStrArray = (v) => Array.isArray(v) && v.every(isStr);
+
+// ------------------------------------------------------------ check registry
+
+const registry = new Map();
+
+// @doppel:req R40 -- the registry is extensible: later tasks register the named checks
+export function registerCheck(name, fn) {
+  if (!isStr(name) || name === '') throw new Error('check name must be a non-empty string');
+  if (typeof fn !== 'function') throw new Error('a check must be a function');
+  registry.set(name, fn);
+}
+export const hasCheck = (name) => registry.has(name);
+export const checkNames = () => [...registry.keys()];
+export const unregisterCheck = (name) => registry.delete(name);
+
+// ------------------------------------------------------------ rule validation
+
+// @doppel:req R40,R51 -- a rule is data: id, pack, title, check, params, needs, tags, severity, focus, checks
+export function validateRule(rule) {
+  if (!isObj(rule)) return 'rule must be an object';
+  for (const k of ['id', 'pack', 'title', 'check', 'focus']) {
+    if (!isStr(rule[k]) || rule[k].trim() === '') return `${k} must be a non-empty string`;
+  }
+  if (rule.id.includes(':')) return 'id must not contain ":"';
+  if (!SEVERITIES.includes(rule.severity)) return `severity must be one of ${SEVERITIES.join(', ')}`;
+  if (rule.params !== undefined && !isObj(rule.params)) return 'params must be an object';
+  for (const k of ['needs', 'tags', 'checks']) {
+    if (rule[k] !== undefined && !isStrArray(rule[k])) return `${k} must be an array of strings`;
+  }
+  if (!registry.has(rule.check)) return `unknown check "${rule.check}"`;
+  return null;
+}
+
+// ------------------------------------------------------------ custom packs
+
+const RULE_FIELDS = ['id', 'pack', 'title', 'check', 'params', 'needs', 'tags', 'severity', 'focus', 'checks'];
+
+// @doppel:req R40,R51 -- a custom rule is a built-in rule shape: only known fields, a named check, never code
+function validateCustomRule(rule, packName) {
+  if (!isObj(rule)) return 'rule must be an object';
+  for (const k of Object.keys(rule)) {
+    if (!RULE_FIELDS.includes(k)) return `${k} is not a rule field (custom packs carry no code)`;
+  }
+  const base = validateRule(rule);
+  if (base) return base;
+  if (rule.pack !== packName) return `pack must be "${packName}"`;
+  return null;
+}
+
+// @doppel:req R40,R51 -- first error text of a custom pack { pack, rules, on }, or null when it is valid
+export function validateCustomPack(pack) {
+  if (!isObj(pack)) return 'pack must be an object';
+  if (!isStr(pack.pack) || pack.pack.trim() === '') return 'pack must be a non-empty string';
+  if (CORE_PACKS.includes(pack.pack) || pack.pack === 'security') return `pack name "${pack.pack}" is reserved`;
+  if (typeof pack.on !== 'boolean') return 'on must be a boolean';
+  if (!Array.isArray(pack.rules)) return 'rules must be an array';
+  const ids = new Set();
+  for (let i = 0; i < pack.rules.length; i++) {
+    const err = validateCustomRule(pack.rules[i], pack.pack);
+    if (err) return `rules[${i}]: ${err}`;
+    if (ids.has(pack.rules[i].id)) return `rules[${i}]: id "${pack.rules[i].id}" is used twice`;
+    ids.add(pack.rules[i].id);
+  }
+  return null;
+}
+
+// ------------------------------------------------------------ field presence
+
+const has = (v) => v !== undefined && v !== null;
+
+function fieldPresent(model, field) {
+  const blocks = Array.isArray(model?.blocks) ? model.blocks : [];
+  const edges = Array.isArray(model?.edges) ? model.edges : [];
+  const f = field.trim();
+  if (f === 'blocks') return blocks.length > 0;
+  if (f === 'edges') return edges.length > 0;
+  if (f.startsWith('block.')) return blocks.some((b) => has(b?.[f.slice(6)]));
+  if (f.startsWith('edge.')) return edges.some((e) => has(e?.[f.slice(5)]));
+  return blocks.some((b) => has(b?.[f])) || edges.some((e) => has(e?.[f]));
+}
+
+// @doppel:req R40 -- presence over the whole model; "a or b" is met when either is present
+function missingFields(model, needs = []) {
+  const missing = [];
+  for (const need of needs) {
+    const alternatives = need.split(/\s+or\s+/);
+    if (!alternatives.some((a) => fieldPresent(model, a))) missing.push(need);
+  }
+  return missing;
+}
+
+// ------------------------------------------------------------ core pack: loader and checks
+
+const CORE_PACK_FILES = [impactPack, verificationPack, interfacesPack];
+
+// @doppel:req R40 -- the core packs (impact, verification, interfaces) are data in src/packs/*.json
+export function loadCorePackRules() {
+  return CORE_PACK_FILES.flatMap((p) => p.rules.map((r) => JSON.parse(JSON.stringify(r))));
+}
+
+const modelEdges = (ctx) => (Array.isArray(ctx.model?.edges) ? ctx.model.edges : []);
+const eKey = (e) => `${e.from}>${e.to}`;
+const nameOf = (ctx, id) => ctx.blocks.get(id)?.name ?? id;
+const arr = (v) => (Array.isArray(v) ? v : []);
+
+function scopeIds(ctx) {
+  const scope = ctx.params?.scope ?? 'direct';
+  const ids = scope === 'indirect' ? [...ctx.indirect] : scope === 'all' ? [...ctx.direct, ...ctx.indirect] : [...ctx.direct];
+  return [...new Set(ids)].filter((id) => ctx.blocks.has(id));
+}
+
+function mentions(text, word) {
+  const w = String(word ?? '').trim();
+  if (w.length < 3) return false;
+  return new RegExp(`(^|[^\\w])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\w])`, 'i').test(text);
+}
+
+// Requirement ids match case-sensitively as whole words of any length, and only when the id is a
+// requirement of some block in the model (so R5 does not match R50 or "R5.1").
+function mentionsReq(ctx, text, id) {
+  const w = String(id ?? '').trim();
+  if (!w) return false;
+  const known = [...ctx.blocks.values()].some((b) => Array.isArray(b.requirements) && b.requirements.some((r) => r?.id === w));
+  if (!known) return false;
+  return new RegExp(`(^|[^\\w])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\w|\\.\\d)`).test(text);
+}
+
+function crTexts(ctx) {
+  const d = ctx.cr?.description;
+  return { summary: String(ctx.cr?.summary ?? ''), description: d == null ? '' : adfToText(d, Number.MAX_SAFE_INTEGER) };
+}
+
+/** First CR field whose text satisfies the predicate, or null. */
+function crField(ctx, pred) {
+  const t = crTexts(ctx);
+  return ['summary', 'description'].find((f) => pred(t[f])) ?? null;
+}
+
+const edgeFact = (ctx, e, text) => ({
+  text: text ?? `${nameOf(ctx, e.from)} to ${nameOf(ctx, e.to)}: "${e.verb}"`,
+  source: { kind: 'model', element: eKey(e) },
+});
+
+const touches = (e, ids) => ids.includes(e.from) || ids.includes(e.to);
+
+// IMP-1: one finding per changed block that has one-edge neighbours
+function neighbours(ctx) {
+  const out = [];
+  for (const id of scopeIds(ctx)) {
+    const edges = modelEdges(ctx).filter((e) => (e.from === id || e.to === id) && e.from !== e.to);
+    const near = [...new Set(edges.map((e) => (e.from === id ? e.to : e.from)))].filter((n) => ctx.blocks.has(n));
+    if (near.length === 0) continue;
+    out.push({
+      block: id,
+      blocks: near,
+      edges: edges.filter((e) => near.includes(e.from === id ? e.to : e.from)),
+      facts: edges.map((e) => edgeFact(ctx, e)),
+    });
+  }
+  return out;
+}
+
+// IMP-2: a changed store used by other blocks, or edge data values that other edges also carry
+function sharedData(ctx) {
+  const out = [];
+  const edges = modelEdges(ctx);
+  for (const id of scopeIds(ctx)) {
+    const b = ctx.blocks.get(id);
+    const mine = edges.filter((e) => e.from === id || e.to === id);
+    const facts = [];
+    const others = new Set();
+    const shown = [];
+    if (b.type === 'store') {
+      const users = [...new Set(mine.map((e) => (e.from === id ? e.to : e.from)))].filter((n) => n !== id && ctx.blocks.has(n));
+      if (users.length > 0) {
+        users.forEach((u) => others.add(u));
+        shown.push(...mine);
+        facts.push({ text: `${b.name ?? id} is a store used by ${users.map((u) => nameOf(ctx, u)).join(', ')}`, source: { kind: 'model', element: id } });
+      }
+    }
+    const values = new Set(mine.flatMap((e) => arr(e.data)));
+    for (const v of values) {
+      const users = edges.filter((e) => e.from !== id && e.to !== id && arr(e.data).includes(v));
+      if (users.length === 0) continue;
+      for (const e of users) { others.add(e.from); others.add(e.to); shown.push(e); }
+      facts.push({ text: `Data "${v}" of ${b.name ?? id} is also carried by ${users.map((e) => `${nameOf(ctx, e.from)} to ${nameOf(ctx, e.to)}`).join(', ')}`, source: { kind: 'model', element: eKey(users[0]) } });
+    }
+    if (facts.length === 0) continue;
+    others.delete(id);
+    out.push({ block: id, blocks: [...others].filter((n) => ctx.blocks.has(n)), edges: [...new Map(shown.map((e) => [eKey(e), e])).values()], facts });
+  }
+  return out;
+}
+
+// IMP-3: requirements of a changed block beyond those the change request names
+function carriedRequirements(ctx) {
+  const named = new Set(arr(ctx.impact?.requirements));
+  const out = [];
+  for (const id of scopeIds(ctx)) {
+    const b = ctx.blocks.get(id);
+    const extra = arr(b.requirements).filter((r) => r && !named.has(r.id) && !crField(ctx, (t) => mentionsReq(ctx, t, r.id)));
+    if (extra.length === 0) continue;
+    out.push({
+      block: id,
+      facts: extra.map((r) => ({ text: `${b.name ?? id} carries ${r.id}${r.text ? `: ${r.text}` : ''}`, source: { kind: 'model', element: r.id } })),
+    });
+  }
+  return out;
+}
+
+// VER-1: a changed block with no mapped test file
+function blockWithoutTests(ctx) {
+  return scopeIds(ctx)
+    .map((id) => ctx.blocks.get(id))
+    .filter((b) => b.role !== 'external' && arr(b.tests).length === 0)
+    .map((b) => ({ block: b.id, facts: [{ text: `${b.name ?? b.id} has no test file mapped`, source: { kind: 'model', element: b.id } }] }));
+}
+
+// VER-2: a requirement of the change request whose carrying block has no tests
+function requirementWithoutTest(ctx) {
+  const named = new Set(arr(ctx.impact?.requirements));
+  const out = [];
+  for (const b of ctx.blocks.values()) {
+    if (b.role === 'external' || arr(b.tests).length > 0) continue;
+    const hit = arr(b.requirements).filter((r) => r && (named.has(r.id) || crField(ctx, (t) => mentionsReq(ctx, t, r.id))));
+    if (hit.length === 0) continue;
+    const facts = [];
+    for (const r of hit) {
+      facts.push({ text: `${r.id} is carried by ${b.name ?? b.id}, which has no mapped test`, source: { kind: 'model', element: r.id } });
+      const field = crField(ctx, (t) => mentionsReq(ctx, t, r.id));
+      if (field) facts.push({ text: `The change request names ${r.id}`, source: { kind: 'cr', field } });
+    }
+    out.push({ block: b.id, facts });
+  }
+  return out;
+}
+
+/** Why an edge counts as changed: its label differs from the first analysis, or the change request names it. */
+function changedEdgeReasons(ctx, e) {
+  const reasons = [];
+  const first = arr(ctx.firstModel?.edges).filter((f) => f.from === e.from && f.to === e.to);
+  if (first.length > 0 && !first.some((f) => f.verb === e.verb)) {
+    reasons.push({ text: `Link ${nameOf(ctx, e.from)} to ${nameOf(ctx, e.to)} was "${first.map((f) => f.verb).join('", "')}" in the first analysis and is now "${e.verb}"`, source: { kind: 'model', element: eKey(e) } });
+  }
+  const named = (t) => (String(e.verb ?? '').trim().length >= 4 && t.toLowerCase().includes(String(e.verb).trim().toLowerCase()))
+    || ([e.from, e.to].every((id) => mentions(t, nameOf(ctx, id)) || mentions(t, id)));
+  const field = crField(ctx, named);
+  if (field) reasons.push({ text: `The change request names the link ${nameOf(ctx, e.from)} to ${nameOf(ctx, e.to)}`, source: { kind: 'cr', field } });
+  return reasons;
+}
+
+// INT-1: edges whose label changed since the first analysis, or that the change request names
+function changedEdge(ctx) {
+  const out = [];
+  for (const e of modelEdges(ctx)) {
+    const reasons = changedEdgeReasons(ctx, e);
+    if (reasons.length === 0) continue;
+    const block = ctx.direct.has(e.from) ? e.from : ctx.direct.has(e.to) ? e.to : e.from;
+    out.push({ target: eKey(e), block, blocks: [e.from, e.to], edges: [e], facts: [edgeFact(ctx, e), ...reasons] });
+  }
+  return out;
+}
+
+// INT-2: an edge whose data is read by two or more consumers
+function multiConsumer(ctx) {
+  const ids = scopeIds(ctx);
+  const edges = modelEdges(ctx);
+  const out = [];
+  for (const e of edges) {
+    if (!touches(e, ids)) continue;
+    let consumers = [...new Set(arr(e.consumers))];
+    let what = 'Data';
+    if (consumers.length < 2) {
+      consumers = [];
+      for (const v of arr(e.data)) {
+        const list = [...new Set(edges.filter((x) => arr(x.data).includes(v)).map((x) => x.to))];
+        if (list.length >= 2) { consumers = list; what = `Data "${v}"`; break; }
+      }
+    }
+    if (consumers.length < 2) continue;
+    const block = ids.includes(e.from) ? e.from : e.to;
+    out.push({
+      target: eKey(e),
+      block,
+      blocks: [e.from, e.to],
+      edges: [e],
+      facts: [edgeFact(ctx, e, `${what} of ${nameOf(ctx, e.from)} to ${nameOf(ctx, e.to)} is read by ${consumers.map((c) => nameOf(ctx, c)).join(', ')}`)],
+    });
+  }
+  return out;
+}
+
+// INT-3: a changed edge between an internal block and a block with role external
+function externalCounterpart(ctx) {
+  const out = [];
+  for (const e of modelEdges(ctx)) {
+    const from = ctx.blocks.get(e.from);
+    const to = ctx.blocks.get(e.to);
+    if (!from || !to || (from.role === 'external') === (to.role === 'external')) continue;
+    const reasons = changedEdgeReasons(ctx, e);
+    if (reasons.length === 0) continue;
+    const ext = from.role === 'external' ? from : to;
+    const inner = ext === from ? to : from;
+    out.push({
+      target: eKey(e),
+      block: inner.id,
+      blocks: [e.from, e.to],
+      edges: [e],
+      facts: [{ text: `${ext.name ?? ext.id} is an external system at the end of a changed link`, source: { kind: 'model', element: ext.id } }, edgeFact(ctx, e), ...reasons],
+    });
+  }
+  return out;
+}
+
+for (const [name, fn] of Object.entries({
+  neighbours, sharedData, carriedRequirements, blockWithoutTests, requirementWithoutTest, changedEdge, multiConsumer, externalCounterpart,
+})) registerCheck(name, fn);
+
+// ------------------------------------------------------------ security example pack (optional)
+
+// @doppel:req R40 -- the security pack is data in src/packs/security.json and runs only when switched on
+export function loadSecurityPackRules() {
+  return securityPack.rules.map((r) => JSON.parse(JSON.stringify(r)));
+}
+
+const isPlainHttp = (e) => /^http$/i.test(String(e.protocol ?? '').trim()) || /(^|·)\s*http\s*$/i.test(String(e.verb ?? '').trim());
+
+const hasPrivileged = (b) => arr(b?.privileged).length > 0;
+
+// SEC-1: a plain HTTP link between trust zones, or from an external or ui block to an internal one
+function plainAcrossBoundary(ctx) {
+  const out = [];
+  for (const e of modelEdges(ctx)) {
+    if (!isPlainHttp(e)) continue;
+    const from = ctx.blocks.get(e.from);
+    const to = ctx.blocks.get(e.to);
+    if (!from || !to) continue;
+    const zones = has(from.trustZone) && has(to.trustZone) && from.trustZone !== to.trustZone;
+    const outside = (from.role === 'external' || from.type === 'ui') && to.role !== 'external';
+    if (!zones && !outside) continue;
+    const why = zones
+      ? `${from.name ?? from.id} (zone ${from.trustZone}) and ${to.name ?? to.id} (zone ${to.trustZone}) are in different trust zones`
+      : `${from.name ?? from.id} is ${from.role === 'external' ? 'an external system' : 'a user interface'} and ${to.name ?? to.id} is internal`;
+    out.push({
+      target: eKey(e),
+      block: to.id,
+      blocks: [e.from, e.to],
+      edges: [e],
+      facts: [edgeFact(ctx, e), { text: `The link uses plain HTTP: ${why}`, source: { kind: 'model', element: eKey(e) } }],
+    });
+  }
+  return out;
+}
+
+// SEC-2: a privileged block with two or more inbound edges where the CR names only some of the senders
+function secondEntryPath(ctx) {
+  const out = [];
+  for (const b of ctx.blocks.values()) {
+    if (!hasPrivileged(b)) continue;
+    const inbound = modelEdges(ctx).filter((e) => e.to === b.id && e.from !== b.id);
+    const senders = [...new Set(inbound.map((e) => e.from))];
+    if (senders.length < 2) continue;
+    const named = senders.filter((s) => crField(ctx, (t) => mentions(t, nameOf(ctx, s)) || mentions(t, s)));
+    if (named.length === senders.length) continue;
+    const facts = [
+      { text: `${b.name ?? b.id} offers ${arr(b.privileged).join(', ')} and has ${senders.length} inbound paths: ${senders.map((s) => nameOf(ctx, s)).join(', ')}`, source: { kind: 'model', element: b.id } },
+      ...inbound.map((e) => edgeFact(ctx, e)),
+    ];
+    for (const s of named) {
+      facts.push({ text: `The change request names ${nameOf(ctx, s)}`, source: { kind: 'cr', field: crField(ctx, (t) => mentions(t, nameOf(ctx, s)) || mentions(t, s)) } });
+    }
+    out.push({ block: b.id, blocks: senders.filter((s) => ctx.blocks.has(s)), edges: inbound, facts });
+  }
+  return out;
+}
+
+// SEC-3: a privileged block with no edge to a block whose name or stereotype contains audit or log
+function noAudit(ctx) {
+  const out = [];
+  const auditLike = (x) => /audit|log/i.test(`${x?.name ?? ''} ${x?.stereotype ?? ''}`);
+  for (const b of ctx.blocks.values()) {
+    if (!hasPrivileged(b)) continue;
+    const recorded = modelEdges(ctx).some((e) => e.from === b.id && auditLike(ctx.blocks.get(e.to)));
+    if (recorded) continue;
+    out.push({
+      block: b.id,
+      facts: [{ text: `${b.name ?? b.id} offers ${arr(b.privileged).join(', ')} and has no link to an audit or log block`, source: { kind: 'model', element: b.id } }],
+    });
+  }
+  return out;
+}
+
+for (const [name, fn] of Object.entries({ plainAcrossBoundary, secondEntryPath, noAudit })) registerCheck(name, fn);
+
+// ------------------------------------------------------------ building risks
+
+const fill = (text, name) => String(text).replace(/\{block\}/g, name);
+const edgeKey = (e) => `${e.from}>${e.to}`;
+
+function sourceOf(src, ctx) {
+  if (isObj(src) && src.kind === 'cr') return { kind: 'cr', issueKey: ctx.issueKey ?? null, field: src.field ?? null };
+  return { kind: 'model', pageId: ctx.pageId ?? null, version: ctx.version ?? null, element: isObj(src) ? (src.element ?? null) : null };
+}
+
+function buildRisk(rule, finding, ctx) {
+  const blocks = [...new Set([...(finding.block ? [finding.block] : []), ...(finding.blocks ?? [])])];
+  const edges = (finding.edges ?? []).map((e) => ({ from: e.from, to: e.to, verb: e.verb }));
+  const target = finding.target ?? blocks[0] ?? (edges[0] ? edgeKey(edges[0]) : null);
+  if (target == null) return null;
+  const main = finding.block ?? blocks[0];
+  const name = ctx.names.get(main) ?? main ?? target;
+  return {
+    id: `${rule.id}:${target}`,
+    pack: rule.pack,
+    rule: rule.id,
+    tags: [...(rule.tags ?? [])],
+    severity: rule.severity,
+    blocks,
+    edges,
+    facts: (finding.facts ?? []).map((f) => ({ text: String(f.text), source: sourceOf(f.source, ctx) })),
+    focus: fill(rule.focus, name),
+    checks: (rule.checks ?? []).map((c) => fill(c, name)),
+  };
+}
+
+// ------------------------------------------------------------ red and amber
+
+// @doppel:req R40 -- at most two red blocks per view: most open high risks, ties by fewer indirect matches, then id
+export function colourBlocks(model, risks, impact, handled) {
+  const blocks = Array.isArray(model?.blocks) ? model.blocks : [];
+  const viewOf = new Map(blocks.map((b) => [b.id, b.view ?? '']));
+  const indirectCount = new Map((impact?.indirect ?? []).map((i) => [i.id, (i.via ?? []).length]));
+  const open = new Map();
+  const colours = {};
+  for (const r of risks) {
+    if (r.severity !== 'high') continue;
+    const isOpen = !(handled && handled.has(r.id));
+    for (const b of r.blocks) {
+      if (!viewOf.has(b)) continue;
+      colours[b] = 'amber';
+      if (isOpen) open.set(b, (open.get(b) ?? 0) + 1);
+    }
+  }
+  const perView = new Map();
+  for (const [b, n] of open) {
+    const v = viewOf.get(b);
+    if (!perView.has(v)) perView.set(v, []);
+    perView.get(v).push({ b, n, ind: indirectCount.get(b) ?? 0 });
+  }
+  for (const list of perView.values()) {
+    list.sort((x, y) => y.n - x.n || x.ind - y.ind || (x.b < y.b ? -1 : x.b > y.b ? 1 : 0));
+    for (const { b } of list.slice(0, MAX_RED_PER_VIEW)) colours[b] = 'red';
+  }
+  return colours;
+}
+
+// ------------------------------------------------------------ engine
+
+// @doppel:req R40,R51 -- validate, skip on missing needs (listed), run the named check, build risks
+export function runRules({
+  model, firstModel = null, impact = {}, packs = [], rules = [], custom = [], issueKey = null, pageId = null, version = null, handled = null, cr = {},
+} = {}) {
+  const enabled = new Set([...CORE_PACKS, ...packs]);
+  const invalid = [];
+  const customRules = [];
+  for (const cp of Array.isArray(custom) ? custom : []) {
+    if (!isObj(cp) || cp.on !== true) continue; // only switched-on packs run
+    const packErr = isStr(cp.pack) && Array.isArray(cp.rules) ? validateCustomPack({ ...cp, rules: [] }) : validateCustomPack(cp);
+    if (packErr) { invalid.push({ rule: null, error: packErr }); continue; }
+    enabled.add(cp.pack);
+    for (const r of cp.rules) {
+      const err = validateCustomRule(r, cp.pack);
+      if (err) invalid.push({ rule: isObj(r) ? (r.id ?? null) : null, error: err });
+      else customRules.push(r);
+    }
+  }
+  const blocks = Array.isArray(model?.blocks) ? model.blocks : [];
+  const ctxBase = {
+    issueKey, pageId, version,
+    names: new Map(blocks.map((b) => [b.id, b.name ?? b.id])),
+  };
+  const common = {
+    model, firstModel, impact, cr,
+    direct: new Set((impact?.direct ?? []).map((d) => d.id)),
+    indirect: new Set((impact?.indirect ?? []).map((d) => d.id)),
+    blocks: new Map(blocks.map((b) => [b.id, b])),
+    source: { model: (element) => ({ kind: 'model', element }), cr: (field) => ({ kind: 'cr', field }) },
+  };
+
+  const risks = [];
+  const seen = new Set();
+  const skipped = [];
+
+  for (const rule of [...rules, ...customRules]) {
+    const error = validateRule(rule);
+    if (error) { invalid.push({ rule: isObj(rule) ? (rule.id ?? null) : null, error }); continue; }
+    if (!enabled.has(rule.pack)) continue;
+    const missing = missingFields(model, rule.needs ?? []);
+    if (missing.length > 0) { skipped.push({ rule: rule.id, missing }); continue; }
+    let findings;
+    try {
+      findings = registry.get(rule.check)({ ...common, rule, params: rule.params ?? {} }) ?? [];
+    } catch (err) {
+      invalid.push({ rule: rule.id, error: `check failed: ${err?.message ?? err}` });
+      continue;
+    }
+    for (const finding of findings) {
+      const risk = buildRisk(rule, finding, ctxBase);
+      if (!risk || seen.has(risk.id)) continue;
+      seen.add(risk.id);
+      risks.push(risk);
+    }
+  }
+
+  return { risks, skipped, invalid, colours: colourBlocks(model, risks, impact, handled) };
+}
+
+// @doppel:end block=rule-engine

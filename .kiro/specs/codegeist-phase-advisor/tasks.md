@@ -222,51 +222,51 @@ Rules for every code task (from the approved architecture):
 - [x] 18. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 21. Clean-up before the new pipeline
-  - [ ] 21.1 Fix the trace of the five specialists
+- [x] 21. Clean-up before the new pipeline
+  - [x] 21.1 Fix the trace of the five specialists
     - Run `node .kiro/doppel/run.mjs mcp/update-trace.mjs <id>` for `safety`, `traceability`, `testing`, `delivery` and `dependencies` from their files in `phase-advisor/src/specialists/`; call `check_drift` and confirm the orphan rows for `src/*.ts` are gone
     - _Requirements: 8.1_
-  - [ ] 21.2 Park the deferred modules
+  - [x] 21.2 Park the deferred modules
     - Decided: the modules of deferred blocks (coordinator, specialists, lifecycle, profile, gaps, state, publisher, queue consumer) stay where they are, unused; their markers and tests stay; nothing new imports them; their manifest entries are removed in task 39 so they no longer run
     - _Requirements: 8.1_
 
-- [ ] 22. Exchange-format fixtures (test only)
-  - [ ] 22.1 Add the bike-share fixtures
+- [x] 22. Exchange-format fixtures (test only)
+  - [x] 22.1 Add the bike-share fixtures
     - Create `phase-advisor/test/fixtures/bike-share/`: `model.json` and one view SVG copied from the BIKE architecture pages, a copy of the model without any v2 field, an SVG without `data-block`, and the BIKE-1 to BIKE-4 issue bodies with their labels and components; nothing of it is imported by `src/`
     - _Requirements: 36.3, 50.1, 52.1_
 
-- [ ] 23. ModelReader (`model-reader`, req R38 R45 R50)
-  - [ ] 23.1 Implement page discovery and parsing
+- [x] 23. ModelReader (`model-reader`, req R38 R45 R50)
+  - [x] 23.1 Implement page discovery and parsing
     - Create `src/model-reader.js`: find the parent page with CQL `label = "phase-advisor-architecture"` and the project key (label, else title) as the viewing user; read the parent body and extract `model.json` from its code block; read the child page of the needed view and extract the SVG; read a former page version on request; cache by page id and version through ReviewState
     - Errors name the operation and status, never the response body
     - _Requirements: 38.1, 38.2, 38.4, 38.6, 45.1_
-  - [ ] 23.2 Validate the model
+  - [x] 23.2 Validate the model
     - Validate schema v1 and the optional v2 fields; return the first error as text; ignore unknown and producer-specific fields
     - _Requirements: 38.3, 38.8, 50.2_
-  - [ ] 23.3 Sanitize the SVG
+  - [x] 23.3 Sanitize the SVG
     - Allowlist parser over the SVG text: drop `script`, `foreignObject`, `on*` attributes and any `href`/`xlink:href` or `url(...)` that is not a local `#id`; keep `data-block`
     - _Requirements: 38.5, 38.7_
   - [ ]* 23.4 Write property tests for ModelReader
     - **Property 55: Sanitizer removes active content**
     - **Property 56: Model round trip**
     - **Validates: Requirements 38.5, 50.3**
-  - [ ] 23.5 Write unit tests for ModelReader
+  - [x] 23.5 Write unit tests for ModelReader
     - No pages, invalid model, version read, cache hit, producer-specific attributes ignored, fixture model accepted; wrap in `@doppel` markers and run update-trace for `model-reader`
     - _Requirements: 38.1, 38.3, 38.4, 38.6, 38.8_
 
-- [ ] 24. ReviewState (`review-state`, req R44)
-  - [ ] 24.1 Implement the storage keys
+- [x] 24. ReviewState (`review-state`, req R44)
+  - [x] 24.1 Implement the storage keys
     - Create `src/review-state.js` over `@forge/kvs`: `analysis:<issue>`, `handled:<issue>:<risk>`, `flagged:<issue>:<transition>`, `transition:<issue>`, `model:<pageId>:<version>`; split values above 240 KB into `<key>:meta` and `<key>:chunk:<n>`; open-risk count = risks without a handled mark
     - _Requirements: 44.1, 44.2, 44.3, 44.4_
-  - [ ] 24.2 Write unit tests for ReviewState
+  - [x] 24.2 Write unit tests for ReviewState
     - Chunked value reads back equal, handled marks survive a re-analysis with the same risk id, open count; markers and update-trace for `review-state`
     - _Requirements: 44.1, 44.2, 44.4_
 
-- [ ] 25. ImpactMapper (`impact-mapper`, req R39)
-  - [ ] 25.1 Implement the deterministic steps
+- [x] 25. ImpactMapper (`impact-mapper`, req R39)
+  - [x] 25.1 Implement the deterministic steps
     - Create `src/impact-mapper.js`: (1) labels `block:<id>` matched exactly, unknown ids into `unknownLabels`; (2) component names equal to a block name; (3) only without `block:` labels, block names and R-ids in the summary and plain-text description; one-edge neighbours as indirect; record `via` for every match
     - _Requirements: 39.1, 39.2, 39.3, 39.4, 39.6, 39.7_
-  - [ ] 25.2 Implement the LLM fallback
+  - [x] 25.2 Implement the LLM fallback
     - Only when steps 1 to 3 matched nothing: load `@forge/llm` lazily, pick the model with `list()` from a preferred list, ask for JSON `{ blocks: [{ id, quote }] }`, keep a block only if its id is in the model and the quote occurs in the CR text after whitespace normalisation; cache by CR content hash in ReviewState; per-call timeout; without the LLM, return no blocks
     - _Requirements: 39.5, 39.8_
   - [ ]* 25.3 Write property tests for ImpactMapper
@@ -274,24 +274,24 @@ Rules for every code task (from the approved architecture):
     - **Property 59: Labels win over text**
     - **Property 60: LLM fallback stays grounded**
     - **Validates: Requirements 39.2, 39.4, 39.5, 39.8**
-  - [ ] 25.4 Write unit tests for ImpactMapper
+  - [x] 25.4 Write unit tests for ImpactMapper
     - Label, component, name and R-id matches, unknown label, no match, LLM reply with a made-up quote dropped; markers and update-trace for `impact-mapper`
     - _Requirements: 39.1, 39.2, 39.3, 39.4, 39.5_
 
-- [ ] 26. Checkpoint - Ensure all tests pass
+- [x] 26. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 27. RuleEngine (`rule-engine`, req R40 R51)
-  - [ ] 27.1 Implement the rule format and engine
+- [x] 27. RuleEngine (`rule-engine`, req R40 R51)
+  - [x] 27.1 Implement the rule format and engine
     - Create `src/rule-engine.js`: validate a rule (id, pack, title, check, params, needs, tags, severity, focus, checks); field presence over the whole model; skip a rule with a missing needed field and list it with the field; run the named check; build each risk `{ id, pack, rule, tags, severity, blocks, edges, facts, focus, checks }` with `{block}` placeholders filled; at most two red blocks per view
     - _Requirements: 40.8, 40.9, 40.10, 40.11_
-  - [ ] 27.2 Implement the core packs
+  - [x] 27.2 Implement the core packs
     - Create `src/packs/impact.json`, `verification.json`, `interfaces.json` and the named checks `neighbours`, `sharedData`, `carriedRequirements`, `blockWithoutTests`, `requirementWithoutTest`, `changedEdge`, `multiConsumer`, `externalCounterpart` (design table "Built-in packs")
     - _Requirements: 40.1, 40.2, 40.3, 40.4_
-  - [ ] 27.3 Implement the security example pack
+  - [x] 27.3 Implement the security example pack
     - Create `src/packs/security.json` and the checks `plainAcrossBoundary`, `secondEntryPath`, `noAudit`; STRIDE letters as tags only here; the pack runs only when switched on
     - _Requirements: 40.5, 40.6_
-  - [ ] 27.4 Implement custom packs
+  - [x] 27.4 Implement custom packs
     - Accept custom packs from SettingsStore; reject a rule whose `check` is not a named check or whose fields are invalid, naming the first invalid field
     - _Requirements: 40.7, 51.4_
   - [ ]* 27.5 Write property tests for RuleEngine
@@ -301,95 +301,95 @@ Rules for every code task (from the approved architecture):
     - **Property 52: Security off means no security risk**
     - **Property 54: Red only for open high risks, at most two per view**
     - **Validates: Requirements 40.5, 40.6, 40.8, 40.9, 40.11, 42.4, 51.3**
-  - [ ] 27.6 Write unit tests for each rule
+  - [x] 27.6 Write unit tests for each rule
     - One hand-written model per rule (fires, does not fire, skipped); markers and update-trace for `rule-engine`
     - _Requirements: 40.2, 40.3, 40.4, 40.5, 40.8_
 
-- [ ] 28. RiskReasoner (`risk-reasoner`, req R41)
-  - [ ] 28.1 Implement the optional layer
+- [x] 28. RiskReasoner (`risk-reasoner`, req R41)
+  - [x] 28.1 Implement the optional layer
     - Create `src/risk-reasoner.js`: off by default; when on, ask the LLM for risks in the risk shape, keep only those whose blocks, edges and facts exist; return the rule risks unchanged when the LLM is absent or slow
     - _Requirements: 41.1, 41.2, 41.3_
-  - [ ] 28.2 Write unit tests for RiskReasoner
+  - [x] 28.2 Write unit tests for RiskReasoner
     - Unknown citation dropped, passthrough without LLM; markers and update-trace for `risk-reasoner`
     - _Requirements: 41.2, 41.3_
 
-- [ ] 29. ArchitectureDiff (`architecture-diff`, req R45)
-  - [ ] 29.1 Implement the diff
+- [x] 29. ArchitectureDiff (`architecture-diff`, req R45)
+  - [x] 29.1 Implement the diff
     - Create `src/architecture-diff.js`: blocks and edges added, changed (verb with old and new text, name, requirements, code, tests) and removed, keyed by block id and by `from`, `to`
     - _Requirements: 45.1, 45.2_
   - [ ]* 29.2 Write property test for ArchitectureDiff
     - **Property 57: Diff is symmetric**
     - **Validates: Requirements 45.1**
-  - [ ] 29.3 Write unit tests for ArchitectureDiff
+  - [x] 29.3 Write unit tests for ArchitectureDiff
     - Edge verb `· HTTP` to `· HTTPS, signed`; markers and update-trace for `architecture-diff`
     - _Requirements: 45.2_
 
-- [ ] 30. DiagramOverlay (`diagram-overlay`, req R42)
-  - [ ] 30.1 Implement the overlay
+- [x] 30. DiagramOverlay (`diagram-overlay`, req R42)
+  - [x] 30.1 Implement the overlay
     - Create `src/diagram-overlay.js`: set fill and stroke on each `g[data-block]` by the highest open severity (design tokens' hex values for light mode), outline changed blocks, return `data:image/svg+xml;base64,…`; an SVG without `data-block` is returned unchanged
     - _Requirements: 42.1, 42.2, 42.3_
-  - [ ] 30.2 Write unit tests for DiagramOverlay
+  - [x] 30.2 Write unit tests for DiagramOverlay
     - Red, amber, unchanged, outline, no `data-block`; markers and update-trace for `diagram-overlay`
     - _Requirements: 42.1, 42.2, 42.3, 42.4_
 
-- [ ] 31. Checkpoint - Ensure all tests pass
+- [x] 31. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 32. ContextActions (`context-actions`, req R2 R5 R35 R47)
-  - [ ] 32.1 Implement the CR reader and the analysis entry
+- [x] 32. ContextActions (`context-actions`, req R2 R5 R35 R47)
+  - [x] 32.1 Implement the CR reader and the analysis entry
     - In `src/context.js`, add `readChangeRequest(issueKey)` as the viewing or invoking user (summary, description as plain text via `src/adf.js`, labels, components, project key) and `analyzeChangeRequest(issueKey)`: ModelReader, ImpactMapper, RuleEngine with the project's packs, RiskReasoner, ReviewState; first analysis records the page version
     - Remove similar-issue ranking and transition reads from the analysis path; leave the old functions in place until task 21.2 is applied
     - _Requirements: 2.1, 35.1, 39.1, 40.10, 44.1_
-  - [ ] 32.2 Implement the panel JSON and the `get-cr-risks` action
+  - [x] 32.2 Implement the panel JSON and the `get-cr-risks` action
     - Panel JSON: headline, view, freshness, impacted blocks with `via`, unknown labels, risks with handled status, skipped rules, diff; `get-cr-risks(issueKey)` returns it read-only
     - _Requirements: 47.1_
-  - [ ] 32.3 Write unit tests for ContextActions
+  - [x] 32.3 Write unit tests for ContextActions
     - Fixture CRs through the whole pipeline with stub clients; markers and update-trace for `context-actions`
     - _Requirements: 47.1, 35.1_
 
-- [ ] 33. McpModule (`mcp-module`, req R5 R47)
-  - [ ] 33.1 Expose `analyze_change_request`
+- [x] 33. McpModule (`mcp-module`, req R5 R47)
+  - [x] 33.1 Expose `analyze_change_request`
     - Handler returning the same JSON as `get-cr-risks`; manifest entry is added in task 39; markers and update-trace for `mcp-module`
     - _Requirements: 47.2_
 
-- [ ] 34. IssuePanel (`issue-panel`, req R35 R43)
-  - [ ] 34.1 Implement the resolvers
+- [x] 34. IssuePanel (`issue-panel`, req R35 R43)
+  - [x] 34.1 Implement the resolvers
     - Create `src/issue-panel-resolvers.js`: `getPanel` runs or reads the analysis as the viewing user and adds the overlay data URI; `markHandled(riskId, note, evidence)` writes the handled mark with the account id and time
     - _Requirements: 43.4, 43.5, 44.2_
-  - [ ] 34.2 Implement the UI Kit panel
+  - [x] 34.2 Implement the UI Kit panel
     - Create `src/issue-panel.jsx`: headline line, `Image` with the data URI, freshness line when the view has approval fields, risk list (pack, tags, focus, status), a Details button per risk opening a dismissable `Modal` with facts and sources as links, checks, files, tests and Mark handled with a note; messages for no pages, invalid model, unknown labels, no match and skipped rules
     - _Requirements: 43.1, 43.2, 43.3, 38.3, 38.4, 39.2_
-  - [ ] 34.3 Write tests for the panel
+  - [x] 34.3 Write tests for the panel
     - Resolver tests with stub clients; a render test of the JSX tree for the BIKE-4 fixture; markers and update-trace for `issue-panel`
     - _Requirements: 43.1, 43.2, 43.3_
 
-- [ ] 35. Pack settings (`settings-page`, `settings-store`, req R51)
-  - [ ] 35.1 Rewrite SettingsStore for packs
+- [x] 35. Pack settings (`settings-page`, `settings-store`, req R51)
+  - [x] 35.1 Rewrite SettingsStore for packs
     - In `src/settings.js`: `PackSettings { projectKey, security (default false), custom: [{ pack, rules, on }] }`; earlier fields stay readable but unused
     - _Requirements: 51.2, 51.3_
-  - [ ] 35.2 Rewrite the project settings page
+  - [x] 35.2 Rewrite the project settings page
     - In `src/settings-page.jsx` and `src/settings-resolvers.js`: core packs shown as always on, a switch for security and each custom pack, custom pack upload validated by RuleEngine with the first invalid field named
     - _Requirements: 51.1, 51.2, 51.4_
-  - [ ] 35.3 Write tests for pack settings
+  - [x] 35.3 Write tests for pack settings
     - Default off, toggle, invalid custom pack rejected; markers and update-trace for `settings-store` and `settings-page`
     - _Requirements: 51.2, 51.3, 51.4_
 
-- [ ] 36. Change flag (`event-intake`, `change-flag`, req R12 R15 R46)
-  - [ ] 36.1 Record transitions into review
+- [x] 36. Change flag (`event-intake`, `change-flag`, req R12 R15 R46)
+  - [x] 36.1 Record transitions into review
     - In `src/intake.js`: keep only status changes into a status whose name contains "review" (case-insensitive; confirmed by the user) that the app did not cause; write `transition:<issue>`; no queue job
     - _Requirements: 46.1, 12.1_
-  - [ ] 36.2 Implement the flag
+  - [x] 36.2 Implement the flag
     - Create `src/change-flag.jsx` (issue-view background script) and its resolver: when a recorded transition has no flagged marker and the open-risk count is above zero, show one flag and set the marker; no comment, no blocking
     - _Requirements: 46.1, 46.2, 46.3, 46.4_
   - [ ]* 36.3 Write property test for the flag
     - **Property 58: Flag at most once**
     - **Validates: Requirements 46.2**
-  - [ ] 36.4 Write unit tests for the flag
+  - [x] 36.4 Write unit tests for the flag
     - Zero open risks, already flagged, non-review status; markers and update-trace for `event-intake` and `change-flag`
     - _Requirements: 46.1, 46.3_
 
-- [ ] 37. AdvisorAgent (`advisor-agent`, req R2 R18 R47)
-  - [ ] 37.1 Rewrite the skill and prompt
+- [x] 37. AdvisorAgent (`advisor-agent`, req R2 R18 R47)
+  - [x] 37.1 Rewrite the skill and prompt
     - `skills/phase-advice/SKILL.md` and `src/agent-prompt.md`: call `get-cr-risks`, explain touched blocks and each risk with pack, rule, tags, citations and checks; STRIDE only for security risks; advice only; update `test/agent-actions.test.js`; markers and update-trace for `advisor-agent`
     - _Requirements: 47.3, 18.1_
 
@@ -398,48 +398,48 @@ Rules for every code task (from the approved architecture):
     - Custom UI resource drawing blocks from `box` with focusable, clickable groups that open the panel's modal; used only when deployed with the Forge CLI and the model has boxes; markers and update-trace for `svg-renderer`
     - _Requirements: 48.1, 48.2_
 
-- [ ] 39. Manifest (after the user approves the scope change)
-  - [ ] 39.1 Update the manifest
+- [x] 39. Manifest (after the user approves the scope change)
+  - [x] 39.1 Update the manifest
     - Ask the user first. Then add the issue panel, the issue-view background script, the `get-cr-risks` action, the `rovo:mcp` tool `analyze_change_request`, the project settings page, the `app.rovo` field (tag `phaseadv`, description and keywords of at most 50 characters), and the scope `read:page:confluence` (confirm the name in the Forge scope reference); remove `write:jira-work`, the sprint, board, workflow, status and Teamwork Graph scopes, and the manifest entries of deferred blocks (sprint triggers, scheduled triggers, queue consumer), keeping their code as decided in task 21.2; `app.rovo` needs Forge CLI 16 or later, so run `forge lint` and `forge deploy` on the user's computer with the upgraded CLI, where it must report no errors; on this computer run `npm test` and the manifest smoke test only
     - _Requirements: 49.1, 49.2, 47.1, 47.2_
-  - [ ] 39.2 Update the manifest smoke test
+  - [x] 39.2 Update the manifest smoke test
     - `test/manifest.test.js`: the listed scopes only, no write scope, every handler exists
     - _Requirements: 49.1, 49.2_
 
-- [ ] 40. Demo acceptance
-  - [ ] 40.1 Write the BIKE acceptance tests
+- [x] 40. Demo acceptance
+  - [x] 40.1 Write the BIKE acceptance tests
     - With the bike-share fixtures: BIKE-4 with security off has impact or interfaces risks and no security risk; BIKE-3 has impact and verification risks; BIKE-1 and BIKE-2 with security on add security risks next to core risks
     - _Requirements: 52.1, 52.2, 52.3_
-  - [ ] 40.2 Update the submission texts
+  - [x] 40.2 Update the submission texts
     - Rewrite `submission/demo-script.md` and `submission/devpost.md` for the general CR impact and risk advisor, with security as one example pack and the exchange format as the tool-neutral input
     - _Requirements: 7.3, 18.1_
 
-- [ ] 41. Test environment alignment
-  - [ ] 41.1 Record the follow-up
+- [x] 41. Test environment alignment
+  - [x] 41.1 Record the follow-up
     - Note in the test environment README that its expected results must move to the BIKE project, the `block:` labels and the pack risks (a change to spec phase-advisor-test-env)
     - _Requirements: 8.1_
 
-- [ ] 42. Final checkpoint - Ensure all tests pass
+- [x] 42. Final checkpoint - Ensure all tests pass
   - Run `npm test` and `forge lint`, call `check_drift`, ask the user if questions arise.
 
 - [ ] 19. Submission readiness
-  - [ ] 19.1 Deploy and install
+  - [~] 19.1 Deploy and install
     - Run `forge lint`, `forge deploy` and `forge install` for Jira and Confluence on `one-atlas-ibep.atlassian.net`; approve the new scopes and the LLM module; verify the open assumptions (trigger runs as the app, changelog id, set-if-absent, sprint events, consumer timeout) and record the result in `phase-advisor/README.md`
     - _Requirements: 7.1, 7.2, 12.1, 15.1_
-  - [ ] 19.2 Run the test environment against the deployed app
+  - [~] 19.2 Run the test environment against the deployed app
     - Run the `run-all` command of the phase-advisor test environment (spec phase-advisor-test-env) against the installed site, and save the report next to the submission notes
     - _Requirements: 8.1, 12.1, 14.1, 15.2_
-  - [ ] 19.3 Write the demo script
+  - [~] 19.3 Write the demo script
     - Create `submission/demo-script.md`: a script of at most 5 minutes covering status change, specialist discussion, depth line, setup flow, the settings opt-out and the Rovo agent
     - _Requirements: 7.3_
-  - [ ] 19.4 Write the Devpost text
+  - [~] 19.4 Write the Devpost text
     - Create `submission/devpost.md`: category Specialized Industries, the five judging criteria, the bonus prizes (Rovo, `rovo:mcp`, Teamwork Graph, Marketplace), Forge LLMs used because agents cannot be invoked from functions, the Rovo bonus case, differentiators, comparison using only checked facts, the advice-only sentence, and the Sharing_Link
     - _Requirements: 3.3, 7.2, 7.4, 7.5, 7.6, 7.7, 18.1, 18.2, 18.3, 18.4_
-  - [ ] 19.5 Prepare the Marketplace submission
+  - [~] 19.5 Prepare the Marketplace submission
     - Create `submission/marketplace.md` with the listing fields, and submit the listing where it is complete
     - _Requirements: 7.4_
 
-- [ ] 20. Final checkpoint - Ensure all tests pass
+- [~] 20. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

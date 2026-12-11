@@ -44,6 +44,21 @@ test('shouldAnalyse accepts status items and rejects the rest', () => {
   assert.equal(shouldAnalyse(statusEvent({ changelog: undefined })).readable, false);
 });
 
+// @doppel:req R46 -- a user change into a review status is recorded as transition:<issue>; others are not
+test('transitions into a review status are recorded, others are not', async () => {
+  const s = setup();
+  const ev = (toString, extra = {}) => statusEvent({ changelog: { id: 'c1', items: [{ field: 'status', to: '3', toString }] }, ...extra });
+  await s.intake.handleStatusChange(ev('In Review'));
+  assert.equal((await s.kvs.get('transition:P-1')).toStatus, 'In Review');
+  assert.equal((await s.kvs.get('transition:P-1')).transitionKey, '10|3|c1');
+  s.kvs.m.delete('transition:P-1');
+  await s.intake.handleStatusChange(ev('Code REVIEW', { selfGenerated: true }));
+  await s.intake.handleStatusChange(ev('Done'));
+  assert.equal(s.kvs.m.has('transition:P-1'), false);
+  await s.intake.handleStatusChange(ev('code review'));
+  assert.ok(s.kvs.m.has('transition:P-1'));
+});
+
 // @doppel:req R15 -- transition key with timestamp fallback
 test('transitionKey uses the changelog id, else the timestamp', () => {
   assert.equal(transitionKey('10', '3', 'c1', 99), '10|3|c1');

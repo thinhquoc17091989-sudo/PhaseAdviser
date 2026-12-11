@@ -4,7 +4,7 @@ import test from 'node:test';
 import * as index from '../src/index.js';
 import { createHandlers, READ_ONLY_ACTIONS } from '../src/index.js';
 
-// @doppel:begin block=mcp-module req=R5,R6 design=codegeist-phase-advisor/evidence
+// @doppel:begin block=mcp-module req=R5,R6,R47 design=codegeist-phase-advisor/evidence
 
 const ok = (body) => ({ ok: true, status: 200, json: async () => body });
 const fail = (status) => ({ ok: false, status, json: async () => ({ secret: 'tenant body' }), text: async () => 'tenant body' });
@@ -33,9 +33,9 @@ function recorder(routes) {
 // @doppel:req R5 -- the four read-only handlers exist and nothing else is exposed
 test('exposes the four read-only actions and no write handler', () => {
   assert.deepEqual(Object.keys(READ_ONLY_ACTIONS).sort(),
-    ['find-similar-issues', 'get-issue-context', 'get-process-profile', 'search-knowledge']);
+    ['analyze_change_request', 'find-similar-issues', 'get-issue-context', 'get-process-profile', 'search-knowledge']);
   const handlers = createHandlers(recorder([]).client);
-  assert.deepEqual(Object.keys(handlers).sort(), ['findSimilarIssues', 'getIssueContext', 'getProcessProfile', 'searchKnowledge']);
+  assert.deepEqual(Object.keys(handlers).sort(), ['analyzeChangeRequest', 'findSimilarIssues', 'getIssueContext', 'getProcessProfile', 'searchKnowledge']);
   for (const name of Object.values(READ_ONLY_ACTIONS)) assert.equal(typeof index[name], 'function');
 });
 
@@ -47,6 +47,13 @@ test('get-issue-context reads the issue and infers the phase', async () => {
   assert.equal(result.components[0], 'brake');
   assert.ok(result.phase);
   assert.deepEqual(calls.map((c) => c.method), ['GET']);
+});
+
+// @doppel:req R47 -- analyze_change_request returns the get-cr-risks JSON and writes nothing
+test('analyze_change_request is exposed and rejects a malformed issue key', async () => {
+  assert.equal(READ_ONLY_ACTIONS.analyze_change_request, 'analyzeChangeRequest');
+  assert.equal(typeof index.analyzeChangeRequest, 'function');
+  await assert.rejects(createHandlers(recorder([]).client).analyzeChangeRequest({ issueKey: 'nope' }), /valid Jira issue key/);
 });
 
 test('get-issue-context takes the key from the Jira context', async () => {

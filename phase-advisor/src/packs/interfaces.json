@@ -1,0 +1,42 @@
+{
+  "pack": "interfaces",
+  "title": "Interfaces",
+  "rules": [
+    {
+      "id": "INT-1",
+      "pack": "interfaces",
+      "title": "Changed edge label",
+      "check": "changedEdge",
+      "params": {},
+      "needs": ["edges"],
+      "tags": [],
+      "severity": "medium",
+      "focus": "The link at {block} changes: its label differs from the first analysis or the change request names it.",
+      "checks": ["Check whether both ends of the link at {block} agree on the new label.", "Check whether the data the link carries changes with it."]
+    },
+    {
+      "id": "INT-2",
+      "pack": "interfaces",
+      "title": "Data read by more than one consumer",
+      "check": "multiConsumer",
+      "params": { "scope": "direct" },
+      "needs": ["edge.consumers or edge.data"],
+      "tags": [],
+      "severity": "medium",
+      "focus": "Data that {block} sends or receives is read by more than one consumer.",
+      "checks": ["Check whether every consumer of the data at {block} accepts the change.", "Check whether the consumers are tested against the new data."]
+    },
+    {
+      "id": "INT-3",
+      "pack": "interfaces",
+      "title": "External system must change",
+      "check": "externalCounterpart",
+      "params": {},
+      "needs": ["block.role"],
+      "tags": [],
+      "severity": "high",
+      "focus": "A changed link of {block} ends at an external system that someone else owns.",
+      "checks": ["Check whether the owner of the external system at the end of the link of {block} must change it.", "Check whether the change can be released before the external system is ready."]
+    }
+  ]
+}

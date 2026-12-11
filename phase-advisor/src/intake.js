@@ -3,6 +3,7 @@ import { readStoredScan, refreshStyles, resolveEffective } from './profile.js';
 import { createProfileStore } from './profile-store.js';
 import { createRunLedger } from './ledger.js';
 import { createSettingsStore } from './settings.js';
+import { createReviewState } from './review-state.js';
 
 // @doppel:begin block=run-queue req=R12,R15 design=codegeist-phase-advisor/auto-advice
 
@@ -39,7 +40,7 @@ export function createRunQueue({ queue } = {}) {
 
 // @doppel:end block=run-queue
 
-// @doppel:begin block=event-intake req=R12,R15,R17,R25 design=codegeist-phase-advisor/auto-advice
+// @doppel:begin block=event-intake req=R12,R15,R17,R25,R46 design=codegeist-phase-advisor/auto-advice
 
 export const OPT_OUT_LABEL = 'no-phase-advice';
 export const SPRINT_PAGE = 50;
@@ -119,6 +120,7 @@ export function createEventIntake(deps = {}) {
   const now = deps.now ?? (() => Date.now());
   const kvs = async () => deps.kvs ?? forgeKvs();
   const layerOf = deps.layerOf ?? defaultLayer;
+  const reviewState = deps.reviewState ?? createReviewState(deps.kvs ? { kvs: deps.kvs } : {});
 
   const getStyle = deps.getStyle ?? (async (projectKey) => {
     const scan = await readStoredScan(projectKey, deps.kvs ? { kvs: deps.kvs } : {});
@@ -194,8 +196,27 @@ export function createEventIntake(deps = {}) {
     return latest;
   }
 
+  /**
+   * Records a user's status change into a status whose name contains "review" as `transition:<issue>`.
+   * Queues nothing. Returns the record, or null when the event is not such a change.
+   */
+  // @doppel:req R46,R12 -- only user changes into a review status are recorded; the app's own changes and other statuses are not
+  async function recordReviewTransition(event) {
+    if (!isObj(event) || event.selfGenerated === true || event.ignoreSelf === true) return null;
+    const item = statusItem(event).item;
+    const name = item?.toString;
+    if (typeof name !== 'string' || !name.toLowerCase().includes('review')) return null;
+    const issue = event.issue ?? {};
+    if (!issue.key) return null;
+    const key = transitionKey(issue.id, item.to, event.changelog?.id, event.eventTimestamp ?? event.timestamp ?? now());
+    const record = { transitionKey: key, toStatusId: String(item.to), toStatus: name, at: now() };
+    await reviewState.setTransition(issue.key, record);
+    return record;
+  }
+
   // @doppel:req R12 -- the handler makes no model call: filter, claim, push one job
   async function handleStatusChange(event) {
+    try { await recordReviewTransition(event); } catch { /* the flag is optional; never block intake */ }
     const issue = event?.issue ?? {};
     const projectKey = issue.fields?.project?.key ?? event?.project?.key ?? String(issue.key ?? '').split('-')[0];
     const g = await gate(projectKey);

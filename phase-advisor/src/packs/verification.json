@@ -1,0 +1,30 @@
+{
+  "pack": "verification",
+  "title": "Verification",
+  "rules": [
+    {
+      "id": "VER-1",
+      "pack": "verification",
+      "title": "Changed block without a test file",
+      "check": "blockWithoutTests",
+      "params": { "scope": "direct" },
+      "needs": ["block.tests"],
+      "tags": [],
+      "severity": "medium",
+      "focus": "{block} changes and no test file is mapped to it.",
+      "checks": ["Check whether a test covers the change in {block}.", "Check whether the test files of {block} are listed in the model."]
+    },
+    {
+      "id": "VER-2",
+      "pack": "verification",
+      "title": "Change request requirement without a mapped test",
+      "check": "requirementWithoutTest",
+      "params": {},
+      "needs": ["block.requirements", "block.tests"],
+      "tags": [],
+      "severity": "high",
+      "focus": "A requirement of the change request is carried by {block}, which has no mapped test.",
+      "checks": ["Check which test would fail if the requirement carried by {block} broke.", "Check whether the tests of {block} are listed in the model."]
+    }
+  ]
+}

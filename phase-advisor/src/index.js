@@ -1,14 +1,14 @@
 import api, { assumeTrustedRoute } from '@forge/api';
 
 import { adfToText } from './adf.js';
-import { formatOperationError, shapeKnowledgePages } from './context.js';
+import { formatOperationError, getCrRisks, shapeKnowledgePages } from './context.js';
 import { inferPhase } from './phase.js';
 import { createProfileStore } from './profile-store.js';
 import { getSetupView } from './profile.js';
 import { buildKnowledgeCql, buildSimilarIssuesJql, extractKeywords } from './query.js';
 import { rankSimilarIssues } from './rank.js';
 
-// @doppel:begin block=mcp-module req=R5,R6 design=codegeist-phase-advisor/evidence
+// @doppel:begin block=mcp-module req=R5,R6,R47 design=codegeist-phase-advisor/evidence
 
 /*
  * Read-only actions exposed to the Rovo agent and, through `rovo:mcp`, to external clients.
@@ -127,7 +127,12 @@ export function createHandlers(client, deps = {}) {
     return { projectKey, ...view };
   }
 
-  return { getIssueContext, findSimilarIssues, searchKnowledge, getProcessProfile };
+  // @doppel:req R47 -- analyze_change_request: the same JSON as get-cr-risks, read-only, as the invoking user
+  async function analyzeChangeRequest(payload = {}) {
+    return getCrRisks(resolveIssueKey(payload), { ...deps, client });
+  }
+
+  return { getIssueContext, findSimilarIssues, searchKnowledge, getProcessProfile, analyzeChangeRequest };
 }
 
 /** The action ids exposed over `rovo:mcp`, mapped to the handler names. Read-only by construction. */
@@ -136,6 +141,7 @@ export const READ_ONLY_ACTIONS = Object.freeze({
   'find-similar-issues': 'findSimilarIssues',
   'search-knowledge': 'searchKnowledge',
   'get-process-profile': 'getProcessProfile',
+  analyze_change_request: 'analyzeChangeRequest',
 });
 
 // Forge handlers: called as (payload, context), so the client is always the invoking user's.
@@ -144,6 +150,7 @@ export const getIssueContext = (payload) => forUser().getIssueContext(payload);
 export const findSimilarIssues = (payload) => forUser().findSimilarIssues(payload);
 export const searchKnowledge = (payload) => forUser().searchKnowledge(payload);
 export const getProcessProfile = (payload) => forUser().getProcessProfile(payload);
+export const analyzeChangeRequest = (payload) => forUser().analyzeChangeRequest(payload);
 
 function resolveIssueKey(payload = {}) {
   const supplied = normaliseKey(payload.issueKey);
