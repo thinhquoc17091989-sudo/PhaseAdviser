@@ -35,9 +35,9 @@ function stubClient({ pages = true } = {}) {
   const confluence = async (path) => {
     const p = decodeURIComponent(path);
     if (p.includes('/content/search')) return ok({ results: pages ? [{ id: '10', title: 'BIKE architecture', version: { number: 1 } }] : [] });
-    if (p.includes('/content/10/child/page')) return ok({ results: [{ id: '11', title: 'bike-share', version: { number: 1 } }] });
-    if (p.includes('/content/10?')) return ok({ version: { number: 1 }, body: { storage: { value: code(MODEL_TEXT) } } });
-    if (p.includes('/content/11?')) return ok({ version: { number: 1 }, body: { storage: { value: code(SVG_TEXT) } } });
+    if (p.includes('/pages/10/children')) return ok({ results: [{ id: '11', title: 'bike-share', version: { number: 1 } }] });
+    if (p.includes('/pages/10?')) return ok({ version: { number: 1 }, body: { storage: { value: code(MODEL_TEXT) } } });
+    if (p.includes('/pages/11?')) return ok({ version: { number: 1 }, body: { storage: { value: code(SVG_TEXT) } } });
     return fail(404);
   };
   return { jira, confluence };

@@ -33,9 +33,41 @@ const decodeEntities = (s) => s
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
   .replace(/&amp;/g, '&');
 
-/** All code blocks of a Confluence storage-format body, in page order. */
+/** Parses an ADF document given as an object or as the JSON string of body.atlas_doc_format.value. */
+function asAdf(body) {
+  if (body && typeof body === 'object' && body.type === 'doc') return body;
+  if (typeof body !== 'string' || !body.trimStart().startsWith('{')) return null;
+  try {
+    const doc = JSON.parse(body);
+    return doc && typeof doc === 'object' && doc.type === 'doc' ? doc : null;
+  } catch {
+    return null;
+  }
+}
+
+/** All codeBlock nodes of an ADF document, in page order, as plain text. */
+function adfCodeBlocks(doc) {
+  const out = [];
+  const walk = (node, depth) => {
+    if (!node || typeof node !== 'object' || depth > 50) return;
+    if (node.type === 'codeBlock') {
+      out.push((node.content ?? []).map((c) => (typeof c?.text === 'string' ? c.text : '')).join('').trim());
+      return;
+    }
+    for (const child of Array.isArray(node.content) ? node.content : []) walk(child, depth + 1);
+  };
+  walk(doc, 0);
+  return out;
+}
+
+/**
+ * All code blocks of a page body, in page order. The body is ADF (Confluence REST API v2,
+ * body-format=atlas_doc_format, as an object or its JSON string) or, as a fallback, storage format.
+ */
 // @doppel:req R38 -- model.json and the SVG are read from code blocks of the page body
 export function extractCodeBlocks(storage) {
+  const adf = asAdf(storage);
+  if (adf) return adfCodeBlocks(adf);
   const out = [];
   if (typeof storage !== 'string') return out;
   const macro = /<ac:structured-macro\b[^>]*\bac:name="code"[^>]*>([\s\S]*?)<\/ac:structured-macro>/g;
@@ -359,10 +391,16 @@ export function createModelReader({ client, cache } = {}) {
     let res;
     try {
       res = await client.confluence(path, { headers: { Accept: 'application/json' } });
-    } catch {
-      throw new ModelReaderError(operation, null, 'request not sent');
+    } catch (e) {
+      // The cause is the platform's error message (no headers, no tokens); without it a live failure is opaque.
+      const cause = String(e?.message ?? e ?? 'unknown error').slice(0, 300);
+      console.error(`model-reader: ${operation}: ${path.split('?')[0]}: ${cause}`);
+      throw new ModelReaderError(operation, null, `request not sent (${cause})`);
     }
-    if (!res || !res.ok) throw new ModelReaderError(operation, res?.status ?? null);
+    if (!res || !res.ok) {
+      console.error(`model-reader: ${operation}: ${path.split('?')[0]}: status ${res?.status ?? 'none'}`);
+      throw new ModelReaderError(operation, res?.status ?? null);
+    }
     try {
       return await res.json();
     } catch {
@@ -378,23 +416,32 @@ export function createModelReader({ client, cache } = {}) {
     return Array.isArray(data?.results) ? data.results : [];
   }
 
-  // @doppel:req R38 -- find the parent page by the label and the project key (label, else title), as the viewing user
+  // View pages carry the same label as the parent; their title ends with " · <view id>".
+  const isViewPage = (p) => / · /.test(String(p?.title ?? ''));
+
+  // @doppel:req R38 -- find the parent page: label in the space whose key is the project key, else a second label, else the title
   async function findParent(projectKey) {
     if (typeof projectKey !== 'string' || !PROJECT_KEY.test(projectKey)) {
       throw new ModelReaderError('find parent page', null, 'invalid project key');
     }
     const base = `type = page AND label = ${cqlString(ARCHITECTURE_LABEL)}`;
-    const byLabel = await search('find parent page by label', `${base} AND label = ${cqlString(projectKey.toLowerCase())}`);
-    const found = byLabel[0] ?? (await search('find parent page by title', `${base} AND title ~ ${cqlString(projectKey)}`))
-      .find((p) => norm(p.title).split(/[^a-z0-9_]+/).includes(norm(projectKey)));
+    const parentOf = (results) => results.find((p) => !isViewPage(p)) ?? null;
+    let found = parentOf(await search('find parent page in space', `${base} AND space = ${cqlString(projectKey.toUpperCase())}`));
+    if (!found) found = parentOf(await search('find parent page by label', `${base} AND label = ${cqlString(projectKey.toLowerCase())}`));
+    if (!found) {
+      found = (await search('find parent page by title', `${base} AND title ~ ${cqlString(projectKey)}`))
+        .find((p) => !isViewPage(p) && norm(p.title).split(/[^a-z0-9_]+/).includes(norm(projectKey))) ?? null;
+    }
     if (!found) return null;
     return { id: String(found.id), title: found.title, version: found.version?.number ?? null };
   }
 
+  // @doppel:req R38 -- page bodies are read with the Confluence REST API v2 in ADF (verified live); storage format is a fallback
   async function readBody(operation, pageId, version) {
-    const q = version != null ? `&status=historical&version=${encodeURIComponent(version)}` : '';
-    const data = await request(operation, `/wiki/rest/api/content/${encodeURIComponent(pageId)}?expand=body.storage,version${q}`);
-    return { storage: data?.body?.storage?.value ?? '', version: data?.version?.number ?? version ?? null };
+    const q = version != null ? `&version=${encodeURIComponent(version)}` : '';
+    const data = await request(operation, `/wiki/api/v2/pages/${encodeURIComponent(pageId)}?body-format=atlas_doc_format${q}`);
+    const body = data?.body?.atlas_doc_format?.value ?? data?.body?.storage?.value ?? '';
+    return { storage: body, version: data?.version?.number ?? version ?? null };
   }
 
   // @doppel:req R38,R45 -- read model.json from the parent page body; a former version on request; cached by page id and version
@@ -418,13 +465,18 @@ export function createModelReader({ client, cache } = {}) {
 
   async function listChildren(parentId) {
     const data = await request('list child pages',
-      `/wiki/rest/api/content/${encodeURIComponent(parentId)}/child/page?limit=${MAX_CHILDREN}&expand=version`);
+      `/wiki/api/v2/pages/${encodeURIComponent(parentId)}/children?limit=${MAX_CHILDREN}`);
     return Array.isArray(data?.results) ? data.results : [];
   }
 
   /** `view` is a model.json view ({ id, title, svg }) or a view id string. */
   function matchChild(children, view) {
     const v = typeof view === 'string' ? { id: view } : view ?? {};
+    // Published layout: "<parent title> · <view id>". Exact suffix first, so "bike-share" never picks "bike-share/riding".
+    if (v.id) {
+      const bySuffix = children.find((c) => norm(c.title).endsWith(` · ${norm(v.id)}`));
+      if (bySuffix) return bySuffix;
+    }
     const names = [v.id, v.title, v.svg].filter(Boolean).map(norm);
     for (const n of names) {
       const exact = children.find((c) => norm(c.title) === n);

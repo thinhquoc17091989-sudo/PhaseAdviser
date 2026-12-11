@@ -17,9 +17,9 @@ function fakeClient(log = []) {
       if (p.includes('/content/search')) {
         return p.includes('label = "bike"') ? ok({ results: [{ id: '10', title: 'BIKE architecture', version: { number: 3 } }] }) : ok({ results: [] });
       }
-      if (p.includes('/content/10/child/page')) return ok({ results: [{ id: '11', title: 'bike', version: { number: 2 } }] });
-      if (p.includes('/content/10?')) return ok({ version: { number: p.includes('version=1') ? 1 : 3 }, body: { storage: { value: code(JSON.stringify(MODEL)) } } });
-      if (p.includes('/content/11?')) return ok({ version: { number: 2 }, body: { storage: { value: code('<svg><g data-block="a"/></svg>') } } });
+      if (p.includes('/pages/10/children')) return ok({ results: [{ id: '11', title: 'bike', version: { number: 2 } }] });
+      if (p.includes('/pages/10?')) return ok({ version: { number: p.includes('version=1') ? 1 : 3 }, body: { storage: { value: code(JSON.stringify(MODEL)) } } });
+      if (p.includes('/pages/11?')) return ok({ version: { number: 2 }, body: { storage: { value: code('<svg><g data-block="a"/></svg>') } } });
       return { ok: false, status: 404, json: async () => ({ secret: 'body' }) };
     },
   };
@@ -39,9 +39,9 @@ test('reads model and view svg as the client, and caches by page id and version'
   const first = await reader.readModel('BIKE');
   assert.equal(first.version, 3);
   assert.equal(first.model.schemaVersion, 1);
-  const before = log.filter((p) => p.includes('/content/10?')).length;
+  const before = log.filter((p) => p.includes('/pages/10?')).length;
   await reader.readModel('BIKE');
-  assert.equal(log.filter((p) => p.includes('/content/10?')).length, before);
+  assert.equal(log.filter((p) => p.includes('/pages/10?')).length, before);
   const view = await reader.readViewSvg('BIKE', MODEL.views[0]);
   assert.equal(view.pageId, '11');
   assert.match(view.svg, /data-block/);
@@ -52,7 +52,7 @@ test('returns the latest page version, the approval fields and the history link,
   const approved = { commit: 'abc1234', at: '2026-12-03', by: 'ana' };
   const withApproval = { ...MODEL, views: [{ ...MODEL.views[0], approved }] };
   const client = {
-    confluence: async (path) => (decodeURIComponent(path).includes('/content/10?')
+    confluence: async (path) => (decodeURIComponent(path).includes('/pages/10?')
       ? ok({ version: { number: path.includes('version=1') ? 1 : 3 }, body: { storage: { value: code(JSON.stringify(withApproval)) } } })
       : fakeClient().confluence(path)),
   };
@@ -71,7 +71,7 @@ test('reads a former version on request', async () => {
   const log = [];
   const r = await createModelReader({ client: fakeClient(log) }).readModel('BIKE', { version: 1 });
   assert.equal(r.version, 1);
-  assert.ok(log.some((p) => p.includes('status=historical&version=1')));
+  assert.ok(log.some((p) => p.startsWith('/wiki/api/v2/pages/10?body-format=atlas_doc_format&version=1')));
 });
 
 test('returns null when no page is found; errors name operation and status, not body', async () => {
@@ -79,7 +79,68 @@ test('returns null when no page is found; errors name operation and status, not 
   assert.equal(await reader.readModel('NOPE'), null);
   await assert.rejects(() => reader.findParent('bad key"'), ModelReaderError);
   const failing = createModelReader({ client: { confluence: async () => ({ ok: false, status: 403, json: async () => ({ secret: 'x' }) }) } });
-  await assert.rejects(() => failing.findParent('BIKE'), (e) => e.status === 403 && /find parent page by label/.test(e.message) && !/secret/.test(e.message));
+  await assert.rejects(() => failing.findParent('BIKE'), (e) => e.status === 403 && /find parent page in space/.test(e.message) && !/secret/.test(e.message));
+  // A thrown platform error keeps its message, so a live failure can be diagnosed.
+  const throwing = createModelReader({ client: { confluence: async () => { throw new Error('scope missing'); } } });
+  await assert.rejects(() => throwing.findParent('BIKE'), (e) => /request not sent \(scope missing\)/.test(e.message));
+});
+
+// ---- Live layout (verified on the demo site, 2026-12-11): v2 API, ADF bodies, view pages share the label ----
+const adfBody = (text, language) => JSON.stringify({
+  type: 'doc', version: 1,
+  content: [
+    { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'model.json' }] },
+    { type: 'codeBlock', attrs: { language }, content: [{ type: 'text', text }] },
+  ],
+});
+const LIVE_SVG = '<svg xmlns="http://www.w3.org/2000/svg"><g data-block="http-api"><rect width="10" height="10"/></g></svg>';
+
+function liveClient(log = []) {
+  return {
+    confluence: async (path) => {
+      log.push(path);
+      const p = decodeURIComponent(path);
+      if (p.includes('/content/search')) {
+        return ok({ results: p.includes('space = "BIKE"') ? [
+          { id: '21', title: 'Bike Share architecture · bike-share/riding', version: { number: 1 } },
+          { id: '22', title: 'Bike Share architecture · bike-share', version: { number: 1 } },
+          { id: '20', title: 'Bike Share architecture', version: { number: 4 } },
+        ] : [] });
+      }
+      if (p.startsWith('/wiki/api/v2/pages/20/children')) {
+        return ok({ results: [
+          { id: '21', title: 'Bike Share architecture · bike-share/riding' },
+          { id: '22', title: 'Bike Share architecture · bike-share' },
+        ] });
+      }
+      if (p.startsWith('/wiki/api/v2/pages/20?')) return ok({ version: { number: 4 }, body: { atlas_doc_format: { value: adfBody(JSON.stringify(MODEL), 'json'), representation: 'atlas_doc_format' } } });
+      if (p.startsWith('/wiki/api/v2/pages/22?')) return ok({ version: { number: 1 }, body: { atlas_doc_format: { value: adfBody(LIVE_SVG, 'xml'), representation: 'atlas_doc_format' } } });
+      return { ok: false, status: 404, json: async () => ({}) };
+    },
+  };
+}
+
+// @doppel:req R38 -- parent found by label in the space; view pages with the same label are skipped; ADF code blocks are read
+test('reads the live layout: space search, parent without " · ", ADF code blocks, view by title suffix', async () => {
+  const log = [];
+  const reader = createModelReader({ client: liveClient(log) });
+  const parent = await reader.findParent('BIKE');
+  assert.deepEqual(parent, { id: '20', title: 'Bike Share architecture', version: 4 });
+  const m = await reader.readModel('BIKE');
+  assert.deepEqual(m.model, MODEL);
+  assert.equal(m.version, 4);
+  const v = await reader.readViewSvg('BIKE', 'bike-share');
+  assert.equal(v.pageId, '22', 'bike-share must not match bike-share/riding');
+  assert.match(v.svg, /data-block="http-api"/);
+  assert.ok(log.some((p) => p.startsWith('/wiki/api/v2/pages/20?body-format=atlas_doc_format')));
+  assert.ok(!log.some((p) => p.includes('/rest/api/content/2')), 'no v1 page reads');
+});
+
+test('extracts code blocks from an ADF body given as a JSON string or an object', () => {
+  assert.deepEqual(extractModelJson(adfBody('{"schemaVersion":1}', 'json')), { schemaVersion: 1 });
+  assert.deepEqual(extractModelJson(JSON.parse(adfBody('{"schemaVersion":1}', 'json'))), { schemaVersion: 1 });
+  assert.match(extractSvg(adfBody(LIVE_SVG, 'xml')), /^<svg/);
+  assert.equal(extractModelJson(adfBody('not json', 'json')), null);
 });
 
 const pageClient = (modelBody, log = []) => ({
@@ -87,7 +148,7 @@ const pageClient = (modelBody, log = []) => ({
     log.push(path);
     const p = decodeURIComponent(path);
     if (p.includes('/content/search')) return ok({ results: [{ id: '10', title: 'BIKE', version: { number: 1 } }] });
-    if (p.includes('/child/page')) return ok({ results: [] });
+    if (p.includes('/children')) return ok({ results: [] });
     return ok({ version: { number: 1 }, body: { storage: { value: modelBody } } });
   },
 });
@@ -124,7 +185,7 @@ test('serves a cache hit without reading the page body, and misses on another ve
   const cache = { get: async (id, v) => store.get(`${id}@${v}`), set: async (id, v, val) => { store.set(`${id}@${v}`, val); } };
   const reader = createModelReader({ client: fakeClient(log), cache });
   assert.equal((await reader.readModel('BIKE')).title, 'cached');
-  assert.equal(log.filter((p) => p.includes('/content/10?')).length, 0);
+  assert.equal(log.filter((p) => p.includes('/pages/10?')).length, 0);
   const old = await reader.readModel('BIKE', { version: 1 });
   assert.equal(old.version, 1);
   assert.ok(store.has('10@1'));
