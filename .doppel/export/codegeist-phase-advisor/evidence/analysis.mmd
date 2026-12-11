@@ -13,8 +13,6 @@ flowchart TD
   RuleEngine[Rule engine]
   %% type: Forge function, optional cited LLM layer
   RiskReasoner[Risk reasoner]
-  %% type: Forge function, pure code
-  ArchitectureDiff[Architecture diff]
   %% type: Forge function, pure code over the sanitized SVG
   DiagramOverlay[Diagram overlay]
   %% type: Forge storage
@@ -23,34 +21,46 @@ flowchart TD
   IssuePanel[/Issue panel/]
   %% type: Forge Custom UI, SVG, only with the Forge CLI
   SvgRenderer[SVG renderer]
-  ModelReader -->|label search, architecture page, view page, page versions ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST| ConfluenceApi
+  %% type: Forge function, pure code over stored and new risk ids
+  AnalysisHistory[Analysis history]
+  ModelReader -->|label search, architecture page, view page, page versions · REST| ConfluenceApi
   ModelReader -->|model cache by page id and version| ReviewState
   SettingsStore -->|enabled packs, custom pack rules| RuleEngine
-  ContextActions -->|CR labels, components and text| ImpactMapper
+  ContextActions -->|CR labels, components, text and attachment text| ImpactMapper
   ModelReader -->|block ids, names, requirements, edges| ImpactMapper
   ImpactMapper -->|CR text, block ids and names, when nothing matched (optional)| ForgeLlm
   ForgeLlm -->|proposed blocks with verbatim quotes| ImpactMapper
-  ImpactMapper -->|direct and indirect blocks with match reason, unknown block labels, CR requirements| RuleEngine
+  ImpactMapper -->|direct and indirect blocks with match reason, change kinds, unknown block labels, CR requirements| RuleEngine
   ModelReader -->|blocks, edges with verbs, views, requirements, files, tests, optional v2 fields| RuleEngine
-  RuleEngine -->|rule risks with pack, rule, tags, severity, citations| RiskReasoner
+  RuleEngine -->|rule risks with stable id, pack, rule, tags, severity, citations| RiskReasoner
   RiskReasoner -->|risk prompts with fact ids and model elements (optional)| ForgeLlm
   ForgeLlm -->|cited risks| RiskReasoner
   RiskReasoner -->|analysis: model page, version, commit, impacted blocks, risks| ReviewState
-  ReviewState -->|model version at first analysis| ArchitectureDiff
-  ModelReader -->|first-analysis and latest model| ArchitectureDiff
-  ArchitectureDiff -->|changed blocks and edges| DiagramOverlay
   ModelReader -->|sanitized view SVG, freshness| DiagramOverlay
   ReviewState -->|risks per block| DiagramOverlay
   DiagramOverlay -->|recoloured SVG as data URI| IssuePanel
-  ArchitectureDiff -->|added, changed and removed blocks and edges| IssuePanel
-  ReviewState -->|analysis, handled marks| IssuePanel
+  ReviewState -->|analysis, confirmed blocks, handled marks, frozen SVG| IssuePanel
   IssuePanel -->|mark handled with note| ReviewState
   ReviewState -->|analysis, handled marks| ContextActions
   ContextActions -->|analysis and handled-mark reads| ReviewState
   IssuePanel -->|analysis requests as the viewing user| ContextActions
-  User -->|panel views, risk details, mark handled| IssuePanel
-  IssuePanel -->|headline, recoloured diagram, freshness, risks, details| User
+  User -->|panel views, risk details, mark handled, picked blocks, change kinds, short description| IssuePanel
+  IssuePanel -->|headline, recoloured or frozen diagram, freshness, risks with marks, update notice, not-enough-to-judge notice with checklist, unread attachments, details| User
   AutoAdvice -->|transition into review, open risk count request, flagged marker| ReviewState
   ReviewState -->|open risk count, transition into review| AutoAdvice
   IssuePanel -->|blocks with boxes, severities (fallback)| SvgRenderer
   SvgRenderer -->|selected block| IssuePanel
+  ReviewState -->|user-picked blocks and change kinds| ImpactMapper
+  ImpactMapper -->|not enough to judge impact, depth Generic, what is missing, unmapped suggestions| IssuePanel
+  ImpactMapper -->|insufficient-input status and depth for the panel JSON| ContextActions
+  ModelReader -->|block ids and names for the checklist| IssuePanel
+  IssuePanel -->|picked blocks, change kinds, short description| ReviewState
+  ContextActions -->|issue key, status category| AnalysisHistory
+  ReviewState -->|stored analysis: page id, version, approved, blocks, risks, frozen SVG| AnalysisHistory
+  ModelReader -->|latest page version, approved commit, at and by, page history link| AnalysisHistory
+  RiskReasoner -->|current risks with stable ids| AnalysisHistory
+  AnalysisHistory -->|analysis to store: page id, version, approved, blocks, risks| ReviewState
+  AnalysisHistory -->|risk marks new, no longer applies or unchanged, update notice, frozen flag, history links| IssuePanel
+  AnalysisHistory -->|history marks and frozen flag for the panel JSON| ContextActions
+  DiagramOverlay -->|recoloured SVG to freeze with the analysis| ReviewState
+  ContextActions -->|attachment names not read, short description request| IssuePanel

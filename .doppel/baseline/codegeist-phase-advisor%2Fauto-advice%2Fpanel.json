@@ -138,16 +138,23 @@
   "trace.json"
  ],
  "blocks": {
-  "safety": "e32deea0",
-  "traceability": "aa0d03d7",
-  "testing": "048cd40d",
-  "delivery": "f054c633",
-  "dependencies": "cde76981"
+  "safety": "6fec7aad",
+  "traceability": "975893e8",
+  "testing": "38e25dfe",
+  "delivery": "53044bb4",
+  "dependencies": "b0631c02"
  },
  "config": true,
  "refs": {
   "phase-advisor/test/specialists.test.js": [
    "phase-advisor/src/lifecycle.js"
   ]
+ },
+ "built": {
+  "safety": "8d1687faae1684456bafa90bb8b5d27d76b4f5fe",
+  "traceability": "8d1687faae1684456bafa90bb8b5d27d76b4f5fe",
+  "testing": "8d1687faae1684456bafa90bb8b5d27d76b4f5fe",
+  "delivery": "8d1687faae1684456bafa90bb8b5d27d76b4f5fe",
+  "dependencies": "8d1687faae1684456bafa90bb8b5d27d76b4f5fe"
  }
 }

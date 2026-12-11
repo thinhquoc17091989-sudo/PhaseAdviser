@@ -3,7 +3,7 @@
  "head": "a882fb8279c847e226e69439954e7aed5603bd54",
  "files": {
   "phase-advisor/src/coordinator.js": "c73d3c217ef031bc",
-  "phase-advisor/src/intake.js": "c7d5f361ed395a99",
+  "phase-advisor/src/intake.js": "dbb31414685ece08",
   "phase-advisor/src/ledger.js": "3e9ac705d3343239",
   "phase-advisor/src/panel.js": "66243894ddeac1de",
   "phase-advisor/src/publisher.js": "aeb09b52785a00ca",
@@ -11,12 +11,17 @@
   "phase-advisor/test/coordinator.property.test.js": "df3acf51b98d8eb1",
   "phase-advisor/test/coordinator.test.js": "b2f8049da068266b",
   "phase-advisor/test/intake.property.test.js": "db49caecaeae6e8e",
-  "phase-advisor/test/intake.test.js": "76ebad2f9fbd010c",
+  "phase-advisor/test/intake.test.js": "2977feab9ac5dd0d",
   "phase-advisor/test/ledger.test.js": "6fc6fb36d2a155b1",
   "phase-advisor/test/panel.property.test.js": "09c13f90290d77bb",
   "phase-advisor/test/panel.test.js": "165af1dcd5e624f8",
   "phase-advisor/test/publisher.property.test.js": "0d00f13035905bb3",
-  "phase-advisor/test/publisher.test.js": "e83760d831cb8d29"
+  "phase-advisor/test/publisher.test.js": "e83760d831cb8d29",
+  "phase-advisor/src/change-flag-resolvers.js": "281d788accf9223e",
+  "phase-advisor/src/change-flag.jsx": "c1cc94c1011728dc",
+  "phase-advisor/test/change-flag.test.js": "a31eb4b892e149a5",
+  "phase-advisor/src/agent-actions.js": "bc38e3df1fc3df90",
+  "phase-advisor/test/agent-actions.test.js": "ff5398130ef71509"
  },
  "project": [
   "bin/pa-test-env.js",
@@ -149,15 +154,20 @@
   "test/twg-adapter.unit.test.js",
   "test/verify-runner.aggregation.test.js",
   "test/verify-runner.test.js",
-  "trace.json"
+  "trace.json",
+  "phase-advisor/src/change-flag-resolvers.js",
+  "phase-advisor/src/change-flag.jsx",
+  "phase-advisor/test/change-flag.test.js"
  ],
  "blocks": {
-  "event-intake": "63587df2",
+  "event-intake": "ef442df1",
   "run-queue": "e5ff2488",
   "coordinator": "ae3febf4",
   "specialist-panel": "24b14d4a",
   "publisher": "62e6fb98",
-  "run-ledger": "8c17ab8e"
+  "run-ledger": "8c17ab8e",
+  "change-flag": "83b67bb7",
+  "advisor-agent": "bdcf5ec3"
  },
  "config": true,
  "refs": {
@@ -173,6 +183,7 @@
    "phase-advisor/src/lifecycle.js",
    "phase-advisor/src/profile-store.js",
    "phase-advisor/src/profile.js",
+   "phase-advisor/src/review-state.js",
    "phase-advisor/src/settings.js"
   ],
   "phase-advisor/src/ledger.js": [],
@@ -230,9 +241,27 @@
    "phase-advisor/src/ledger.js",
    "phase-advisor/src/publisher.js",
    "phase-advisor/src/settings.js"
+  ],
+  "phase-advisor/src/change-flag-resolvers.js": [
+   "phase-advisor/src/review-state.js"
+  ],
+  "phase-advisor/src/change-flag.jsx": [],
+  "phase-advisor/test/change-flag.test.js": [
+   "phase-advisor/src/change-flag-resolvers.js",
+   "phase-advisor/src/review-state.js"
+  ],
+  "phase-advisor/src/agent-actions.js": [
+   "phase-advisor/src/panel.js",
+   "phase-advisor/src/publisher.js"
+  ],
+  "phase-advisor/test/agent-actions.test.js": [
+   "phase-advisor/src/agent-actions.js"
   ]
  },
  "built": {
-  "run-ledger": "a882fb8279c847e226e69439954e7aed5603bd54"
+  "run-ledger": "a882fb8279c847e226e69439954e7aed5603bd54",
+  "event-intake": "8d1687faae1684456bafa90bb8b5d27d76b4f5fe",
+  "change-flag": "8d1687faae1684456bafa90bb8b5d27d76b4f5fe",
+  "advisor-agent": "8d1687faae1684456bafa90bb8b5d27d76b4f5fe"
  }
 }

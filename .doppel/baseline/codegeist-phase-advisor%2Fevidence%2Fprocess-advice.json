@@ -6,8 +6,8 @@
   "phase-advisor/src/lifecycle.js": "2abb47a99d331304",
   "phase-advisor/src/profile-store.js": "45242a936397a13d",
   "phase-advisor/src/profile.js": "ec0c67605c419525",
-  "phase-advisor/src/settings-page.jsx": "b30feb0b397fdc94",
-  "phase-advisor/src/settings-resolvers.js": "4b24667ddc8fbbff",
+  "phase-advisor/src/settings-page.jsx": "fe4f74fc8c771739",
+  "phase-advisor/src/settings-resolvers.js": "d24136b4734a5d48",
   "phase-advisor/src/state.js": "5fea8b9d4c3e1be3",
   "phase-advisor/test/gaps.property.test.js": "6e06c6502f22ce91",
   "phase-advisor/test/gaps.test.js": "ed82e813a1ccf625",
@@ -18,7 +18,8 @@
   "phase-advisor/test/profile.test.js": "8a7f1eeb1fdf0a54",
   "phase-advisor/test/settings-resolvers.test.js": "4607c83d1430b2b1",
   "phase-advisor/test/state.property.test.js": "bd435fc0004fc095",
-  "phase-advisor/test/state.test.js": "0f98b01b5333e282"
+  "phase-advisor/test/state.test.js": "0f98b01b5333e282",
+  "phase-advisor/test/settings-page-packs.test.js": "9fe3881c45eb00cf"
  },
  "project": [
   "bin/pa-test-env.js",
@@ -151,7 +152,8 @@
   "test/twg-adapter.unit.test.js",
   "test/verify-runner.aggregation.test.js",
   "test/verify-runner.test.js",
-  "trace.json"
+  "trace.json",
+  "phase-advisor/test/settings-page-packs.test.js"
  ],
  "blocks": {
   "settings-page": "08367e7c",
@@ -177,11 +179,14 @@
    "phase-advisor/src/phase.js",
    "phase-advisor/src/profile-store.js"
   ],
-  "phase-advisor/src/settings-page.jsx": [],
+  "phase-advisor/src/settings-page.jsx": [
+   "phase-advisor/src/rule-engine.js"
+  ],
   "phase-advisor/src/settings-resolvers.js": [
    "phase-advisor/src/lifecycle.js",
    "phase-advisor/src/profile-store.js",
    "phase-advisor/src/profile.js",
+   "phase-advisor/src/rule-engine.js",
    "phase-advisor/src/settings.js"
   ],
   "phase-advisor/src/state.js": [
@@ -225,11 +230,17 @@
   "phase-advisor/test/state.test.js": [
    "phase-advisor/src/lifecycle.js",
    "phase-advisor/src/state.js"
+  ],
+  "phase-advisor/test/settings-page-packs.test.js": [
+   "phase-advisor/src/rule-engine.js",
+   "phase-advisor/src/settings-resolvers.js",
+   "phase-advisor/src/settings.js"
   ]
  },
  "built": {
   "phase-gap-checker": "a882fb8279c847e226e69439954e7aed5603bd54",
   "state-checker": "a882fb8279c847e226e69439954e7aed5603bd54",
-  "profile-store": "a882fb8279c847e226e69439954e7aed5603bd54"
+  "profile-store": "a882fb8279c847e226e69439954e7aed5603bd54",
+  "settings-page": "8d1687faae1684456bafa90bb8b5d27d76b4f5fe"
  }
 }

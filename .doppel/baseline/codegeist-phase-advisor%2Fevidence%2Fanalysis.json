@@ -1,17 +1,23 @@
 {
- "at": "2026-12-11T04:17:33.865Z",
- "head": "a882fb8279c847e226e69439954e7aed5603bd54",
+ "at": "2026-12-11T10:05:24.564Z",
+ "head": "8d1687faae1684456bafa90bb8b5d27d76b4f5fe",
  "files": {
-  "phase-advisor/src/context.js": "bbbd8fa5fc3f197b",
-  "phase-advisor/src/phase.js": "96dcab1e9bfa6fd6",
-  "phase-advisor/src/query.js": "fd7a167a8bf98695",
-  "phase-advisor/src/rank.js": "b8b88d2f1b2cccde",
-  "phase-advisor/src/settings.js": "67cd3293e9766194",
-  "phase-advisor/test/context.property.test.js": "cb6afe2981f0474f",
-  "phase-advisor/test/context.test.js": "5eb2832735179739",
-  "phase-advisor/test/ledger.test.js": "6fc6fb36d2a155b1",
-  "phase-advisor/test/logic.test.js": "9bd3e96e3eb5e389",
-  "phase-advisor/test/phase.property.test.js": "8b77513881a3e621"
+  "phase-advisor/src/diagram-overlay.js": "5fb3a84cf59cade5",
+  "phase-advisor/src/impact-mapper.js": "c86b208358c8c9c3",
+  "phase-advisor/src/issue-panel-resolvers.js": "4a5adffbb26ecd5e",
+  "phase-advisor/src/issue-panel.jsx": "fa5c668a67a29770",
+  "phase-advisor/src/model-reader.js": "99e0988d3bcf5d83",
+  "phase-advisor/src/review-state.js": "02c9c6c3dc97100f",
+  "phase-advisor/src/risk-reasoner.js": "9f01434c9016bbb6",
+  "phase-advisor/src/rule-engine.js": "12c94fbb7c3e371b",
+  "phase-advisor/test/bike-acceptance.test.js": "9da10422f942cb51",
+  "phase-advisor/test/diagram-overlay.test.js": "bd445e6b0b47fdba",
+  "phase-advisor/test/impact-mapper.test.js": "68bac70ab286e170",
+  "phase-advisor/test/issue-panel.test.js": "fdf81d287475473c",
+  "phase-advisor/test/model-reader.test.js": "0ca62e4ab239ef44",
+  "phase-advisor/test/review-state.test.js": "df6977ff7ccd70ef",
+  "phase-advisor/test/risk-reasoner.test.js": "ad56c06575479ad5",
+  "phase-advisor/test/rule-engine.test.js": "a6394ce4c8743771"
  },
  "project": [
   "bin/pa-test-env.js",
@@ -22,18 +28,30 @@
   "phase-advisor/package.json",
   "phase-advisor/src/adf.js",
   "phase-advisor/src/agent-actions.js",
+  "phase-advisor/src/architecture-diff.js",
+  "phase-advisor/src/change-flag-resolvers.js",
+  "phase-advisor/src/change-flag.jsx",
   "phase-advisor/src/context.js",
   "phase-advisor/src/coordinator.js",
   "phase-advisor/src/data/lifecycle-model.json",
   "phase-advisor/src/data/style-profiles.json",
   "phase-advisor/src/data/style-weights.json",
   "phase-advisor/src/depth.js",
+  "phase-advisor/src/diagram-overlay.js",
   "phase-advisor/src/gaps.js",
   "phase-advisor/src/handlers.js",
+  "phase-advisor/src/impact-mapper.js",
   "phase-advisor/src/index.js",
   "phase-advisor/src/intake.js",
+  "phase-advisor/src/issue-panel-resolvers.js",
+  "phase-advisor/src/issue-panel.jsx",
   "phase-advisor/src/ledger.js",
   "phase-advisor/src/lifecycle.js",
+  "phase-advisor/src/model-reader.js",
+  "phase-advisor/src/packs/impact.json",
+  "phase-advisor/src/packs/interfaces.json",
+  "phase-advisor/src/packs/security.json",
+  "phase-advisor/src/packs/verification.json",
   "phase-advisor/src/panel.js",
   "phase-advisor/src/phase.js",
   "phase-advisor/src/profile-store.js",
@@ -41,6 +59,9 @@
   "phase-advisor/src/publisher.js",
   "phase-advisor/src/query.js",
   "phase-advisor/src/rank.js",
+  "phase-advisor/src/review-state.js",
+  "phase-advisor/src/risk-reasoner.js",
+  "phase-advisor/src/rule-engine.js",
   "phase-advisor/src/schemas.js",
   "phase-advisor/src/settings-page.jsx",
   "phase-advisor/src/settings-resolvers.js",
@@ -52,22 +73,39 @@
   "phase-advisor/src/specialists/traceability.json",
   "phase-advisor/src/state.js",
   "phase-advisor/test/agent-actions.test.js",
+  "phase-advisor/test/architecture-diff.test.js",
+  "phase-advisor/test/bike-acceptance.test.js",
+  "phase-advisor/test/change-flag.test.js",
+  "phase-advisor/test/context-actions.test.js",
   "phase-advisor/test/context.property.test.js",
   "phase-advisor/test/context.test.js",
   "phase-advisor/test/coordinator.property.test.js",
   "phase-advisor/test/coordinator.test.js",
   "phase-advisor/test/depth.property.test.js",
   "phase-advisor/test/depth.test.js",
+  "phase-advisor/test/diagram-overlay.test.js",
+  "phase-advisor/test/fixtures/bike-share/crs.json",
+  "phase-advisor/test/fixtures/bike-share/expected.json",
+  "phase-advisor/test/fixtures/bike-share/issues/BIKE-1.json",
+  "phase-advisor/test/fixtures/bike-share/issues/BIKE-2.json",
+  "phase-advisor/test/fixtures/bike-share/issues/BIKE-3.json",
+  "phase-advisor/test/fixtures/bike-share/issues/BIKE-4.json",
+  "phase-advisor/test/fixtures/bike-share/model-v1.json",
+  "phase-advisor/test/fixtures/bike-share/model.json",
+  "phase-advisor/test/fixtures/bike-share/published-v1/model.json",
   "phase-advisor/test/gaps.property.test.js",
   "phase-advisor/test/gaps.test.js",
   "phase-advisor/test/handlers.test.js",
+  "phase-advisor/test/impact-mapper.test.js",
   "phase-advisor/test/index.test.js",
   "phase-advisor/test/intake.property.test.js",
   "phase-advisor/test/intake.test.js",
+  "phase-advisor/test/issue-panel.test.js",
   "phase-advisor/test/ledger.test.js",
   "phase-advisor/test/lifecycle.test.js",
   "phase-advisor/test/logic.test.js",
   "phase-advisor/test/manifest.test.js",
+  "phase-advisor/test/model-reader.test.js",
   "phase-advisor/test/panel.property.test.js",
   "phase-advisor/test/panel.test.js",
   "phase-advisor/test/phase.property.test.js",
@@ -77,6 +115,11 @@
   "phase-advisor/test/profile.test.js",
   "phase-advisor/test/publisher.property.test.js",
   "phase-advisor/test/publisher.test.js",
+  "phase-advisor/test/review-state.test.js",
+  "phase-advisor/test/risk-reasoner.test.js",
+  "phase-advisor/test/rule-engine.test.js",
+  "phase-advisor/test/settings-packs.test.js",
+  "phase-advisor/test/settings-page-packs.test.js",
   "phase-advisor/test/settings-resolvers.test.js",
   "phase-advisor/test/specialists.test.js",
   "phase-advisor/test/state.property.test.js",
@@ -147,47 +190,72 @@
   "trace.json"
  ],
  "blocks": {
-  "context-actions": "7b999850",
-  "settings-store": "d368a7f2"
+  "model-reader": "1e012ac3",
+  "impact-mapper": "2ec98a7d",
+  "rule-engine": "a22f2c8e",
+  "risk-reasoner": "30da66a9",
+  "diagram-overlay": "80fbe439",
+  "review-state": "2ac60e03",
+  "issue-panel": "cea8abeb"
  },
  "config": true,
  "refs": {
-  "phase-advisor/src/context.js": [
-   "phase-advisor/src/phase.js"
+  "phase-advisor/src/diagram-overlay.js": [],
+  "phase-advisor/src/impact-mapper.js": [
+   "phase-advisor/src/adf.js",
+   "phase-advisor/src/review-state.js"
   ],
-  "phase-advisor/src/phase.js": [
-   "phase-advisor/src/lifecycle.js"
-  ],
-  "phase-advisor/src/query.js": [],
-  "phase-advisor/src/rank.js": [],
-  "phase-advisor/src/settings.js": [],
-  "phase-advisor/test/context.property.test.js": [
+  "phase-advisor/src/issue-panel-resolvers.js": [
    "phase-advisor/src/context.js",
-   "phase-advisor/src/query.js",
-   "phase-advisor/src/rank.js"
+   "phase-advisor/src/review-state.js"
   ],
-  "phase-advisor/test/context.test.js": [
+  "phase-advisor/src/issue-panel.jsx": [],
+  "phase-advisor/src/model-reader.js": [
+   "phase-advisor/src/review-state.js"
+  ],
+  "phase-advisor/src/review-state.js": [],
+  "phase-advisor/src/risk-reasoner.js": [
+   "phase-advisor/src/adf.js",
+   "phase-advisor/src/rule-engine.js"
+  ],
+  "phase-advisor/src/rule-engine.js": [
+   "phase-advisor/src/adf.js",
+   "phase-advisor/src/packs/impact.json",
+   "phase-advisor/src/packs/interfaces.json",
+   "phase-advisor/src/packs/security.json",
+   "phase-advisor/src/packs/verification.json"
+  ],
+  "phase-advisor/test/bike-acceptance.test.js": [
+   "phase-advisor/src/impact-mapper.js",
+   "phase-advisor/src/rule-engine.js"
+  ],
+  "phase-advisor/test/diagram-overlay.test.js": [
+   "phase-advisor/src/diagram-overlay.js"
+  ],
+  "phase-advisor/test/impact-mapper.test.js": [
+   "phase-advisor/src/impact-mapper.js",
+   "phase-advisor/src/review-state.js"
+  ],
+  "phase-advisor/test/issue-panel.test.js": [
    "phase-advisor/src/context.js",
-   "phase-advisor/src/gaps.js",
-   "phase-advisor/src/query.js",
-   "phase-advisor/src/state.js"
-  ],
-  "phase-advisor/test/ledger.test.js": [
-   "phase-advisor/src/ledger.js",
+   "phase-advisor/src/issue-panel-resolvers.js",
+   "phase-advisor/src/review-state.js",
    "phase-advisor/src/settings.js"
   ],
-  "phase-advisor/test/logic.test.js": [
-   "phase-advisor/src/phase.js",
-   "phase-advisor/src/query.js",
-   "phase-advisor/src/rank.js"
+  "phase-advisor/test/model-reader.test.js": [
+   "phase-advisor/src/model-reader.js"
   ],
-  "phase-advisor/test/phase.property.test.js": [
-   "phase-advisor/src/lifecycle.js",
-   "phase-advisor/src/phase.js"
+  "phase-advisor/test/review-state.test.js": [
+   "phase-advisor/src/review-state.js"
+  ],
+  "phase-advisor/test/risk-reasoner.test.js": [
+   "phase-advisor/src/risk-reasoner.js"
+  ],
+  "phase-advisor/test/rule-engine.test.js": [
+   "phase-advisor/src/rule-engine.js"
   ]
  },
  "built": {
-  "context-actions": "a882fb8279c847e226e69439954e7aed5603bd54",
-  "settings-store": "a882fb8279c847e226e69439954e7aed5603bd54"
+  "diagram-overlay": "8d1687faae1684456bafa90bb8b5d27d76b4f5fe"
  }
 }

@@ -1,56 +1,58 @@
 {
  "boxes": {
   "mcp-module": {
-   "x": 489.29999999999995,
-   "y": 1995,
+   "x": 444,
+   "y": 1188,
    "w": 170,
    "h": 88
   },
   "context-actions": {
-   "x": 489.29999999999995,
-   "y": 724,
+   "x": 944,
+   "y": 623,
    "w": 170,
    "h": 88
   },
   "depth-scorer": {
-   "x": 981.3,
-   "y": 289,
+   "x": 1993,
+   "y": 576,
    "w": 170,
    "h": 88
   },
   "analysis": {
-   "x": 489.29999999999995,
-   "y": 1503,
+   "x": 1487,
+   "y": 978,
    "w": 220.8000030517578,
    "h": 88
   },
   "fact-extraction": {
-   "x": 981.3,
-   "y": 869,
+   "x": 1487,
+   "y": 645,
    "w": 229,
    "h": 88
   },
   "process-advice": {
-   "x": 981.3,
-   "y": 1893,
+   "x": 944,
+   "y": 854,
    "w": 220.8000030517578,
    "h": 88
   },
   "settings-store": {
-   "x": 981.3,
-   "y": 1762,
+   "x": 944,
+   "y": 985,
    "w": 0,
    "h": 0
   },
   "settings-page": {
-   "x": 489.29999999999995,
-   "y": 1871,
+   "x": 444,
+   "y": 963,
    "w": 196.20001220703125,
    "h": 88
   }
  },
  "drawn": {
   "user>mcp-module": "line",
+  "mcp-module>context-actions": "line",
+  "context-actions>mcp-module": "line",
   "advisor-agent>context-actions": "line",
   "context-actions>advisor-agent": "line",
   "advisor-agent>depth-scorer": "line",
@@ -67,20 +69,18 @@
   "analysis>user": "line",
   "auto-advice>analysis": "line",
   "analysis>auto-advice": "line",
+  "context-actions>analysis": "line",
+  "analysis>context-actions": "line",
   "analysis>forge-llm": "line",
   "forge-llm>analysis": "line",
   "analysis>confluence-api": "line",
+  "analysis>depth-scorer": "line",
   "context-actions>fact-extraction": "line",
   "fact-extraction>forge-llm": "line",
   "user>settings-page": "line",
   "settings-page>settings-store": "line",
+  "settings-store>analysis": "line",
   "settings-page>process-advice": "line",
-  "process-advice>settings-page": "line",
-  "mcp-module>context-actions": "connector",
-  "context-actions>mcp-module": "connector",
-  "context-actions>analysis": "connector",
-  "analysis>context-actions": "connector",
-  "analysis>depth-scorer": "connector",
-  "settings-store>analysis": "connector"
+  "process-advice>settings-page": "line"
  }
 }

@@ -10,8 +10,8 @@
    "labels": "text",
    "theme": "light",
    "approved": {
-    "commit": "a882fb8279c847e226e69439954e7aed5603bd54",
-    "at": "2026-12-11T04:17:28.155Z",
+    "commit": "8d1687faae1684456bafa90bb8b5d27d76b4f5fe",
+    "at": "2026-12-11T10:05:19.731Z",
     "by": "Thinh Lam"
    }
   },
@@ -49,8 +49,8 @@
    "labels": "text",
    "theme": "light",
    "approved": {
-    "commit": "a882fb8279c847e226e69439954e7aed5603bd54",
-    "at": "2026-12-11T04:17:31.849Z",
+    "commit": "8d1687faae1684456bafa90bb8b5d27d76b4f5fe",
+    "at": "2026-12-11T10:05:21.429Z",
     "by": "Thinh Lam"
    }
   },
@@ -62,8 +62,8 @@
    "labels": "text",
    "theme": "light",
    "approved": {
-    "commit": "a882fb8279c847e226e69439954e7aed5603bd54",
-    "at": "2026-12-11T04:17:33.792Z",
+    "commit": "8d1687faae1684456bafa90bb8b5d27d76b4f5fe",
+    "at": "2026-12-11T10:05:24.478Z",
     "by": "Thinh Lam"
    }
   },
@@ -168,6 +168,10 @@
     {
      "id": "R47",
      "text": "One read-only action get-cr-risks(issueKey) returns the panel's JSON for the Rovo agent; rovo:mcp exposes analyze_change_request with the same result."
+    },
+    {
+     "id": "R53",
+     "text": "When ImpactMapper finds no block, or only low-confidence LLM suggestions, the panel says \"Not enough to judge impact\", shows the depth level (Generic) with what is missing, and asks which blocks are touched (a checklist built from model.json) and what changes (behaviour, data, interface, UI), with a field for a short description. The answer is stored like confirmed blocks (R44), is read by ImpactMapper on every later analysis as a user pick, and the kinds of change reach the rule engine as facts with the user as their source. Risks are only computed for mapped or picked blocks; the Rovo agent and the MCP tool report the same status and never guess."
     }
    ],
    "code": [
@@ -199,11 +203,11 @@
     },
     {
      "id": "R39",
-     "text": "ImpactMapper maps a CR to blocks from Jira labels block:<block id> (exact id from model.json) and, when the project has components, from component names equal to a block name; a label whose id is not in the published model is reported as \"block not in the published architecture\"; without block labels it falls back to block names and R-ids found in the CR text; when nothing matched, the Forge LLM may propose blocks, each kept only with a verbatim CR quote and an id that exists in the model; blocks one edge away are indirect."
+     "text": "ImpactMapper maps a CR to blocks from Jira labels block:<block id> (exact id from model.json) and, when the project has components, from component names equal to a block name; a label whose id is not in the published model is reported as \"block not in the published architecture\"; without block labels it falls back to block names and R-ids found in the CR text, including the text of read attachments; when nothing matched, the Forge LLM may propose blocks, each kept only with a verbatim CR quote and an id that exists in the model; blocks one edge away are indirect. A block is never mapped without a quote, a label, a component, a name match or a user pick."
     },
     {
      "id": "R40",
-     "text": "A rule engine runs rule packs over the model; each rule has an id, pack, tags, severity, the model fields it needs and the elements it cites. Core packs, always on: impact (changed block to neighbours, shared data, requirements it carries), verification (changed block or requirement without a test), interfaces (edge label changes, data read by more than one consumer, an external system that must change). Optional packs, switched on per project: security as an example (plain link across a boundary, second entry path to a privileged action, no audit record; STRIDE letters are tags of this pack only) and custom packs in the same rule format. A rule whose optional fields are missing is skipped, never reported as a risk. Each risk is { id, pack, rule, tags[], severity, blocks[], edges[], facts[{text, source}], focus, checks[] } and cites a block, edge, requirement or code fact of the model; transition history is never evidence."
+     "text": "A rule engine runs rule packs over the model; each rule has an id, pack, tags, severity, the model fields it needs and the elements it cites. Core packs, always on: impact (changed block to neighbours, shared data, requirements it carries), verification (changed block or requirement without a test), interfaces (edge label changes, data read by more than one consumer, an external system that must change). Optional packs, switched on per project: security as an example (plain link across a boundary, second entry path to a privileged action, no audit record; STRIDE letters are tags of this pack only) and custom packs in the same rule format. A rule whose optional fields are missing is skipped, never reported as a risk. Each risk is { id, pack, rule, tags[], severity, blocks[], edges[], facts[{text, source}], focus, checks[] } and cites a block, edge, requirement or code fact of the model; its id is stable, built from the pack, the rule and the ids of the cited elements; transition history is never evidence."
     },
     {
      "id": "R41",
@@ -211,19 +215,19 @@
     },
     {
      "id": "R42",
-     "text": "DiagramOverlay colours blocks by data-block with the severity of their risks and outlines blocks changed since the CR was first analysed; an SVG without data-block ids is shown unchanged and the risks are still listed."
+     "text": "DiagramOverlay colours blocks by data-block with the severity of their open risks; an SVG without data-block ids is shown unchanged and the risks are still listed. There is no architecture comparison view in Jira; that stays in the tool that produces the architecture."
     },
     {
      "id": "R43",
-     "text": "The issue panel shows one headline, the view SVG as a data URI (recoloured when it carries data-block ids), a freshness line from the optional approval fields of the view, and a Risks list with pack, tags and focus point; a button per risk opens a modal with facts and sources, checks, files, tests and Mark handled with a note."
+     "text": "The issue panel shows one headline, the view SVG as a data URI (recoloured when it carries data-block ids), a freshness line from the optional approval fields of the view, and a Risks list with pack, tags, focus point and, after an architecture update, a new / no longer applies / unchanged mark; a button per risk opens a modal with facts and sources, checks, files, tests and Mark handled with a note."
     },
     {
      "id": "R44",
-     "text": "Review state is kept in app storage per issue: the analysis, handled marks per risk and flag markers per transition."
+     "text": "Review state is kept in app storage per issue: analysis:<issueKey> = { modelPageId, modelPageVersion, approved { commit, at, by }, analysedAt, blocks, risks } with stable risk ids, the SVG frozen at that analysis, the user's confirmed blocks and change kinds, handled marks per risk id and flag markers per transition."
     },
     {
      "id": "R45",
-     "text": "ArchitectureDiff compares the model at first analysis with the latest published model and reports added, changed and removed blocks and edges."
+     "text": "Every analysis records the architecture it was based on and the risks it found (R44). Opening an issue that is not in a done status analyses it against the latest published model; when the page version is newer than the stored one, the panel shows \"Architecture updated since last analysis (v<old> -> v<new>)\" and marks each risk new, no longer applies or unchanged by comparing risk ids; handled marks keep their risk id. An issue in a done status is not analysed again: the panel shows the stored analysis and the stored SVG, frozen, with \"analysed against v<n>, commit <short>\" linking to the Confluence page history of that version and, when the model gives a commit link, to the commit."
     },
     {
      "id": "R48",
@@ -232,37 +236,45 @@
     {
      "id": "R50",
      "text": "The architecture source is a documented exchange format (docs/architecture-format.md): model.json schema v1 (views, blocks, edges, contexts, platform, constraints) plus one SVG per view whose block groups carry data-block=\"<block id>\", delivered as a Confluence page tree labelled phase-advisor-architecture or written by hand; optional v2 fields (edge data, consumers, protocol, auth; block owner, external, privileged[], trustZone) are used only by the packs that need them."
+    },
+    {
+     "id": "R53",
+     "text": "When ImpactMapper finds no block, or only low-confidence LLM suggestions, the panel says \"Not enough to judge impact\", shows the depth level (Generic) with what is missing, and asks which blocks are touched (a checklist built from model.json) and what changes (behaviour, data, interface, UI), with a field for a short description. The answer is stored like confirmed blocks (R44), is read by ImpactMapper on every later analysis as a user pick, and the kinds of change reach the rule engine as facts with the user as their source. Risks are only computed for mapped or picked blocks; the Rovo agent and the MCP tool report the same status and never guess."
     }
    ],
    "code": [],
    "tests": [],
    "box": {
-    "x": 489.3,
-    "y": 1503,
+    "x": 1487,
+    "y": 978,
     "w": 220.8,
     "h": 88
    }
   },
   {
-   "id": "architecture-diff",
-   "name": "Architecture diff",
+   "id": "analysis-history",
+   "name": "Analysis history",
    "view": "codegeist-phase-advisor/evidence/analysis",
    "type": "component",
-   "stereotype": "Forge function, pure code",
+   "stereotype": "Forge function, pure code over stored and new risk ids",
    "role": "internal",
    "detail": null,
    "runsOn": [],
    "requirements": [
     {
+     "id": "R44",
+     "text": "Review state is kept in app storage per issue: analysis:<issueKey> = { modelPageId, modelPageVersion, approved { commit, at, by }, analysedAt, blocks, risks } with stable risk ids, the SVG frozen at that analysis, the user's confirmed blocks and change kinds, handled marks per risk id and flag markers per transition."
+    },
+    {
      "id": "R45",
-     "text": "ArchitectureDiff compares the model at first analysis with the latest published model and reports added, changed and removed blocks and edges."
+     "text": "Every analysis records the architecture it was based on and the risks it found (R44). Opening an issue that is not in a done status analyses it against the latest published model; when the page version is newer than the stored one, the panel shows \"Architecture updated since last analysis (v<old> -> v<new>)\" and marks each risk new, no longer applies or unchanged by comparing risk ids; handled marks keep their risk id. An issue in a done status is not analysed again: the panel shows the stored analysis and the stored SVG, frozen, with \"analysed against v<n>, commit <short>\" linking to the Confluence page history of that version and, when the model gives a commit link, to the commit."
     }
    ],
    "code": [],
    "tests": [],
    "box": {
-    "x": 2242,
-    "y": 323,
+    "x": 1223.5,
+    "y": 524,
     "w": 170,
     "h": 88
    }
@@ -318,8 +330,13 @@
      "text": "On a status change into review, a flag says how many risks are still open; it never blocks a transition and never comments."
     }
    ],
-   "code": [],
-   "tests": [],
+   "code": [
+    "phase-advisor/src/change-flag-resolvers.js",
+    "phase-advisor/src/change-flag.jsx"
+   ],
+   "tests": [
+    "phase-advisor/test/change-flag.test.js"
+   ],
    "box": {
     "x": 513.8,
     "y": 386,
@@ -419,7 +436,7 @@
     },
     {
      "id": "R45",
-     "text": "ArchitectureDiff compares the model at first analysis with the latest published model and reports added, changed and removed blocks and edges."
+     "text": "Every analysis records the architecture it was based on and the risks it found (R44). Opening an issue that is not in a done status analyses it against the latest published model; when the page version is newer than the stored one, the panel shows \"Architecture updated since last analysis (v<old> -> v<new>)\" and marks each risk new, no longer applies or unchanged by comparing risk ids; handled marks keep their risk id. An issue in a done status is not analysed again: the panel shows the stored analysis and the stored SVG, frozen, with \"analysed against v<n>, commit <short>\" linking to the Confluence page history of that version and, when the model gives a commit link, to the commit."
     },
     {
      "id": "R50",
@@ -429,7 +446,7 @@
    "code": [],
    "tests": [],
    "box": {
-    "x": 1891,
+    "x": 1903,
     "y": 184,
     "w": 170,
     "h": 88
@@ -528,30 +545,54 @@
      "text": "The panel, modal, action and tool read Jira and Confluence content as the viewing or invoking user."
     },
     {
+     "id": "R45",
+     "text": "Every analysis records the architecture it was based on and the risks it found (R44). Opening an issue that is not in a done status analyses it against the latest published model; when the page version is newer than the stored one, the panel shows \"Architecture updated since last analysis (v<old> -> v<new>)\" and marks each risk new, no longer applies or unchanged by comparing risk ids; handled marks keep their risk id. An issue in a done status is not analysed again: the panel shows the stored analysis and the stored SVG, frozen, with \"analysed against v<n>, commit <short>\" linking to the Confluence page history of that version and, when the model gives a commit link, to the commit."
+    },
+    {
      "id": "R47",
      "text": "One read-only action get-cr-risks(issueKey) returns the panel's JSON for the Rovo agent; rovo:mcp exposes analyze_change_request with the same result."
     },
     {
      "id": "R5",
      "text": "The read-only analysis is available as a Rovo action and over MCP."
+    },
+    {
+     "id": "R53",
+     "text": "When ImpactMapper finds no block, or only low-confidence LLM suggestions, the panel says \"Not enough to judge impact\", shows the depth level (Generic) with what is missing, and asks which blocks are touched (a checklist built from model.json) and what changes (behaviour, data, interface, UI), with a field for a short description. The answer is stored like confirmed blocks (R44), is read by ImpactMapper on every later analysis as a user pick, and the kinds of change reach the rule engine as facts with the user as their source. Risks are only computed for mapped or picked blocks; the Rovo agent and the MCP tool report the same status and never guess."
+    },
+    {
+     "id": "R54",
+     "text": "The text attachments of the issue (.txt, .eml, .md) are read as the viewing user and added to the CR text, with a size limit; every other attachment (images, PDF, .msg) is listed as \"not read\" and the panel asks for a short description. Attachment content is untrusted text and is quoted verbatim where it is cited."
     }
    ],
    "code": [
     "phase-advisor/src/adf.js",
     "phase-advisor/src/agent-actions.js",
     "phase-advisor/src/agent-prompt.md",
+    "phase-advisor/src/architecture-diff.js",
+    "phase-advisor/src/change-flag-resolvers.js",
+    "phase-advisor/src/change-flag.jsx",
     "phase-advisor/src/context.js",
     "phase-advisor/src/coordinator.js",
     "phase-advisor/src/data/lifecycle-model.json",
     "phase-advisor/src/data/style-profiles.json",
     "phase-advisor/src/data/style-weights.json",
     "phase-advisor/src/depth.js",
+    "phase-advisor/src/diagram-overlay.js",
     "phase-advisor/src/gaps.js",
     "phase-advisor/src/handlers.js",
+    "phase-advisor/src/impact-mapper.js",
     "phase-advisor/src/index.js",
     "phase-advisor/src/intake.js",
+    "phase-advisor/src/issue-panel-resolvers.js",
+    "phase-advisor/src/issue-panel.jsx",
     "phase-advisor/src/ledger.js",
     "phase-advisor/src/lifecycle.js",
+    "phase-advisor/src/model-reader.js",
+    "phase-advisor/src/packs/impact.json",
+    "phase-advisor/src/packs/interfaces.json",
+    "phase-advisor/src/packs/security.json",
+    "phase-advisor/src/packs/verification.json",
     "phase-advisor/src/panel.js",
     "phase-advisor/src/phase.js",
     "phase-advisor/src/profile-store.js",
@@ -559,6 +600,9 @@
     "phase-advisor/src/publisher.js",
     "phase-advisor/src/query.js",
     "phase-advisor/src/rank.js",
+    "phase-advisor/src/review-state.js",
+    "phase-advisor/src/risk-reasoner.js",
+    "phase-advisor/src/rule-engine.js",
     "phase-advisor/src/schemas.js",
     "phase-advisor/src/settings-page.jsx",
     "phase-advisor/src/settings-resolvers.js",
@@ -576,6 +620,7 @@
     "phase-advisor/src/state.js"
    ],
    "tests": [
+    "phase-advisor/test/context-actions.test.js",
     "phase-advisor/test/context.property.test.js",
     "phase-advisor/test/context.test.js",
     "phase-advisor/test/handlers.test.js",
@@ -584,8 +629,8 @@
     "phase-advisor/test/phase.property.test.js"
    ],
    "box": {
-    "x": 489.3,
-    "y": 724,
+    "x": 944,
+    "y": 623,
     "w": 170,
     "h": 88
    }
@@ -706,8 +751,8 @@
     "phase-advisor/test/depth.test.js"
    ],
    "box": {
-    "x": 981.3,
-    "y": 289,
+    "x": 1993,
+    "y": 576,
     "w": 170,
     "h": 88
    }
@@ -724,14 +769,18 @@
    "requirements": [
     {
      "id": "R42",
-     "text": "DiagramOverlay colours blocks by data-block with the severity of their risks and outlines blocks changed since the CR was first analysed; an SVG without data-block ids is shown unchanged and the risks are still listed."
+     "text": "DiagramOverlay colours blocks by data-block with the severity of their open risks; an SVG without data-block ids is shown unchanged and the risks are still listed. There is no architecture comparison view in Jira; that stays in the tool that produces the architecture."
     }
    ],
-   "code": [],
-   "tests": [],
+   "code": [
+    "phase-advisor/src/diagram-overlay.js"
+   ],
+   "tests": [
+    "phase-advisor/test/diagram-overlay.test.js"
+   ],
    "box": {
-    "x": 2661,
-    "y": 257,
+    "x": 1876,
+    "y": 784,
     "w": 170,
     "h": 88
    }
@@ -748,7 +797,7 @@
    "requirements": [
     {
      "id": "R40",
-     "text": "A rule engine runs rule packs over the model; each rule has an id, pack, tags, severity, the model fields it needs and the elements it cites. Core packs, always on: impact (changed block to neighbours, shared data, requirements it carries), verification (changed block or requirement without a test), interfaces (edge label changes, data read by more than one consumer, an external system that must change). Optional packs, switched on per project: security as an example (plain link across a boundary, second entry path to a privileged action, no audit record; STRIDE letters are tags of this pack only) and custom packs in the same rule format. A rule whose optional fields are missing is skipped, never reported as a risk. Each risk is { id, pack, rule, tags[], severity, blocks[], edges[], facts[{text, source}], focus, checks[] } and cites a block, edge, requirement or code fact of the model; transition history is never evidence."
+     "text": "A rule engine runs rule packs over the model; each rule has an id, pack, tags, severity, the model fields it needs and the elements it cites. Core packs, always on: impact (changed block to neighbours, shared data, requirements it carries), verification (changed block or requirement without a test), interfaces (edge label changes, data read by more than one consumer, an external system that must change). Optional packs, switched on per project: security as an example (plain link across a boundary, second entry path to a privileged action, no audit record; STRIDE letters are tags of this pack only) and custom packs in the same rule format. A rule whose optional fields are missing is skipped, never reported as a risk. Each risk is { id, pack, rule, tags[], severity, blocks[], edges[], facts[{text, source}], focus, checks[] } and cites a block, edge, requirement or code fact of the model; its id is stable, built from the pack, the rule and the ids of the cited elements; transition history is never evidence."
     }
    ],
    "code": [],
@@ -849,11 +898,11 @@
     },
     {
      "id": "R39",
-     "text": "ImpactMapper maps a CR to blocks from Jira labels block:<block id> (exact id from model.json) and, when the project has components, from component names equal to a block name; a label whose id is not in the published model is reported as \"block not in the published architecture\"; without block labels it falls back to block names and R-ids found in the CR text; when nothing matched, the Forge LLM may propose blocks, each kept only with a verbatim CR quote and an id that exists in the model; blocks one edge away are indirect."
+     "text": "ImpactMapper maps a CR to blocks from Jira labels block:<block id> (exact id from model.json) and, when the project has components, from component names equal to a block name; a label whose id is not in the published model is reported as \"block not in the published architecture\"; without block labels it falls back to block names and R-ids found in the CR text, including the text of read attachments; when nothing matched, the Forge LLM may propose blocks, each kept only with a verbatim CR quote and an id that exists in the model; blocks one edge away are indirect. A block is never mapped without a quote, a label, a component, a name match or a user pick."
     },
     {
      "id": "R40",
-     "text": "A rule engine runs rule packs over the model; each rule has an id, pack, tags, severity, the model fields it needs and the elements it cites. Core packs, always on: impact (changed block to neighbours, shared data, requirements it carries), verification (changed block or requirement without a test), interfaces (edge label changes, data read by more than one consumer, an external system that must change). Optional packs, switched on per project: security as an example (plain link across a boundary, second entry path to a privileged action, no audit record; STRIDE letters are tags of this pack only) and custom packs in the same rule format. A rule whose optional fields are missing is skipped, never reported as a risk. Each risk is { id, pack, rule, tags[], severity, blocks[], edges[], facts[{text, source}], focus, checks[] } and cites a block, edge, requirement or code fact of the model; transition history is never evidence."
+     "text": "A rule engine runs rule packs over the model; each rule has an id, pack, tags, severity, the model fields it needs and the elements it cites. Core packs, always on: impact (changed block to neighbours, shared data, requirements it carries), verification (changed block or requirement without a test), interfaces (edge label changes, data read by more than one consumer, an external system that must change). Optional packs, switched on per project: security as an example (plain link across a boundary, second entry path to a privileged action, no audit record; STRIDE letters are tags of this pack only) and custom packs in the same rule format. A rule whose optional fields are missing is skipped, never reported as a risk. Each risk is { id, pack, rule, tags[], severity, blocks[], edges[], facts[{text, source}], focus, checks[] } and cites a block, edge, requirement or code fact of the model; its id is stable, built from the pack, the rule and the ids of the cited elements; transition history is never evidence."
     },
     {
      "id": "R41",
@@ -861,19 +910,19 @@
     },
     {
      "id": "R42",
-     "text": "DiagramOverlay colours blocks by data-block with the severity of their risks and outlines blocks changed since the CR was first analysed; an SVG without data-block ids is shown unchanged and the risks are still listed."
+     "text": "DiagramOverlay colours blocks by data-block with the severity of their open risks; an SVG without data-block ids is shown unchanged and the risks are still listed. There is no architecture comparison view in Jira; that stays in the tool that produces the architecture."
     },
     {
      "id": "R43",
-     "text": "The issue panel shows one headline, the view SVG as a data URI (recoloured when it carries data-block ids), a freshness line from the optional approval fields of the view, and a Risks list with pack, tags and focus point; a button per risk opens a modal with facts and sources, checks, files, tests and Mark handled with a note."
+     "text": "The issue panel shows one headline, the view SVG as a data URI (recoloured when it carries data-block ids), a freshness line from the optional approval fields of the view, and a Risks list with pack, tags, focus point and, after an architecture update, a new / no longer applies / unchanged mark; a button per risk opens a modal with facts and sources, checks, files, tests and Mark handled with a note."
     },
     {
      "id": "R44",
-     "text": "Review state is kept in app storage per issue: the analysis, handled marks per risk and flag markers per transition."
+     "text": "Review state is kept in app storage per issue: analysis:<issueKey> = { modelPageId, modelPageVersion, approved { commit, at, by }, analysedAt, blocks, risks } with stable risk ids, the SVG frozen at that analysis, the user's confirmed blocks and change kinds, handled marks per risk id and flag markers per transition."
     },
     {
      "id": "R45",
-     "text": "ArchitectureDiff compares the model at first analysis with the latest published model and reports added, changed and removed blocks and edges."
+     "text": "Every analysis records the architecture it was based on and the risks it found (R44). Opening an issue that is not in a done status analyses it against the latest published model; when the page version is newer than the stored one, the panel shows \"Architecture updated since last analysis (v<old> -> v<new>)\" and marks each risk new, no longer applies or unchanged by comparing risk ids; handled marks keep their risk id. An issue in a done status is not analysed again: the panel shows the stored analysis and the stored SVG, frozen, with \"analysed against v<n>, commit <short>\" linking to the Confluence page history of that version and, when the model gives a commit link, to the commit."
     },
     {
      "id": "R47",
@@ -898,6 +947,14 @@
     {
      "id": "R51",
      "text": "The project settings page switches the optional packs (security and custom packs) on or off per project; custom packs use the same rule format; the core packs are always on."
+    },
+    {
+     "id": "R53",
+     "text": "When ImpactMapper finds no block, or only low-confidence LLM suggestions, the panel says \"Not enough to judge impact\", shows the depth level (Generic) with what is missing, and asks which blocks are touched (a checklist built from model.json) and what changes (behaviour, data, interface, UI), with a field for a short description. The answer is stored like confirmed blocks (R44), is read by ImpactMapper on every later analysis as a user pick, and the kinds of change reach the rule engine as facts with the user as their source. Risks are only computed for mapped or picked blocks; the Rovo agent and the MCP tool report the same status and never guess."
+    },
+    {
+     "id": "R54",
+     "text": "The text attachments of the issue (.txt, .eml, .md) are read as the viewing user and added to the CR text, with a size limit; every other attachment (images, PDF, .msg) is listed as \"not read\" and the panel asks for a short description. Attachment content is untrusted text and is quoted verbatim where it is cited."
     }
    ],
    "code": [],
@@ -970,8 +1027,8 @@
    "code": [],
    "tests": [],
    "box": {
-    "x": 981.3,
-    "y": 869,
+    "x": 1487,
+    "y": 645,
     "w": 229,
     "h": 88
    }
@@ -1016,17 +1073,21 @@
    "requirements": [
     {
      "id": "R39",
-     "text": "ImpactMapper maps a CR to blocks from Jira labels block:<block id> (exact id from model.json) and, when the project has components, from component names equal to a block name; a label whose id is not in the published model is reported as \"block not in the published architecture\"; without block labels it falls back to block names and R-ids found in the CR text; when nothing matched, the Forge LLM may propose blocks, each kept only with a verbatim CR quote and an id that exists in the model; blocks one edge away are indirect."
+     "text": "ImpactMapper maps a CR to blocks from Jira labels block:<block id> (exact id from model.json) and, when the project has components, from component names equal to a block name; a label whose id is not in the published model is reported as \"block not in the published architecture\"; without block labels it falls back to block names and R-ids found in the CR text, including the text of read attachments; when nothing matched, the Forge LLM may propose blocks, each kept only with a verbatim CR quote and an id that exists in the model; blocks one edge away are indirect. A block is never mapped without a quote, a label, a component, a name match or a user pick."
     },
     {
      "id": "R41",
      "text": "The optional RiskReasoner adds a risk only when it cites fact ids or model elements, and abstains otherwise."
+    },
+    {
+     "id": "R53",
+     "text": "When ImpactMapper finds no block, or only low-confidence LLM suggestions, the panel says \"Not enough to judge impact\", shows the depth level (Generic) with what is missing, and asks which blocks are touched (a checklist built from model.json) and what changes (behaviour, data, interface, UI), with a field for a short description. The answer is stored like confirmed blocks (R44), is read by ImpactMapper on every later analysis as a user pick, and the kinds of change reach the rule engine as facts with the user as their source. Risks are only computed for mapped or picked blocks; the Rovo agent and the MCP tool report the same status and never guess."
     }
    ],
    "code": [],
    "tests": [],
    "box": {
-    "x": 1891,
+    "x": 1903,
     "y": 299,
     "w": 170,
     "h": 88
@@ -1081,14 +1142,22 @@
    "requirements": [
     {
      "id": "R39",
-     "text": "ImpactMapper maps a CR to blocks from Jira labels block:<block id> (exact id from model.json) and, when the project has components, from component names equal to a block name; a label whose id is not in the published model is reported as \"block not in the published architecture\"; without block labels it falls back to block names and R-ids found in the CR text; when nothing matched, the Forge LLM may propose blocks, each kept only with a verbatim CR quote and an id that exists in the model; blocks one edge away are indirect."
+     "text": "ImpactMapper maps a CR to blocks from Jira labels block:<block id> (exact id from model.json) and, when the project has components, from component names equal to a block name; a label whose id is not in the published model is reported as \"block not in the published architecture\"; without block labels it falls back to block names and R-ids found in the CR text, including the text of read attachments; when nothing matched, the Forge LLM may propose blocks, each kept only with a verbatim CR quote and an id that exists in the model; blocks one edge away are indirect. A block is never mapped without a quote, a label, a component, a name match or a user pick."
+    },
+    {
+     "id": "R53",
+     "text": "When ImpactMapper finds no block, or only low-confidence LLM suggestions, the panel says \"Not enough to judge impact\", shows the depth level (Generic) with what is missing, and asks which blocks are touched (a checklist built from model.json) and what changes (behaviour, data, interface, UI), with a field for a short description. The answer is stored like confirmed blocks (R44), is read by ImpactMapper on every later analysis as a user pick, and the kinds of change reach the rule engine as facts with the user as their source. Risks are only computed for mapped or picked blocks; the Rovo agent and the MCP tool report the same status and never guess."
     }
    ],
-   "code": [],
-   "tests": [],
+   "code": [
+    "phase-advisor/src/impact-mapper.js"
+   ],
+   "tests": [
+    "phase-advisor/test/impact-mapper.test.js"
+   ],
    "box": {
-    "x": 431,
-    "y": 529,
+    "x": 531,
+    "y": 262,
     "w": 170,
     "h": 88
    }
@@ -1109,14 +1178,31 @@
     },
     {
      "id": "R43",
-     "text": "The issue panel shows one headline, the view SVG as a data URI (recoloured when it carries data-block ids), a freshness line from the optional approval fields of the view, and a Risks list with pack, tags and focus point; a button per risk opens a modal with facts and sources, checks, files, tests and Mark handled with a note."
+     "text": "The issue panel shows one headline, the view SVG as a data URI (recoloured when it carries data-block ids), a freshness line from the optional approval fields of the view, and a Risks list with pack, tags, focus point and, after an architecture update, a new / no longer applies / unchanged mark; a button per risk opens a modal with facts and sources, checks, files, tests and Mark handled with a note."
+    },
+    {
+     "id": "R45",
+     "text": "Every analysis records the architecture it was based on and the risks it found (R44). Opening an issue that is not in a done status analyses it against the latest published model; when the page version is newer than the stored one, the panel shows \"Architecture updated since last analysis (v<old> -> v<new>)\" and marks each risk new, no longer applies or unchanged by comparing risk ids; handled marks keep their risk id. An issue in a done status is not analysed again: the panel shows the stored analysis and the stored SVG, frozen, with \"analysed against v<n>, commit <short>\" linking to the Confluence page history of that version and, when the model gives a commit link, to the commit."
+    },
+    {
+     "id": "R53",
+     "text": "When ImpactMapper finds no block, or only low-confidence LLM suggestions, the panel says \"Not enough to judge impact\", shows the depth level (Generic) with what is missing, and asks which blocks are touched (a checklist built from model.json) and what changes (behaviour, data, interface, UI), with a field for a short description. The answer is stored like confirmed blocks (R44), is read by ImpactMapper on every later analysis as a user pick, and the kinds of change reach the rule engine as facts with the user as their source. Risks are only computed for mapped or picked blocks; the Rovo agent and the MCP tool report the same status and never guess."
+    },
+    {
+     "id": "R54",
+     "text": "The text attachments of the issue (.txt, .eml, .md) are read as the viewing user and added to the CR text, with a size limit; every other attachment (images, PDF, .msg) is listed as \"not read\" and the panel asks for a short description. Attachment content is untrusted text and is quoted verbatim where it is cited."
     }
    ],
-   "code": [],
-   "tests": [],
+   "code": [
+    "phase-advisor/src/issue-panel-resolvers.js",
+    "phase-advisor/src/issue-panel.jsx"
+   ],
+   "tests": [
+    "phase-advisor/test/issue-panel.test.js"
+   ],
    "box": {
-    "x": 3086,
-    "y": 371,
+    "x": 1505,
+    "y": 1024,
     "w": 170,
     "h": 88
    }
@@ -1144,12 +1230,16 @@
     {
      "id": "R49",
      "text": "Scopes are read:jira-work, storage:app, read:page:confluence and search:confluence."
+    },
+    {
+     "id": "R54",
+     "text": "The text attachments of the issue (.txt, .eml, .md) are read as the viewing user and added to the CR text, with a size limit; every other attachment (images, PDF, .msg) is listed as \"not read\" and the panel asks for a short description. Attachment content is untrusted text and is quoted verbatim where it is cited."
     }
    ],
    "code": [],
    "tests": [],
    "box": {
-    "x": 1891,
+    "x": 1903,
     "y": 60,
     "w": 170,
     "h": 88
@@ -1365,6 +1455,10 @@
     {
      "id": "R5",
      "text": "The read-only analysis is available as a Rovo action and over MCP."
+    },
+    {
+     "id": "R53",
+     "text": "When ImpactMapper finds no block, or only low-confidence LLM suggestions, the panel says \"Not enough to judge impact\", shows the depth level (Generic) with what is missing, and asks which blocks are touched (a checklist built from model.json) and what changes (behaviour, data, interface, UI), with a field for a short description. The answer is stored like confirmed blocks (R44), is read by ImpactMapper on every later analysis as a user pick, and the kinds of change reach the rule engine as facts with the user as their source. Risks are only computed for mapped or picked blocks; the Rovo agent and the MCP tool report the same status and never guess."
     }
    ],
    "code": [
@@ -1374,8 +1468,8 @@
     "phase-advisor/test/index.test.js"
    ],
    "box": {
-    "x": 489.3,
-    "y": 1995,
+    "x": 444,
+    "y": 1188,
     "w": 170,
     "h": 88
    }
@@ -1396,18 +1490,26 @@
     },
     {
      "id": "R45",
-     "text": "ArchitectureDiff compares the model at first analysis with the latest published model and reports added, changed and removed blocks and edges."
+     "text": "Every analysis records the architecture it was based on and the risks it found (R44). Opening an issue that is not in a done status analyses it against the latest published model; when the page version is newer than the stored one, the panel shows \"Architecture updated since last analysis (v<old> -> v<new>)\" and marks each risk new, no longer applies or unchanged by comparing risk ids; handled marks keep their risk id. An issue in a done status is not analysed again: the panel shows the stored analysis and the stored SVG, frozen, with \"analysed against v<n>, commit <short>\" linking to the Confluence page history of that version and, when the model gives a commit link, to the commit."
     },
     {
      "id": "R50",
      "text": "The architecture source is a documented exchange format (docs/architecture-format.md): model.json schema v1 (views, blocks, edges, contexts, platform, constraints) plus one SVG per view whose block groups carry data-block=\"<block id>\", delivered as a Confluence page tree labelled phase-advisor-architecture or written by hand; optional v2 fields (edge data, consumers, protocol, auth; block owner, external, privileged[], trustZone) are used only by the packs that need them."
+    },
+    {
+     "id": "R53",
+     "text": "When ImpactMapper finds no block, or only low-confidence LLM suggestions, the panel says \"Not enough to judge impact\", shows the depth level (Generic) with what is missing, and asks which blocks are touched (a checklist built from model.json) and what changes (behaviour, data, interface, UI), with a field for a short description. The answer is stored like confirmed blocks (R44), is read by ImpactMapper on every later analysis as a user pick, and the kinds of change reach the rule engine as facts with the user as their source. Risks are only computed for mapped or picked blocks; the Rovo agent and the MCP tool report the same status and never guess."
     }
    ],
-   "code": [],
-   "tests": [],
+   "code": [
+    "phase-advisor/src/model-reader.js"
+   ],
+   "tests": [
+    "phase-advisor/test/model-reader.test.js"
+   ],
    "box": {
-    "x": 1312,
-    "y": 207,
+    "x": 2023,
+    "y": 262,
     "w": 170,
     "h": 88
    }
@@ -1599,8 +1701,8 @@
    "code": [],
    "tests": [],
    "box": {
-    "x": 981.3,
-    "y": 1893,
+    "x": 944,
+    "y": 854,
     "w": 220.8,
     "h": 88
    }
@@ -1835,14 +1937,22 @@
    "requirements": [
     {
      "id": "R44",
-     "text": "Review state is kept in app storage per issue: the analysis, handled marks per risk and flag markers per transition."
+     "text": "Review state is kept in app storage per issue: analysis:<issueKey> = { modelPageId, modelPageVersion, approved { commit, at, by }, analysedAt, blocks, risks } with stable risk ids, the SVG frozen at that analysis, the user's confirmed blocks and change kinds, handled marks per risk id and flag markers per transition."
+    },
+    {
+     "id": "R53",
+     "text": "When ImpactMapper finds no block, or only low-confidence LLM suggestions, the panel says \"Not enough to judge impact\", shows the depth level (Generic) with what is missing, and asks which blocks are touched (a checklist built from model.json) and what changes (behaviour, data, interface, UI), with a field for a short description. The answer is stored like confirmed blocks (R44), is read by ImpactMapper on every later analysis as a user pick, and the kinds of change reach the rule engine as facts with the user as their source. Risks are only computed for mapped or picked blocks; the Rovo agent and the MCP tool report the same status and never guess."
     }
    ],
-   "code": [],
-   "tests": [],
+   "code": [
+    "phase-advisor/src/review-state.js"
+   ],
+   "tests": [
+    "phase-advisor/test/review-state.test.js"
+   ],
    "box": {
-    "x": 1786,
-    "y": 393,
+    "x": 1181,
+    "y": 262,
     "w": 0,
     "h": 0
    }
@@ -1860,13 +1970,21 @@
     {
      "id": "R41",
      "text": "The optional RiskReasoner adds a risk only when it cites fact ids or model elements, and abstains otherwise."
+    },
+    {
+     "id": "R45",
+     "text": "Every analysis records the architecture it was based on and the risks it found (R44). Opening an issue that is not in a done status analyses it against the latest published model; when the page version is newer than the stored one, the panel shows \"Architecture updated since last analysis (v<old> -> v<new>)\" and marks each risk new, no longer applies or unchanged by comparing risk ids; handled marks keep their risk id. An issue in a done status is not analysed again: the panel shows the stored analysis and the stored SVG, frozen, with \"analysed against v<n>, commit <short>\" linking to the Confluence page history of that version and, when the model gives a commit link, to the commit."
     }
    ],
-   "code": [],
-   "tests": [],
+   "code": [
+    "phase-advisor/src/risk-reasoner.js"
+   ],
+   "tests": [
+    "phase-advisor/test/risk-reasoner.test.js"
+   ],
    "box": {
-    "x": 1312,
-    "y": 585,
+    "x": 81,
+    "y": 262,
     "w": 170,
     "h": 88
    }
@@ -1883,18 +2001,31 @@
    "requirements": [
     {
      "id": "R40",
-     "text": "A rule engine runs rule packs over the model; each rule has an id, pack, tags, severity, the model fields it needs and the elements it cites. Core packs, always on: impact (changed block to neighbours, shared data, requirements it carries), verification (changed block or requirement without a test), interfaces (edge label changes, data read by more than one consumer, an external system that must change). Optional packs, switched on per project: security as an example (plain link across a boundary, second entry path to a privileged action, no audit record; STRIDE letters are tags of this pack only) and custom packs in the same rule format. A rule whose optional fields are missing is skipped, never reported as a risk. Each risk is { id, pack, rule, tags[], severity, blocks[], edges[], facts[{text, source}], focus, checks[] } and cites a block, edge, requirement or code fact of the model; transition history is never evidence."
+     "text": "A rule engine runs rule packs over the model; each rule has an id, pack, tags, severity, the model fields it needs and the elements it cites. Core packs, always on: impact (changed block to neighbours, shared data, requirements it carries), verification (changed block or requirement without a test), interfaces (edge label changes, data read by more than one consumer, an external system that must change). Optional packs, switched on per project: security as an example (plain link across a boundary, second entry path to a privileged action, no audit record; STRIDE letters are tags of this pack only) and custom packs in the same rule format. A rule whose optional fields are missing is skipped, never reported as a risk. Each risk is { id, pack, rule, tags[], severity, blocks[], edges[], facts[{text, source}], focus, checks[] } and cites a block, edge, requirement or code fact of the model; its id is stable, built from the pack, the rule and the ids of the cited elements; transition history is never evidence."
+    },
+    {
+     "id": "R45",
+     "text": "Every analysis records the architecture it was based on and the risks it found (R44). Opening an issue that is not in a done status analyses it against the latest published model; when the page version is newer than the stored one, the panel shows \"Architecture updated since last analysis (v<old> -> v<new>)\" and marks each risk new, no longer applies or unchanged by comparing risk ids; handled marks keep their risk id. An issue in a done status is not analysed again: the panel shows the stored analysis and the stored SVG, frozen, with \"analysed against v<n>, commit <short>\" linking to the Confluence page history of that version and, when the model gives a commit link, to the commit."
     },
     {
      "id": "R51",
      "text": "The project settings page switches the optional packs (security and custom packs) on or off per project; custom packs use the same rule format; the core packs are always on."
+    },
+    {
+     "id": "R53",
+     "text": "When ImpactMapper finds no block, or only low-confidence LLM suggestions, the panel says \"Not enough to judge impact\", shows the depth level (Generic) with what is missing, and asks which blocks are touched (a checklist built from model.json) and what changes (behaviour, data, interface, UI), with a field for a short description. The answer is stored like confirmed blocks (R44), is read by ImpactMapper on every later analysis as a user pick, and the kinds of change reach the rule engine as facts with the user as their source. Risks are only computed for mapped or picked blocks; the Rovo agent and the MCP tool report the same status and never guess."
     }
    ],
-   "code": [],
-   "tests": [],
+   "code": [
+    "phase-advisor/src/rule-engine.js"
+   ],
+   "tests": [
+    "phase-advisor/test/bike-acceptance.test.js",
+    "phase-advisor/test/rule-engine.test.js"
+   ],
    "box": {
-    "x": 856,
-    "y": 507,
+    "x": 346,
+    "y": 524,
     "w": 170,
     "h": 88
    }
@@ -2288,11 +2419,12 @@
     "phase-advisor/src/settings-resolvers.js"
    ],
    "tests": [
+    "phase-advisor/test/settings-page-packs.test.js",
     "phase-advisor/test/settings-resolvers.test.js"
    ],
    "box": {
-    "x": 489.3,
-    "y": 1871,
+    "x": 444,
+    "y": 963,
     "w": 196.2,
     "h": 88
    }
@@ -2316,11 +2448,12 @@
     "phase-advisor/src/settings.js"
    ],
    "tests": [
-    "phase-advisor/test/ledger.test.js"
+    "phase-advisor/test/ledger.test.js",
+    "phase-advisor/test/settings-packs.test.js"
    ],
    "box": {
-    "x": 981.3,
-    "y": 1762,
+    "x": 944,
+    "y": 985,
     "w": 0,
     "h": 0
    }
@@ -2406,8 +2539,8 @@
    "code": [],
    "tests": [],
    "box": {
-    "x": 3481,
-    "y": 303,
+    "x": 2548,
+    "y": 130,
     "w": 170,
     "h": 88
    }
@@ -2430,7 +2563,7 @@
    "code": [],
    "tests": [],
    "box": {
-    "x": 1891,
+    "x": 1903,
     "y": 423,
     "w": 170,
     "h": 88
@@ -2592,7 +2725,11 @@
    "requirements": [
     {
      "id": "R43",
-     "text": "The issue panel shows one headline, the view SVG as a data URI (recoloured when it carries data-block ids), a freshness line from the optional approval fields of the view, and a Risks list with pack, tags and focus point; a button per risk opens a modal with facts and sources, checks, files, tests and Mark handled with a note."
+     "text": "The issue panel shows one headline, the view SVG as a data URI (recoloured when it carries data-block ids), a freshness line from the optional approval fields of the view, and a Risks list with pack, tags, focus point and, after an architecture update, a new / no longer applies / unchanged mark; a button per risk opens a modal with facts and sources, checks, files, tests and Mark handled with a note."
+    },
+    {
+     "id": "R45",
+     "text": "Every analysis records the architecture it was based on and the risks it found (R44). Opening an issue that is not in a done status analyses it against the latest published model; when the page version is newer than the stored one, the panel shows \"Architecture updated since last analysis (v<old> -> v<new>)\" and marks each risk new, no longer applies or unchanged by comparing risk ids; handled marks keep their risk id. An issue in a done status is not analysed again: the panel shows the stored analysis and the stored SVG, frozen, with \"analysed against v<n>, commit <short>\" linking to the Confluence page history of that version and, when the model gives a commit link, to the commit."
     },
     {
      "id": "R46",
@@ -2605,6 +2742,10 @@
     {
      "id": "R51",
      "text": "The project settings page switches the optional packs (security and custom packs) on or off per project; custom packs use the same rule format; the core packs are always on."
+    },
+    {
+     "id": "R53",
+     "text": "When ImpactMapper finds no block, or only low-confidence LLM suggestions, the panel says \"Not enough to judge impact\", shows the depth level (Generic) with what is missing, and asks which blocks are touched (a checklist built from model.json) and what changes (behaviour, data, interface, UI), with a field for a short description. The answer is stored like confirmed blocks (R44), is read by ImpactMapper on every later analysis as a user pick, and the kinds of change reach the rule engine as facts with the user as their source. Risks are only computed for mapped or picked blocks; the Rovo agent and the MCP tool report the same status and never guess."
     }
    ],
    "code": [],
@@ -3268,16 +3409,23 @@
    "drawn": "line"
   },
   {
-   "from": "architecture-diff",
-   "to": "diagram-overlay",
-   "verb": "changed blocks and edges",
+   "from": "analysis-history",
+   "to": "context-actions",
+   "verb": "history marks and frozen flag for the panel JSON",
    "view": "codegeist-phase-advisor/evidence/analysis",
    "drawn": "line"
   },
   {
-   "from": "architecture-diff",
+   "from": "analysis-history",
    "to": "issue-panel",
-   "verb": "added, changed and removed blocks and edges",
+   "verb": "risk marks new, no longer applies or unchanged, update notice, frozen flag, history links",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "connector"
+  },
+  {
+   "from": "analysis-history",
+   "to": "review-state",
+   "verb": "analysis to store: page id, version, approved, blocks, risks",
    "view": "codegeist-phase-advisor/evidence/analysis",
    "drawn": "line"
   },
@@ -3290,8 +3438,22 @@
   },
   {
    "from": "context-actions",
+   "to": "analysis-history",
+   "verb": "issue key, status category",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "context-actions",
    "to": "impact-mapper",
-   "verb": "CR labels, components and text",
+   "verb": "CR labels, components, text and attachment text",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "context-actions",
+   "to": "issue-panel",
+   "verb": "attachment names not read, short description request",
    "view": "codegeist-phase-advisor/evidence/analysis",
    "drawn": "line"
   },
@@ -3310,6 +3472,13 @@
    "drawn": "line"
   },
   {
+   "from": "diagram-overlay",
+   "to": "review-state",
+   "verb": "recoloured SVG to freeze with the analysis",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "connector"
+  },
+  {
    "from": "forge-llm",
    "to": "impact-mapper",
    "verb": "proposed blocks with verbatim quotes",
@@ -3325,6 +3494,13 @@
   },
   {
    "from": "impact-mapper",
+   "to": "context-actions",
+   "verb": "insufficient-input status and depth for the panel JSON",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "impact-mapper",
    "to": "forge-llm",
    "verb": "CR text, block ids and names, when nothing matched (optional)",
    "view": "codegeist-phase-advisor/evidence/analysis",
@@ -3332,8 +3508,15 @@
   },
   {
    "from": "impact-mapper",
+   "to": "issue-panel",
+   "verb": "not enough to judge impact, depth Generic, what is missing, unmapped suggestions",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "connector"
+  },
+  {
+   "from": "impact-mapper",
    "to": "rule-engine",
-   "verb": "direct and indirect blocks with match reason, unknown block labels, CR requirements",
+   "verb": "direct and indirect blocks with match reason, change kinds, unknown block labels, CR requirements",
    "view": "codegeist-phase-advisor/evidence/analysis",
    "drawn": "line"
   },
@@ -3353,29 +3536,36 @@
   },
   {
    "from": "issue-panel",
-   "to": "svg-renderer",
-   "verb": "blocks with boxes, severities (fallback)",
+   "to": "review-state",
+   "verb": "picked blocks, change kinds, short description",
    "view": "codegeist-phase-advisor/evidence/analysis",
    "drawn": "line"
   },
   {
    "from": "issue-panel",
+   "to": "svg-renderer",
+   "verb": "blocks with boxes, severities (fallback)",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "connector"
+  },
+  {
+   "from": "issue-panel",
    "to": "user",
-   "verb": "headline, recoloured diagram, freshness, risks, details",
+   "verb": "headline, recoloured or frozen diagram, freshness, risks with marks, update notice, not-enough-to-judge notice with checklist, unread attachments, details",
    "view": "codegeist-phase-advisor/evidence/analysis",
    "drawn": "line"
   },
   {
    "from": "model-reader",
-   "to": "architecture-diff",
-   "verb": "first-analysis and latest model",
+   "to": "analysis-history",
+   "verb": "latest page version, approved commit, at and by, page history link",
    "view": "codegeist-phase-advisor/evidence/analysis",
    "drawn": "connector"
   },
   {
    "from": "model-reader",
    "to": "confluence-api",
-   "verb": "label search, architecture page, view page, page versions ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST",
+   "verb": "label search, architecture page, view page, page versions · REST",
    "view": "codegeist-phase-advisor/evidence/analysis",
    "drawn": "line"
   },
@@ -3384,7 +3574,7 @@
    "to": "diagram-overlay",
    "verb": "sanitized view SVG, freshness",
    "view": "codegeist-phase-advisor/evidence/analysis",
-   "drawn": "connector"
+   "drawn": "line"
   },
   {
    "from": "model-reader",
@@ -3395,10 +3585,17 @@
   },
   {
    "from": "model-reader",
+   "to": "issue-panel",
+   "verb": "block ids and names for the checklist",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "line"
+  },
+  {
+   "from": "model-reader",
    "to": "review-state",
    "verb": "model cache by page id and version",
    "view": "codegeist-phase-advisor/evidence/analysis",
-   "drawn": "line"
+   "drawn": "connector"
   },
   {
    "from": "model-reader",
@@ -3409,8 +3606,8 @@
   },
   {
    "from": "review-state",
-   "to": "architecture-diff",
-   "verb": "model version at first analysis",
+   "to": "analysis-history",
+   "verb": "stored analysis: page id, version, approved, blocks, risks, frozen SVG",
    "view": "codegeist-phase-advisor/evidence/analysis",
    "drawn": "line"
   },
@@ -3433,14 +3630,28 @@
    "to": "diagram-overlay",
    "verb": "risks per block",
    "view": "codegeist-phase-advisor/evidence/analysis",
-   "drawn": "line"
+   "drawn": "connector"
+  },
+  {
+   "from": "review-state",
+   "to": "impact-mapper",
+   "verb": "user-picked blocks and change kinds",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "connector"
   },
   {
    "from": "review-state",
    "to": "issue-panel",
-   "verb": "analysis, handled marks",
+   "verb": "analysis, confirmed blocks, handled marks, frozen SVG",
    "view": "codegeist-phase-advisor/evidence/analysis",
    "drawn": "line"
+  },
+  {
+   "from": "risk-reasoner",
+   "to": "analysis-history",
+   "verb": "current risks with stable ids",
+   "view": "codegeist-phase-advisor/evidence/analysis",
+   "drawn": "connector"
   },
   {
    "from": "risk-reasoner",
@@ -3454,14 +3665,14 @@
    "to": "review-state",
    "verb": "analysis: model page, version, commit, impacted blocks, risks",
    "view": "codegeist-phase-advisor/evidence/analysis",
-   "drawn": "line"
+   "drawn": "connector"
   },
   {
    "from": "rule-engine",
    "to": "risk-reasoner",
-   "verb": "rule risks with pack, rule, tags, severity, citations",
+   "verb": "rule risks with stable id, pack, rule, tags, severity, citations",
    "view": "codegeist-phase-advisor/evidence/analysis",
-   "drawn": "line"
+   "drawn": "connector"
   },
   {
    "from": "settings-store",
@@ -3475,12 +3686,12 @@
    "to": "issue-panel",
    "verb": "selected block",
    "view": "codegeist-phase-advisor/evidence/analysis",
-   "drawn": "line"
+   "drawn": "connector"
   },
   {
    "from": "user",
    "to": "issue-panel",
-   "verb": "panel views, risk details, mark handled",
+   "verb": "panel views, risk details, mark handled, picked blocks, change kinds, short description",
    "view": "codegeist-phase-advisor/evidence/analysis",
    "drawn": "line"
   },
@@ -3599,23 +3810,23 @@
   {
    "from": "analysis",
    "to": "confluence-api",
-   "verb": "label search, architecture page, view page, page versions ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST",
+   "verb": "label search, architecture page, view page, page versions · REST",
    "view": "codegeist-phase-advisor/evidence",
    "drawn": "line"
   },
   {
    "from": "analysis",
    "to": "context-actions",
-   "verb": "analysis requests as the viewing user, analysis and handled marks",
+   "verb": "analysis requests as the viewing user, analysis, history, insufficient-input status and handled marks",
    "view": "codegeist-phase-advisor/evidence",
-   "drawn": "connector"
+   "drawn": "line"
   },
   {
    "from": "analysis",
    "to": "depth-scorer",
    "verb": "cited fact counts (deferred)",
    "view": "codegeist-phase-advisor/evidence",
-   "drawn": "connector"
+   "drawn": "line"
   },
   {
    "from": "analysis",
@@ -3627,7 +3838,7 @@
   {
    "from": "analysis",
    "to": "user",
-   "verb": "headline, recoloured diagram, freshness, risks, details",
+   "verb": "headline, recoloured or frozen diagram, freshness, risks with new or gone marks, update notice, not-enough-to-judge notice with block checklist, unread attachments, details",
    "view": "codegeist-phase-advisor/evidence",
    "drawn": "line"
   },
@@ -3662,16 +3873,16 @@
   {
    "from": "context-actions",
    "to": "advisor-agent",
-   "verb": "panel JSON: impacted blocks, risks, files, tests",
+   "verb": "panel JSON: impacted blocks, risks, files, tests, history, insufficient-input status",
    "view": "codegeist-phase-advisor/evidence",
    "drawn": "line"
   },
   {
    "from": "context-actions",
    "to": "analysis",
-   "verb": "CR fields and text, analysis and handled-mark reads",
+   "verb": "CR fields, status category and text, attachment text and not-read list, analysis and handled-mark reads",
    "view": "codegeist-phase-advisor/evidence",
-   "drawn": "connector"
+   "drawn": "line"
   },
   {
    "from": "context-actions",
@@ -3704,7 +3915,7 @@
   {
    "from": "context-actions",
    "to": "jira-api",
-   "verb": "CR fields, components, labels, links ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST as the user",
+   "verb": "CR fields, status category, components, labels, links, text attachments · REST as the user",
    "view": "codegeist-phase-advisor/evidence",
    "drawn": "line"
   },
@@ -3713,7 +3924,7 @@
    "to": "mcp-module",
    "verb": "panel JSON",
    "view": "codegeist-phase-advisor/evidence",
-   "drawn": "connector"
+   "drawn": "line"
   },
   {
    "from": "context-actions",
@@ -3762,14 +3973,14 @@
    "to": "context-actions",
    "verb": "read-only action calls",
    "view": "codegeist-phase-advisor/evidence",
-   "drawn": "connector"
+   "drawn": "line"
   },
   {
    "from": "mcp-module",
    "to": "context-actions",
    "verb": "analyze_change_request issue key",
    "view": "codegeist-phase-advisor/evidence",
-   "drawn": "connector"
+   "drawn": "line"
   },
   {
    "from": "mcp-module",
@@ -3804,12 +4015,12 @@
    "to": "analysis",
    "verb": "enabled packs, custom pack rules",
    "view": "codegeist-phase-advisor/evidence",
-   "drawn": "connector"
+   "drawn": "line"
   },
   {
    "from": "user",
    "to": "analysis",
-   "verb": "panel views, risk details, mark handled",
+   "verb": "panel views, risk details, mark handled, blocks and change kinds, short description",
    "view": "codegeist-phase-advisor/evidence",
    "drawn": "line"
   },
@@ -3900,7 +4111,7 @@
   {
    "from": "auto-advice",
    "to": "jira-api",
-   "verb": "advisory comment ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST (deferred)",
+   "verb": "advisory comment · REST (deferred)",
    "view": "codegeist-phase-advisor",
    "drawn": "line"
   },
@@ -3921,7 +4132,7 @@
   {
    "from": "evidence",
    "to": "advisor-agent",
-   "verb": "panel JSON: impacted blocks, risks, files, tests",
+   "verb": "panel JSON: impacted blocks, risks, files, tests, history, insufficient-input status",
    "view": "codegeist-phase-advisor",
    "drawn": "connector"
   },
@@ -3949,7 +4160,7 @@
   {
    "from": "evidence",
    "to": "confluence-api",
-   "verb": "label search, architecture page, view page, page versions ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST",
+   "verb": "label search, architecture page, view page, page versions · REST",
    "view": "codegeist-phase-advisor",
    "drawn": "line"
   },
@@ -3970,7 +4181,7 @@
   {
    "from": "evidence",
    "to": "jira-api",
-   "verb": "CR fields, components, labels, links ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST as the user",
+   "verb": "CR fields, status category, components, labels, links, text attachments · REST as the user",
    "view": "codegeist-phase-advisor",
    "drawn": "line"
   },
@@ -3991,7 +4202,7 @@
   {
    "from": "evidence",
    "to": "user",
-   "verb": "headline, recoloured diagram, freshness, risks, details, tool results",
+   "verb": "headline, recoloured diagram, freshness, risks with new or gone marks, update notice, not-enough-to-judge notice with block checklist, unread attachments, details, tool results",
    "view": "codegeist-phase-advisor",
    "drawn": "connector"
   },
@@ -4040,7 +4251,7 @@
   {
    "from": "user",
    "to": "evidence",
-   "verb": "panel views, risk details, mark handled, MCP tool calls, rule-pack switches per project",
+   "verb": "panel views, risk details, mark handled, blocks and change kinds when impact is unclear, short description, MCP tool calls, rule-pack switches per project",
    "view": "codegeist-phase-advisor",
    "drawn": "connector"
   },

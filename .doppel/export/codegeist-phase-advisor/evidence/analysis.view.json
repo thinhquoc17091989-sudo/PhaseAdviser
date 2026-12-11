@@ -1,77 +1,71 @@
 {
  "boxes": {
   "model-reader": {
-   "x": 1312,
-   "y": 207,
+   "x": 2023,
+   "y": 262,
    "w": 170,
    "h": 88
   },
   "impact-mapper": {
-   "x": 431,
-   "y": 529,
+   "x": 531,
+   "y": 262,
    "w": 170,
    "h": 88
   },
   "rule-engine": {
-   "x": 856,
-   "y": 507,
+   "x": 346,
+   "y": 524,
    "w": 170,
    "h": 88
   },
   "risk-reasoner": {
-   "x": 1312,
-   "y": 585,
-   "w": 170,
-   "h": 88
-  },
-  "architecture-diff": {
-   "x": 2242,
-   "y": 323,
+   "x": 81,
+   "y": 262,
    "w": 170,
    "h": 88
   },
   "diagram-overlay": {
-   "x": 2661,
-   "y": 257,
+   "x": 1876,
+   "y": 784,
    "w": 170,
    "h": 88
   },
   "review-state": {
-   "x": 1786,
-   "y": 393,
+   "x": 1181,
+   "y": 262,
    "w": 0,
    "h": 0
   },
   "issue-panel": {
-   "x": 3086,
-   "y": 371,
+   "x": 1505,
+   "y": 1024,
    "w": 170,
    "h": 88
   },
   "svg-renderer": {
-   "x": 3481,
-   "y": 303,
+   "x": 2548,
+   "y": 130,
+   "w": 170,
+   "h": 88
+  },
+  "analysis-history": {
+   "x": 1223.5,
+   "y": 524,
    "w": 170,
    "h": 88
   }
  },
  "drawn": {
   "model-reader>confluence-api": "line",
-  "model-reader>review-state": "line",
   "settings-store>rule-engine": "line",
   "context-actions>impact-mapper": "line",
   "impact-mapper>forge-llm": "line",
   "forge-llm>impact-mapper": "line",
   "impact-mapper>rule-engine": "line",
-  "rule-engine>risk-reasoner": "line",
   "risk-reasoner>forge-llm": "line",
   "forge-llm>risk-reasoner": "line",
-  "risk-reasoner>review-state": "line",
-  "review-state>architecture-diff": "line",
-  "architecture-diff>diagram-overlay": "line",
-  "review-state>diagram-overlay": "line",
+  "model-reader>diagram-overlay": "line",
   "diagram-overlay>issue-panel": "line",
-  "architecture-diff>issue-panel": "line",
   "review-state>issue-panel": "line",
   "issue-panel>review-state": "line",
   "review-state>context-actions": "line",
@@ -81,11 +75,26 @@
   "issue-panel>user": "line",
   "auto-advice>review-state": "line",
   "review-state>auto-advice": "line",
-  "issue-panel>svg-renderer": "line",
-  "svg-renderer>issue-panel": "line",
+  "impact-mapper>context-actions": "line",
+  "model-reader>issue-panel": "line",
+  "context-actions>analysis-history": "line",
+  "review-state>analysis-history": "line",
+  "analysis-history>review-state": "line",
+  "analysis-history>context-actions": "line",
+  "context-actions>issue-panel": "line",
+  "model-reader>review-state": "connector",
   "model-reader>impact-mapper": "connector",
   "model-reader>rule-engine": "connector",
-  "model-reader>architecture-diff": "connector",
-  "model-reader>diagram-overlay": "connector"
+  "rule-engine>risk-reasoner": "connector",
+  "risk-reasoner>review-state": "connector",
+  "review-state>diagram-overlay": "connector",
+  "issue-panel>svg-renderer": "connector",
+  "svg-renderer>issue-panel": "connector",
+  "review-state>impact-mapper": "connector",
+  "impact-mapper>issue-panel": "connector",
+  "model-reader>analysis-history": "connector",
+  "risk-reasoner>analysis-history": "connector",
+  "analysis-history>issue-panel": "connector",
+  "diagram-overlay>review-state": "connector"
  }
 }

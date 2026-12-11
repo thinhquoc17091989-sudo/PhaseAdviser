@@ -14,7 +14,7 @@ flowchart TD
   TeamworkGraph[[Teamwork Graph]]
   ForgeLlm[[Forge LLMs]]
   User -->|asks for advice| AdvisorAgent
-  User -->|panel views, risk details, mark handled, MCP tool calls, rule-pack switches per project| Evidence
+  User -->|panel views, risk details, mark handled, blocks and change kinds when impact is unclear, short description, MCP tool calls, rule-pack switches per project| Evidence
   User -->|opt-out settings, setup| AutoAdvice
   AdvisorAgent -->|action, profile, depth, gap requests| Evidence
   Evidence -->|context, evidence, depth, gap results| AdvisorAgent
@@ -31,15 +31,15 @@ flowchart TD
   Evidence -->|related items · REST| TeamworkGraph
   User -->|asks about the risks of a change request| AdvisorAgent
   AdvisorAgent -->|risks with categories and citations| User
-  Evidence -->|headline, recoloured diagram, freshness, risks, details, tool results| User
+  Evidence -->|headline, recoloured diagram, freshness, risks with new or gone marks, update notice, not-enough-to-judge notice with block checklist, unread attachments, details, tool results| User
   AutoAdvice -->|open risk count flag| User
   AdvisorAgent -->|get-cr-risks issue key| Evidence
-  Evidence -->|panel JSON: impacted blocks, risks, files, tests| AdvisorAgent
+  Evidence -->|panel JSON: impacted blocks, risks, files, tests, history, insufficient-input status| AdvisorAgent
   AutoAdvice -->|transition into review, open risk count request, flagged marker| Evidence
   Evidence -->|open risk count, transition into review| AutoAdvice
-  AutoAdvice -->|advisory comment ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST (deferred)| JiraApi
+  AutoAdvice -->|advisory comment · REST (deferred)| JiraApi
   Evidence -->|fallback mapping and risk prompts with CR text and model elements, model list (optional)| ForgeLlm
   ForgeLlm -->|fallback blocks with verbatim quotes, cited risks| Evidence
-  Evidence -->|CR fields, components, labels, links ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST as the user| JiraApi
-  Evidence -->|label search, architecture page, view page, page versions ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· REST| ConfluenceApi
+  Evidence -->|CR fields, status category, components, labels, links, text attachments · REST as the user| JiraApi
+  Evidence -->|label search, architecture page, view page, page versions · REST| ConfluenceApi
   Evidence -->|related items (deferred)| TeamworkGraph
