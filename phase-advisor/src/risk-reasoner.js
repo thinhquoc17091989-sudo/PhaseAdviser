@@ -1,6 +1,7 @@
 import { adfToText } from './adf.js';
+import { stableRiskId } from './rule-engine.js';
 
-// @doppel:begin block=risk-reasoner req=R41 design=codegeist-phase-advisor/evidence/analysis
+// @doppel:begin block=risk-reasoner req=R41,R45 design=codegeist-phase-advisor/evidence/analysis
 
 /*
  * RiskReasoner: the optional LLM layer after the rule engine.
@@ -126,14 +127,15 @@ function validRisk(r, els, fields, ctx, taken) {
   const facts = rawFacts.map((f) => validFact(f, els, fields, ctx));
   if (facts.some((f) => f === null)) return null;
   const modelEdges = new Map(els.edges.filter(isObj).map((e) => [edgeKey(e), e]));
-  const target = blocks[0] ?? edgeKey(edges[0]);
   const rule = isStr(r.rule) ? r.rule.trim() : 'llm-risk';
-  let id = `${rule}:${target}`;
+  const pack = isStr(r.pack) ? r.pack.trim() : PACK;
+  // @doppel:req R45 -- the id is built like a rule risk id: pack, rule and the sorted cited element ids
+  const id = stableRiskId(pack, rule, blocks, edges.map(edgeKey));
   if (taken.has(id)) return null;
   taken.add(id);
   return {
     id,
-    pack: isStr(r.pack) ? r.pack.trim() : PACK,
+    pack,
     rule,
     tags: arr(r.tags).filter(isStr),
     severity: r.severity,

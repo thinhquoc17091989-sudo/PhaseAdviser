@@ -7,7 +7,7 @@ import { createIssuePanelResolvers } from '../src/issue-panel-resolvers.js';
 import { createReviewState } from '../src/review-state.js';
 import { createSettingsStore } from '../src/settings.js';
 
-// @doppel:begin block=issue-panel req=R35,R43 design=codegeist-phase-advisor/evidence/analysis
+// @doppel:begin block=issue-panel req=R35,R43,R53 design=codegeist-phase-advisor/evidence/analysis
 
 const fixture = (name) => readFileSync(new URL(`./fixtures/bike-share/${name}`, import.meta.url), 'utf8');
 const MODEL_TEXT = fixture('published-v1/model.json');
@@ -112,7 +112,7 @@ test('markHandled rejects an unknown risk, a missing user and an oversized note'
 async function loadPanelModule() {
   const stubs = {
     '@forge/react': `
-      ${['Button', 'Heading', 'Image', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'SectionMessage', 'Stack', 'Text', 'TextArea'].map((n) => `export const ${n} = '${n}';`).join('\n')}
+      ${['Button', 'Checkbox', 'Heading', 'Image', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'SectionMessage', 'Stack', 'Text', 'TextArea'].map((n) => `export const ${n} = '${n}';`).join('\n')}
       export default { render() {} };`,
     '@forge/bridge': 'export const invoke = async () => ({});',
   };
@@ -214,6 +214,49 @@ test('sourceLink builds page and issue links and falls back to text', async () =
   assert.match(sourceLink({ kind: 'model', pageId: '10', element: 'billing', version: 1 }).href, /pageId=10$/);
   assert.equal(sourceLink({ kind: 'cr', issueKey: 'BIKE-4', field: 'summary' }).href, '/browse/BIKE-4');
   assert.equal(sourceLink({ kind: 'model', element: 'x' }).href, null);
+});
+
+// @doppel:req R43,R53 -- insufficient input: "Not enough to judge impact", depth, what is missing, the block checklist, the four kinds, notRead list and a Save button
+test('an insufficient panel renders the message, depth, missing, checklist with names, kinds, notRead list, description and Save', async () => {
+  const { PanelView } = await loadPanelModule();
+  const panel = {
+    status: 'insufficient', message: 'Not enough to judge impact', depth: 'Generic',
+    missing: ['blocks of the published architecture the change touches', 'kind of change (behaviour, data, interface or UI)'],
+    suggestions: [{ id: 'billing', name: 'Billing', quote: 'money handling' }],
+    checklist: [{ id: 'billing', name: 'Billing' }, { id: 'http-api', name: 'HTTP API' }],
+    changeKinds: ['data'], description: 'saved text',
+    notRead: [{ id: '1', filename: 'spec.pdf', reason: 'unsupported type' }], risks: [],
+  };
+  const tree = expand(PanelView({ panel }));
+  const text = textOf(tree);
+  assert.equal(find(tree, 'SectionMessage')[0].props.title, 'Not enough to judge impact');
+  assert.match(text, /Depth: Generic/);
+  assert.match(text, /Missing: blocks of the published architecture the change touches/);
+  assert.match(text, /Missing: kind of change/);
+  assert.match(text, /Possible block \(low confidence\): Billing.*money handling/);
+  assert.match(text, /spec\.pdf: unsupported type/);
+  const labels = find(tree, 'Checkbox').map((c) => c.props.label);
+  assert.deepEqual(labels, ['Billing (billing)', 'HTTP API (http-api)', 'behaviour', 'data', 'interface', 'UI']);
+  assert.equal(find(tree, 'Checkbox').find((c) => c.props.label === 'data').props.isChecked, true);
+  assert.equal(find(tree, 'Checkbox').find((c) => c.props.label === 'behaviour').props.isChecked, false);
+  assert.equal(find(tree, 'TextArea')[0].props.value, 'saved text');
+  const save = find(tree, 'Button').filter((b) => /Save/.test(textOf(b.children)));
+  assert.equal(save.length, 1);
+  assert.equal(save[0].props.isDisabled, false);
+  assert.equal(find(tree, 'Image').length, 0);
+  assert.equal(find(tree, 'Modal').length, 0);
+});
+
+// @doppel:req R53 -- Save stays disabled until a block or a kind is picked; ticking calls the handlers
+test('the insufficient form disables Save with nothing picked and passes toggles to its handlers', async () => {
+  const { PanelView } = await loadPanelModule();
+  const calls = [];
+  const panel = { status: 'insufficient', checklist: [{ id: 'billing', name: 'Billing' }], changeKinds: [], risks: [] };
+  const tree = expand(PanelView({ panel, onToggleBlock: (id) => calls.push(['block', id]), onToggleKind: (k) => calls.push(['kind', k]), onSave: () => calls.push(['save']) }));
+  assert.equal(find(tree, 'Button').find((b) => /Save/.test(textOf(b.children))).props.isDisabled, true);
+  find(tree, 'Checkbox')[0].props.onChange();
+  find(tree, 'Checkbox').find((c) => c.props.label === 'UI').props.onChange();
+  assert.deepEqual(calls, [['block', 'billing'], ['kind', 'UI']]);
 });
 
 // @doppel:end block=issue-panel

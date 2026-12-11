@@ -1,10 +1,14 @@
-import { getCrRisks as defaultGetCrRisks } from './context.js';
+import { getCrRisks as defaultGetCrRisks, readChangeRequest } from './context.js';
+import { createModelReader } from './model-reader.js';
 import { createReviewState } from './review-state.js';
 
-// @doppel:begin block=issue-panel req=R35,R43 design=codegeist-phase-advisor/evidence/analysis
+// @doppel:begin block=issue-panel req=R35,R43,R44,R53 design=codegeist-phase-advisor/evidence/analysis
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
 const MAX_NOTE = 2000;
+
+const MAX_DESCRIPTION = 2000;
+const CHANGE_KINDS = ['behaviour', 'data', 'interface', 'UI'];
 
 const fail = (error) => ({ ok: false, error });
 
@@ -24,6 +28,13 @@ export function createViewerClient() {
   return { jira: call('jira'), confluence: call('confluence') };
 }
 
+/** The block ids of the published model of the issue's project, read as the viewing user. */
+async function defaultReadChecklist(issueKey, { client, reviewState }) {
+  const cr = await readChangeRequest(issueKey, { client });
+  const current = await createModelReader({ client, cache: reviewState.cache }).readModel(cr.projectKey);
+  return (current?.model?.blocks ?? []).map((b) => b.id);
+}
+
 /**
  * Resolver functions behind the issue panel. Content is read as the viewing user (`client`);
  * the only write is the handled mark in Forge storage.
@@ -32,6 +43,7 @@ export function createIssuePanelResolvers({
   client = createViewerClient(),
   reviewState = createReviewState(),
   getCrRisks = defaultGetCrRisks,
+  readChecklist = defaultReadChecklist,
   llm,
   reasonerEnabled = false,
   now = () => Date.now(),
@@ -68,6 +80,37 @@ export function createIssuePanelResolvers({
         return { ok: true, issueKey, riskId, mark };
       } catch (e) {
         return fail(e?.message ?? 'The mark could not be saved.');
+      }
+    },
+
+    // @doppel:req R43,R44,R53 -- store the blocks, change kinds and description the user picked, with who and when
+    async saveConfirmed(req) {
+      const issueKey = issueKeyOf(req);
+      if (!issueKey) return fail('No valid Jira issue in this context.');
+      const by = req?.context?.accountId;
+      if (typeof by !== 'string' || !by) return fail('The viewing user is unknown.');
+      const { blocks = [], changeKinds = [], description = '' } = req?.payload ?? {};
+      if (!Array.isArray(blocks) || blocks.some((b) => typeof b !== 'string')) return fail('The blocks must be a list of block ids.');
+      if (!Array.isArray(changeKinds) || changeKinds.some((k) => !CHANGE_KINDS.includes(k))) {
+        return fail(`The kinds of change must be from: ${CHANGE_KINDS.join(', ')}.`);
+      }
+      if (typeof description !== 'string' || description.length > MAX_DESCRIPTION) {
+        return fail(`The description must be text of up to ${MAX_DESCRIPTION} characters.`);
+      }
+      try {
+        const known = new Set(await readChecklist(issueKey, { client, reviewState }));
+        if (blocks.some((b) => !known.has(b))) return fail('A block is not in the published architecture.');
+        const confirmed = {
+          blocks: [...new Set(blocks)],
+          changeKinds: [...new Set(changeKinds)],
+          description: description.trim(),
+          by,
+          at: now(),
+        };
+        await reviewState.setConfirmed(issueKey, confirmed);
+        return { ok: true, issueKey, confirmed };
+      } catch (e) {
+        return fail(e?.message ?? 'The choice could not be saved.');
       }
     },
   };

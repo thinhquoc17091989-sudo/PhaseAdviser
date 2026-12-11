@@ -4,7 +4,8 @@
     "req": [
       "R2",
       "R18",
-      "R47"
+      "R47",
+      "R53"
     ],
     "codePath": "phase-advisor/src/agent-actions.js",
     "testPath": "phase-advisor/test/agent-actions.test.js",
@@ -12,20 +13,22 @@
       "phase-advisor/src/agent-actions.js",
       "phase-advisor/test/agent-actions.test.js"
     ],
-    "hash": "1efcbbd9"
+    "hash": "0442a127"
   },
-  "architecture-diff": {
-    "id": "architecture-diff",
+  "analysis-history": {
+    "id": "analysis-history",
     "req": [
+      "R44",
       "R45"
     ],
-    "codePath": "phase-advisor/src/architecture-diff.js",
-    "testPath": "phase-advisor/test/architecture-diff.test.js",
+    "codePath": "phase-advisor/src/analysis-history.js",
+    "testPath": "phase-advisor/test/analysis-history.test.js",
     "files": [
-      "phase-advisor/src/architecture-diff.js",
-      "phase-advisor/test/architecture-diff.test.js"
+      "phase-advisor/src/analysis-history.js",
+      "phase-advisor/test/analysis-history.test.js",
+      "phase-advisor/test/bike-acceptance.test.js"
     ],
-    "hash": "7de139cd"
+    "hash": "757b5295"
   },
   "change-flag": {
     "id": "change-flag",
@@ -102,7 +105,10 @@
       "R2",
       "R5",
       "R35",
-      "R47"
+      "R45",
+      "R47",
+      "R53",
+      "R54"
     ],
     "codePath": "phase-advisor/src/context.js",
     "testPath": "phase-advisor/test/context-actions.test.js",
@@ -112,12 +118,13 @@
       "phase-advisor/src/query.js",
       "phase-advisor/src/rank.js",
       "phase-advisor/test/context-actions.test.js",
+      "phase-advisor/test/context-attachments.test.js",
       "phase-advisor/test/context.property.test.js",
       "phase-advisor/test/context.test.js",
       "phase-advisor/test/logic.test.js",
       "phase-advisor/test/phase.property.test.js"
     ],
-    "hash": "67c382d6"
+    "hash": "3bd57de0"
   },
   "coordinator": {
     "id": "coordinator",
@@ -242,21 +249,27 @@
   "impact-mapper": {
     "id": "impact-mapper",
     "req": [
-      "R39"
+      "R39",
+      "R53"
     ],
     "codePath": "phase-advisor/src/impact-mapper.js",
-    "testPath": "phase-advisor/test/impact-mapper.test.js",
+    "testPath": "phase-advisor/test/bike-acceptance.test.js",
     "files": [
       "phase-advisor/src/impact-mapper.js",
-      "phase-advisor/test/impact-mapper.test.js"
+      "phase-advisor/test/bike-acceptance.test.js",
+      "phase-advisor/test/impact-mapper.test.js",
+      "phase-advisor/test/insufficient-input.test.js"
     ],
-    "hash": "2ec98a7d"
+    "hash": "5c47d20b"
   },
   "issue-panel": {
     "id": "issue-panel",
     "req": [
       "R35",
-      "R43"
+      "R43",
+      "R45",
+      "R53",
+      "R54"
     ],
     "codePath": "phase-advisor/src/issue-panel-resolvers.js",
     "testPath": "phase-advisor/test/issue-panel.test.js",
@@ -265,7 +278,7 @@
       "phase-advisor/src/issue-panel.jsx",
       "phase-advisor/test/issue-panel.test.js"
     ],
-    "hash": "cea8abeb"
+    "hash": "eb991ea7"
   },
   "jira-seeder": {
     "id": "jira-seeder",
@@ -354,7 +367,8 @@
     "req": [
       "R38",
       "R45",
-      "R50"
+      "R50",
+      "R53"
     ],
     "codePath": "phase-advisor/src/model-reader.js",
     "testPath": "phase-advisor/test/model-reader.test.js",
@@ -362,7 +376,7 @@
       "phase-advisor/src/model-reader.js",
       "phase-advisor/test/model-reader.test.js"
     ],
-    "hash": "1e012ac3"
+    "hash": "49960251"
   },
   "object-checker": {
     "id": "object-checker",
@@ -513,7 +527,8 @@
   "review-state": {
     "id": "review-state",
     "req": [
-      "R44"
+      "R44",
+      "R53"
     ],
     "codePath": "phase-advisor/src/review-state.js",
     "testPath": "phase-advisor/test/review-state.test.js",
@@ -521,12 +536,13 @@
       "phase-advisor/src/review-state.js",
       "phase-advisor/test/review-state.test.js"
     ],
-    "hash": "2ac60e03"
+    "hash": "f175b811"
   },
   "risk-reasoner": {
     "id": "risk-reasoner",
     "req": [
-      "R41"
+      "R41",
+      "R45"
     ],
     "codePath": "phase-advisor/src/risk-reasoner.js",
     "testPath": "phase-advisor/test/risk-reasoner.test.js",
@@ -534,13 +550,15 @@
       "phase-advisor/src/risk-reasoner.js",
       "phase-advisor/test/risk-reasoner.test.js"
     ],
-    "hash": "30da66a9"
+    "hash": "93c517d2"
   },
   "rule-engine": {
     "id": "rule-engine",
     "req": [
       "R40",
-      "R51"
+      "R45",
+      "R51",
+      "R53"
     ],
     "codePath": "phase-advisor/src/rule-engine.js",
     "testPath": "phase-advisor/test/bike-acceptance.test.js",
@@ -549,7 +567,7 @@
       "phase-advisor/test/bike-acceptance.test.js",
       "phase-advisor/test/rule-engine.test.js"
     ],
-    "hash": "a22f2c8e"
+    "hash": "74d8a72b"
   },
   "run-ledger": {
     "id": "run-ledger",

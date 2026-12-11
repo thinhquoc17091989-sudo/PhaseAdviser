@@ -102,7 +102,9 @@ for (const key of ['BIKE-1', 'BIKE-2', 'BIKE-3', 'BIKE-4']) {
     for (const id of want.indirect) assert.ok(indirectIds(analysis).includes(id), `${key}: ${id} should be indirect`);
     assert.deepEqual(analysis.unknownLabels.map((u) => u.id ?? u), want.unknownLabels);
     assert.ok(analysis.risks.length > 0 || key === 'BIKE-3');
-    assert.deepEqual(await d.reviewState.getAnalysis(key), analysis);
+    const { history, ...record } = analysis;
+    assert.equal(history.frozen, false);
+    assert.deepEqual(await d.reviewState.getAnalysis(key), record);
   });
 }
 
@@ -162,7 +164,7 @@ test('getCrRisks returns the panel JSON for BIKE-2', async () => {
   assert.deepEqual(panel.unknownLabels.map((u) => u.id ?? u), ['terminal-auth']);
   assert.ok(panel.risks.length > 0 && panel.risks.every((r) => r.status === 'open'));
   assert.ok(Array.isArray(panel.skipped));
-  assert.ok(panel.diff && panel.diff.blocks && panel.diff.edges);
+  assert.ok(!('diff' in panel));
 });
 
 // @doppel:req R47 -- the panel is read-only toward Jira and the handled marks: a mark turns a risk handled and lowers the open count

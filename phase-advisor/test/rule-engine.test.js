@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  registerCheck, unregisterCheck, validateRule, runRules, loadCorePackRules, loadSecurityPackRules, validateCustomPack,
+  registerCheck, unregisterCheck, validateRule, runRules, loadCorePackRules, loadSecurityPackRules, validateCustomPack, stableRiskId,
 } from '../src/rule-engine.js';
 
-// @doppel:begin block=rule-engine req=R40,R51 design=codegeist-phase-advisor/evidence/analysis
+// @doppel:begin block=rule-engine req=R40,R45,R51 design=codegeist-phase-advisor/evidence/analysis
 
 const rule = (over = {}) => ({
   id: 'T-1', pack: 'impact', title: 't', check: 'testCheck', params: {}, needs: [], tags: ['S'], severity: 'high',
@@ -51,12 +51,25 @@ test('builds risks with filled placeholders and sources', () => {
     { text: 'f', source: { kind: 'model', element: 'a' } }, { text: 'g', source: { kind: 'cr', field: 'summary' } }] }]);
   const out = runRules({ model, issueKey: 'BIKE-3', pageId: '9', version: 4, rules: [rule()] });
   const r = out.risks[0];
-  assert.equal(r.id, 'T-1:a');
+  assert.equal(r.id, 'impact:T-1:a>b');
   assert.equal(r.focus, 'Alpha changes.');
   assert.deepEqual(r.checks, ['Check Alpha.']);
   assert.deepEqual(r.facts[0].source, { kind: 'model', pageId: '9', version: 4, element: 'a' });
   assert.deepEqual(r.facts[1].source, { kind: 'cr', issueKey: 'BIKE-3', field: 'summary' });
   assert.deepEqual(r.edges, [{ from: 'a', to: 'b', verb: 'sends' }]);
+  unregisterCheck('testCheck');
+});
+
+// @doppel:req R45 -- the risk id is <pack>:<rule>:<cited element ids, sorted> and keeps across analyses
+test('risk ids are stable: same finding, same id, whatever the order of blocks and edges', () => {
+  assert.equal(stableRiskId('impact', 'IMP-1', ['c', 'a', 'a']), 'impact:IMP-1:a,c');
+  assert.equal(stableRiskId('interfaces', 'INT-1', ['b', 'a'], ['a>b']), 'interfaces:INT-1:a>b');
+  assert.equal(stableRiskId('impact', 'IMP-1', ['x', 'a'], ['a>b']), stableRiskId('impact', 'IMP-1', ['a', 'x'], ['a>b']));
+  withCheck(({ model: m }) => [{ block: 'a', blocks: ['c', 'b'], facts: [{ text: 'f', source: { kind: 'model', element: 'a' } }] }]);
+  const once = runRules({ model, rules: [rule()], analysedAt: 1 }).risks[0].id;
+  withCheck(({ model: m }) => [{ block: 'a', blocks: ['b', 'c'], facts: [{ text: 'f', source: { kind: 'model', element: 'a' } }] }]);
+  assert.equal(runRules({ model, rules: [rule()] }).risks[0].id, once);
+  assert.equal(once, 'impact:T-1:a,b,c');
   unregisterCheck('testCheck');
 });
 
@@ -75,7 +88,7 @@ test('colours at most two blocks red per view, the rest amber', () => {
   const impact = { indirect: [{ id: 'a', via: [1, 2] }] };
   const out = runRules({ model, impact, rules: [rule()] });
   assert.deepEqual(out.colours, { a: 'amber', b: 'red', c: 'red', d: 'red' });
-  const handled = new Set(['T-1:b']);
+  const handled = new Set(['impact:T-1:b']);
   const out2 = runRules({ model, impact: {}, handled, rules: [rule()] });
   assert.equal(out2.colours.a, 'red');
   assert.equal(out2.colours.c, 'red');
@@ -117,7 +130,7 @@ const blk = (id, over = {}) => ({ id, name: id.toUpperCase(), view: 'v', ...over
 test('IMP-1 fires for a changed block with neighbours', () => {
   const m = { blocks: [blk('a'), blk('b')], edges: [{ from: 'a', to: 'b', verb: 'sends' }] };
   const out = runOne('IMP-1', m, { impact: direct('a') });
-  assert.deepEqual(ids(out), ['IMP-1:a']);
+  assert.deepEqual(ids(out), ['impact:IMP-1:a>b']);
   assert.deepEqual(out.risks[0].blocks.sort(), ['a', 'b']);
 });
 // @doppel:req R40.2 -- IMP-1 stays quiet without a changed block
@@ -136,7 +149,7 @@ test('IMP-1 is skipped when edges are missing', () => {
 test('IMP-2 fires for a changed store with users', () => {
   const m = { blocks: [blk('s', { type: 'store' }), blk('a', { type: 'component' })], edges: [{ from: 'a', to: 's', verb: 'writes' }] };
   const out = runOne('IMP-2', m, { impact: direct('s') });
-  assert.deepEqual(ids(out), ['IMP-2:s']);
+  assert.deepEqual(ids(out), ['impact:IMP-2:a>s']);
   assert.match(out.risks[0].facts[0].text, /store used by A/);
 });
 // @doppel:req R40.2 -- IMP-2 flags data values carried by other edges too
@@ -158,7 +171,7 @@ test('IMP-2 is skipped when block.type and edge.data are both missing', () => {
 test('IMP-3 fires for a requirement the change request does not name', () => {
   const m = { blocks: [blk('a', { requirements: [{ id: 'R1', text: 'one' }, { id: 'R2', text: 'two' }] })] };
   const out = runOne('IMP-3', m, { impact: { ...direct('a'), requirements: ['R1'] } });
-  assert.deepEqual(ids(out), ['IMP-3:a']);
+  assert.deepEqual(ids(out), ['impact:IMP-3:a']);
   assert.equal(out.risks[0].facts.length, 1);
   assert.match(out.risks[0].facts[0].text, /R2: two/);
 });
@@ -186,7 +199,7 @@ test('IMP-3 is skipped when block.requirements is missing', () => {
 // @doppel:req R40.3 -- VER-1 flags a changed block with no test file
 test('VER-1 fires for a changed block with no tests', () => {
   const m = { blocks: [blk('a', { tests: [] }), blk('b', { tests: ['b.test.js'] })] };
-  assert.deepEqual(ids(runOne('VER-1', m, { impact: direct('a', 'b') })), ['VER-1:a']);
+  assert.deepEqual(ids(runOne('VER-1', m, { impact: direct('a', 'b') })), ['verification:VER-1:a']);
 });
 // @doppel:req R40.3 -- VER-1 ignores tested and external blocks
 test('VER-1 does not fire for a tested or external block', () => {
@@ -203,7 +216,7 @@ test('VER-1 is skipped when block.tests is missing', () => {
 test('VER-2 fires for a named requirement carried by an untested block', () => {
   const m = { blocks: [blk('a', { requirements: [{ id: 'R7' }], tests: [] })] };
   const out = runOne('VER-2', m, { impact: { requirements: ['R7'] } });
-  assert.deepEqual(ids(out), ['VER-2:a']);
+  assert.deepEqual(ids(out), ['verification:VER-2:a']);
   assert.equal(out.risks[0].severity, 'high');
 });
 // @doppel:req R40.3 -- VER-2 stays quiet when the block has tests
@@ -223,7 +236,7 @@ test('INT-1 fires for an edge whose label changed', () => {
   const m = { blocks: [blk('a'), blk('b')], edges: [{ from: 'a', to: 'b', verb: 'sends' }] };
   const first = { blocks: m.blocks, edges: [{ from: 'a', to: 'b', verb: 'queries' }] };
   const out = runOne('INT-1', m, { firstModel: first, impact: direct('a') });
-  assert.deepEqual(ids(out), ['INT-1:a>b']);
+  assert.deepEqual(ids(out), ['interfaces:INT-1:a>b']);
   assert.ok(out.risks[0].facts.some((f) => /first analysis/.test(f.text)));
 });
 // @doppel:req R40.4 -- INT-1 stays quiet for an unchanged, unnamed link
@@ -241,7 +254,7 @@ test('INT-1 is skipped when edges are missing', () => {
 test('INT-2 fires for an edge with two consumers', () => {
   const m = { blocks: [blk('a'), blk('b'), blk('c')], edges: [{ from: 'a', to: 'b', verb: 'feeds', consumers: ['b', 'c'] }] };
   const out = runOne('INT-2', m, { impact: direct('a') });
-  assert.deepEqual(ids(out), ['INT-2:a>b']);
+  assert.deepEqual(ids(out), ['interfaces:INT-2:a>b']);
   assert.match(out.risks[0].facts[0].text, /read by B, C/);
 });
 // @doppel:req R40.4 -- INT-2 stays quiet with a single consumer
@@ -261,7 +274,7 @@ test('INT-3 fires for a changed link to an external block', () => {
   const m = { blocks: [blk('a', { role: 'internal' }), blk('x', { role: 'external' })], edges: [{ from: 'a', to: 'x', verb: 'pushes' }] };
   const first = { blocks: m.blocks, edges: [{ from: 'a', to: 'x', verb: 'pulls' }] };
   const out = runOne('INT-3', m, { firstModel: first });
-  assert.deepEqual(ids(out), ['INT-3:a>x']);
+  assert.deepEqual(ids(out), ['interfaces:INT-3:a>x']);
   assert.equal(out.risks[0].severity, 'high');
 });
 // @doppel:req R40.4 -- INT-3 stays quiet when both ends are internal
@@ -287,7 +300,7 @@ const secModel = () => ({
 
 // @doppel:req R40.5 -- SEC-1 flags plain HTTP across a trust boundary
 test('SEC-1 fires for a plain HTTP link across trust zones', () => {
-  assert.deepEqual(ids(runOne('SEC-1', secModel())), ['SEC-1:web>adm']);
+  assert.deepEqual(ids(runOne('SEC-1', secModel())), ['security:SEC-1:web>adm']);
 });
 // @doppel:req R40.5 -- SEC-1 stays quiet for HTTPS or a same-zone link
 test('SEC-1 does not fire for HTTPS', () => {
@@ -304,7 +317,7 @@ test('SEC-1 is skipped when block.trustZone and block.role are missing', () => {
 // @doppel:req R40.5 -- SEC-2 flags a privileged block with an entry path the change request omits
 test('SEC-2 fires when the change request names only one of two senders', () => {
   const out = runOne('SEC-2', secModel(), { cr: { summary: 'Change Web login' } });
-  assert.deepEqual(ids(out), ['SEC-2:adm']);
+  assert.deepEqual(ids(out), ['security:SEC-2:api>adm,web>adm']);
 });
 // @doppel:req R40.5 -- SEC-2 stays quiet when every sender is named
 test('SEC-2 does not fire when the change request names every sender', () => {
@@ -318,7 +331,7 @@ test('SEC-2 is skipped when block.privileged is missing', () => {
 
 // @doppel:req R40.5 -- SEC-3 flags a privileged block with no audit link
 test('SEC-3 fires for a privileged block with no audit or log link', () => {
-  assert.deepEqual(ids(runOne('SEC-3', secModel())), ['SEC-3:adm']);
+  assert.deepEqual(ids(runOne('SEC-3', secModel())), ['security:SEC-3:adm']);
 });
 // @doppel:req R40.5 -- SEC-3 stays quiet with an audit link
 test('SEC-3 does not fire when the block links to an audit log', () => {
@@ -366,7 +379,7 @@ test('validateCustomPack rejects bad rules and names the first invalid field', (
 test('runRules runs a switched-on custom pack only', () => {
   const m = { blocks: [blk('a'), blk('b')], edges: [{ from: 'a', to: 'b', verb: 'sends' }] };
   const on = runRules({ model: m, impact: direct('a'), custom: [customPack()] });
-  assert.deepEqual(ids(on), ['C-1:a']);
+  assert.deepEqual(ids(on), ['mine:C-1:a>b']);
   assert.equal(runRules({ model: m, impact: direct('a'), custom: [customPack({ on: false })] }).risks.length, 0);
   const bad = runRules({ model: m, impact: direct('a'), custom: [customPack({ rules: [customRule({ check: 'nope' })] })] });
   assert.equal(bad.risks.length, 0);

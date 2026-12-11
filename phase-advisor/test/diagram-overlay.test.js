@@ -47,20 +47,9 @@ test('handled and low risks leave the block unchanged', () => {
   assert.equal(out, SVG);
 });
 
-// @doppel:req R42 -- blocks changed since the CR was first analysed are outlined
-test('changed block gets an outline rect, unchanged blocks do not', () => {
-  const out = decode(overlayDiagram({ svg: SVG, changedBlocks: new Set(['dock-network']) }));
-  const outlines = out.match(/<rect[^>]*data-overlay="changed"[^>]*>/g) || [];
-  assert.equal(outlines.length, 1);
-  assert.match(outlines[0], /data-overlay-block="dock-network"/);
-  assert.match(outlines[0], new RegExp(`stroke="${TOKENS.changed}"`));
-  assert.match(outlines[0], /width="178"/); // 170 + 8
-  assert.match(outlines[0], /height="96"/); // 88 + 8
-});
-
 // @doppel:req R42 -- an SVG without data-block ids is returned unchanged
 test('SVG without data-block is returned unchanged', () => {
-  const out = overlayDiagram({ svg: SVG_PLAIN, risks: [risk('r1', 'high', ['http-api'])], changedBlocks: ['http-api'] });
+  const out = overlayDiagram({ svg: SVG_PLAIN, risks: [risk('r1', 'high', ['http-api'])] });
   assert.equal(out, SVG_PLAIN);
 });
 

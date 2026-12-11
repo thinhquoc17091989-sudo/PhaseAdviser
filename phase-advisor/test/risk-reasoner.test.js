@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { reasonRisks } from '../src/risk-reasoner.js';
 
-// @doppel:begin block=risk-reasoner req=R41 design=codegeist-phase-advisor/evidence/analysis
+// @doppel:begin block=risk-reasoner req=R41,R45 design=codegeist-phase-advisor/evidence/analysis
 
 const model = {
   blocks: [
@@ -78,6 +78,14 @@ test('returns the rule risks when the LLM exceeds the timeout', async () => {
   const slow = { chat: () => new Promise(() => {}) };
   const out = await reasonRisks(base, { llm: slow, timeoutMs: 20 });
   assert.equal(out, ruleRisks);
+});
+
+// @doppel:req R45 -- an LLM risk id is <pack>:<rule>:<cited element ids, sorted>, independent of the order the LLM gives
+test('builds the LLM risk id from pack, rule and the sorted cited elements', async () => {
+  const out = await reasonRisks(base, { llm: fakeLlm([llmRisk({ blocks: ['b', 'a'] })]) });
+  assert.equal(out[1].id, 'llm:extra:a,b');
+  const again = await reasonRisks(base, { llm: fakeLlm([llmRisk({ blocks: ['a', 'b'] })]) });
+  assert.equal(again[1].id, out[1].id);
 });
 
 // @doppel:end block=risk-reasoner

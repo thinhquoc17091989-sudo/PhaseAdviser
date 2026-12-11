@@ -558,6 +558,9 @@ Requirements 1 to 37 describe the earlier, process-phase direction. Requirements
 6. THE Phase_Advisor SHALL mark as indirectly impacted every block one edge away from a directly Impacted_Block.
 7. THE Phase_Advisor SHALL record for every Impacted_Block how it was matched: label, component, name, requirement, llm-quote or edge.
 8. FOR ALL Change_Requests and Architecture_Models, mapping twice SHALL give the same Impacted_Blocks, with LLM output cached by Change_Request content hash.
+9. THE Phase_Advisor SHALL map a block only from a `block:` label, a component name, a block name or requirement id in the Change_Request text (including read attachment text), a verbatim Forge LLM quote, or a user pick, and SHALL NOT map a block without one of these.
+10. THE Phase_Advisor SHALL treat every block the user picked (Requirement 53) as directly impacted on every later analysis of the Change_Request, with the reason "user".
+
 ### Requirement 40: Rule Packs
 
 **User Story:** As a team lead, I want risks from rule packs that fit my project, so that the advice is general and security is only one optional view.
@@ -593,7 +596,7 @@ Requirements 1 to 37 describe the earlier, process-phase direction. Requirements
 #### Acceptance Criteria
 
 1. WHEN a view SVG carries `data-block` ids, THE Phase_Advisor SHALL colour each block with the highest severity of its open risks: high red, medium amber, low and none unchanged.
-2. THE Phase_Advisor SHALL outline blocks that changed since the Change_Request was first analysed.
+2. THE Phase_Advisor SHALL NOT show an architecture comparison between model versions; that stays in the tool that produces the architecture.
 3. IF a view SVG has no `data-block` ids, THEN THE Phase_Advisor SHALL show the SVG unchanged and SHALL still list the risks.
 4. FOR ALL Architecture_Models and risk sets, a block SHALL be coloured red only if it has at least one open high risk.
 
@@ -608,6 +611,8 @@ Requirements 1 to 37 describe the earlier, process-phase direction. Requirements
 3. WHEN the user opens a risk, THE issue panel SHALL show a modal with the risk's facts and their sources, the checks, the files and the tests.
 4. WHEN the user marks a risk handled with a note, THE Phase_Advisor SHALL store who marked it, when and the note.
 5. THE issue panel SHALL read Change_Request and page content as the viewing user.
+6. WHEN the stored analysis is based on an older page version, THE issue panel SHALL mark each risk new, no longer applies or unchanged (Requirement 45).
+7. WHEN impact cannot be judged, THE issue panel SHALL show the input form of Requirement 53 in place of the risk list.
 
 ### Requirement 44: Review State
 
@@ -615,18 +620,26 @@ Requirements 1 to 37 describe the earlier, process-phase direction. Requirements
 
 #### Acceptance Criteria
 
-1. THE Phase_Advisor SHALL store per Change_Request the analysis: model page id, version, commit when present, Impacted_Blocks and risks.
+1. THE Phase_Advisor SHALL store per Change_Request the analysis `analysis:<issueKey>` = { modelPageId, modelPageVersion, approved { commit, at, by }, analysedAt, blocks, risks } together with the view SVG as recoloured at that analysis, where each risk id is stable and built from the pack, the rule and the ids of the cited elements.
 2. THE Phase_Advisor SHALL store per Change_Request and risk the handled mark: who, when, note and evidence.
 3. THE Phase_Advisor SHALL store per Change_Request and transition a flag marker.
 4. THE Phase_Advisor SHALL keep each stored value within the app storage size limit by splitting large values.
-### Requirement 45: Architecture Diff
+5. THE Phase_Advisor SHALL store per Change_Request the user's answer of Requirement 53 as `confirmed:<issueKey>` = { blocks, changeKinds, description, by, at }.
+6. THE Phase_Advisor SHALL keep each handled mark under the stable risk id, so that it survives a new analysis.
 
-**User Story:** As a reviewer, I want to see how the architecture changed since the change request was first analysed, so that I can check the change landed as planned.
+### Requirement 45: Architecture History
+
+**User Story:** As a reviewer, I want each analysis to record which architecture version it was based on and which risks it found, so that I can see what changed since and what was true when the change request was done.
 
 #### Acceptance Criteria
 
-1. WHEN a newer Architecture_Pages version exists than the one recorded at first analysis, THE Phase_Advisor SHALL report added, changed and removed blocks and edges between the two versions.
-2. THE Phase_Advisor SHALL report a changed edge verb with its old and new text.
+1. THE Phase_Advisor SHALL record with every analysis the model page version, the approval fields of the view and the risks found (Requirement 44).
+2. WHEN a Change_Request that is not in a done status is opened, THE Phase_Advisor SHALL analyse it against the latest published Architecture_Model.
+3. WHEN the latest Architecture_Pages version is newer than the stored one, THE issue panel SHALL show "Architecture updated since last analysis (v<old> -> v<new>)".
+4. WHEN the version is newer, THE Phase_Advisor SHALL mark each risk new when its id is not in the stored analysis, no longer applies when its id is only in the stored analysis, and unchanged otherwise.
+5. WHEN a Change_Request is in a done status, THE Phase_Advisor SHALL NOT analyse it again and SHALL show the stored analysis and the stored SVG, with "analysed against v<n>, commit <short>" linking to the Confluence page history of that version and, when the model gives a commit link, to the commit.
+6. THE Phase_Advisor SHALL NOT show an architecture comparison view in Jira.
+7. FOR ALL Change_Requests, a handled mark SHALL stay attached to its risk id across analyses.
 
 ### Requirement 46: Change Flag
 
@@ -697,6 +710,30 @@ Requirements 1 to 37 describe the earlier, process-phase direction. Requirements
 1. WHILE the security pack is switched off for project BIKE, WHEN BIKE-4 ("battery level on status page") is analysed, THE Phase_Advisor SHALL report impact or interfaces risks and no security risk.
 2. WHEN BIKE-3 ("reservation 15 minutes", R10) is analysed, THE Phase_Advisor SHALL report impact and verification risks.
 3. WHERE the security pack is switched on for project BIKE, WHEN BIKE-1 or BIKE-2 is analysed, THE Phase_Advisor SHALL report security risks next to the risks of the core packs.
+
+### Requirement 53: Insufficient Input
+
+**User Story:** As a reviewer, I want the app to say when it cannot judge impact and ask me, so that it never guesses a block.
+
+#### Acceptance Criteria
+
+1. IF Impact_Mapping finds no block, or only Forge LLM suggestions of low confidence, THEN THE issue panel SHALL show "Not enough to judge impact", the depth level Generic and what is missing.
+2. WHEN impact cannot be judged, THE issue panel SHALL ask which blocks the change touches, as a checklist built from the Architecture_Model, and what changes: behaviour, data, interface or UI, with a field for a short description.
+3. WHEN the user answers, THE Phase_Advisor SHALL store the answer like confirmed blocks (Requirement 44), use the picked blocks as directly impacted on every later analysis and give the kinds of change to the Rule engine as facts whose source is the user.
+4. THE Phase_Advisor SHALL NOT map a block without a quote or a user pick and SHALL NOT compute a risk while no block is mapped or picked.
+5. THE Rovo action and the MCP tool SHALL return the same insufficient-input status and SHALL NOT guess blocks.
+
+### Requirement 54: Attachments as Change Request Text
+
+**User Story:** As a reviewer, I want text attachments read as part of the change request, so that a request sent as a mail or note is not ignored.
+
+#### Acceptance Criteria
+
+1. THE Phase_Advisor SHALL read the attachments of a Change_Request with the extensions .txt, .eml and .md as the viewing user and add their text to the Change_Request text, up to a size limit.
+2. THE Phase_Advisor SHALL list every other attachment (images, PDF, .msg) as "not read" and SHALL ask for a short description.
+3. THE Phase_Advisor SHALL treat attachment text as untrusted data and SHALL quote it verbatim where it is cited.
+4. THE Phase_Advisor SHALL NOT write to Jira when reading attachments.
+
 ## Market Positioning
 
 The comparison below is a working plan for the Submission description. The statements about other products are to be checked against their public documentation before submission (Requirement 18.4).

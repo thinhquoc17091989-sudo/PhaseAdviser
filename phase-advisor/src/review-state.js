@@ -1,4 +1,4 @@
-// @doppel:begin block=review-state req=R44 design=codegeist-phase-advisor/evidence/analysis
+// @doppel:begin block=review-state req=R44,R53 design=codegeist-phase-advisor/evidence/analysis
 
 export const MAX_VALUE_BYTES = 240 * 1024;
 // A character takes at most 4 UTF-8 bytes, so chunks of this many characters stay within the limit.
@@ -9,6 +9,7 @@ export const handledKey = (issue, risk) => `handled:${issue}:${risk}`;
 export const flaggedKey = (issue, transition) => `flagged:${issue}:${transition}`;
 export const transitionKey = (issue) => `transition:${issue}`;
 export const modelKey = (pageId, version) => `model:${pageId}:${version}`;
+export const confirmedKey = (issue) => `confirmed:${issue}`;
 export const impactKey = (hash) => `impact:${hash}`;
 const metaKey = (key) => `${key}:meta`;
 const chunkKey = (key, n) => `${key}:chunk:${n}`;
@@ -20,6 +21,22 @@ let defaultClient = null;
 async function forgeKvs() {
   if (!defaultClient) defaultClient = (await import('@forge/kvs')).kvs;
   return defaultClient;
+}
+
+// Fills the stable fields of an analysis from the older `model` and `impacted` fields when a caller did not give them.
+function storedAnalysis(analysis) {
+  if (analysis === null || typeof analysis !== 'object' || Array.isArray(analysis)) return analysis;
+  const a = analysis.approved ?? analysis.model?.approved ?? null;
+  const approved = a && typeof a === 'object' ? { commit: a.commit ?? null, at: a.at ?? null, by: a.by ?? null } : null;
+  const blocks = Array.isArray(analysis.blocks)
+    ? analysis.blocks
+    : Array.isArray(analysis.impacted) ? [...new Set(analysis.impacted.map((i) => i?.block).filter((b) => typeof b === 'string'))] : undefined;
+  const out = { ...analysis };
+  if ('approved' in analysis || analysis.model?.approved !== undefined) out.approved = approved;
+  if (analysis.modelPageId === undefined && analysis.model?.pageId !== undefined) out.modelPageId = analysis.model.pageId;
+  if (analysis.modelPageVersion === undefined && analysis.model?.version !== undefined) out.modelPageVersion = analysis.model.version;
+  if (blocks !== undefined) out.blocks = blocks;
+  return out;
 }
 
 export function createReviewState({ kvs } = {}) {
@@ -77,8 +94,13 @@ export function createReviewState({ kvs } = {}) {
 
   return {
     // @doppel:req R44 -- analysis per Change_Request: model page id, version, commit, impacted blocks, risks
-    saveAnalysis: (issue, analysis) => put(analysisKey(issue), analysis),
+    // @doppel:req R44,R45 -- stored shape { modelPageId, modelPageVersion, approved { commit, at, by }, analysedAt, blocks, risks } plus the frozen SVG
+    saveAnalysis: (issue, analysis) => put(analysisKey(issue), storedAnalysis(analysis)),
     getAnalysis: (issue) => get(analysisKey(issue)),
+
+    // @doppel:req R53 -- the blocks and change kinds the user picked: { blocks, changeKinds, description, by, at }
+    setConfirmed: (issue, confirmed) => put(confirmedKey(issue), confirmed),
+    getConfirmed: (issue) => get(confirmedKey(issue)),
 
     // @doppel:req R44 -- handled mark per Change_Request and risk: who, when, note, evidence
     async markHandled(issue, risk, { by, at = Date.now(), note = '', evidence = null } = {}) {

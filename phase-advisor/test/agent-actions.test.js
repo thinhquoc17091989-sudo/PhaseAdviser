@@ -84,4 +84,17 @@ test('skill and agent prompt explain get-cr-risks results as advice', () => {
     assert.match(text, /never (claim|say)[^.]*(enforce|compliance)/i);
   }
 });
+
+// @doppel:req R53 -- with insufficient input the agent asks for blocks and the kind of change and never guesses
+test('skill and agent prompt ask for blocks and the kind of change and never guess', () => {
+  const skill = readFileSync(new URL('../skills/phase-advice/SKILL.md', import.meta.url), 'utf8');
+  const prompt = readFileSync(new URL('../src/agent-prompt.md', import.meta.url), 'utf8');
+  for (const text of [skill, prompt]) {
+    assert.match(text, /insufficient/);
+    assert.match(text, /Not enough to judge impact/);
+    assert.match(text, /blocks the change touches and the kind of change/);
+    assert.match(text, /behaviour, data, interface or UI/);
+    assert.match(text, /Never guess/);
+  }
+});
 // @doppel:end block=advisor-agent

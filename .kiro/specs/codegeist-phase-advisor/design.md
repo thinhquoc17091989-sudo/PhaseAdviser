@@ -1,6 +1,6 @@
 ﻿# Design Document
 
-## Current direction: CR impact and risk advisor (Requirements 38 to 52)
+## Current direction: CR impact and risk advisor (Requirements 38 to 54)
 
 This section is the design for the current direction and takes precedence over every later section where they conflict. Later sections describe the earlier process-phase design; the blocks they describe are deprecated (deferred) in `proposals.md` and stay in the code until the tasks remove or park them.
 
@@ -18,24 +18,44 @@ flowchart LR
   RuleEngine[Rule engine]
   RiskReasoner[Risk reasoner, optional]
   ReviewState[(Review state)]
-  ArchitectureDiff[Architecture diff]
+  AnalysisHistory[Analysis history]
   DiagramOverlay[Diagram overlay]
   IssuePanel[/Issue panel/]
-  CR -->|block labels, components, summary, description| ImpactMapper
+  CR -->|block labels, components, summary, description, text attachments| ImpactMapper
   Pages -->|model.json, view SVG, version| ModelReader
   ModelReader -->|validated model| ImpactMapper
   ImpactMapper -->|direct and indirect blocks with match reason| RuleEngine
   ModelReader -->|model| RuleEngine
   Settings -->|enabled packs, custom packs| RuleEngine
   RuleEngine -->|risks, skipped rules| RiskReasoner
-  RiskReasoner -->|analysis| ReviewState
-  ReviewState -->|first-analysis version| ArchitectureDiff
-  ModelReader -->|latest and first model| ArchitectureDiff
-  ArchitectureDiff -->|changed blocks and edges| DiagramOverlay
+  RiskReasoner -->|current risks with stable ids| AnalysisHistory
+  ReviewState -->|stored analysis, frozen SVG| AnalysisHistory
+  ModelReader -->|latest page version, approval fields| AnalysisHistory
+  AnalysisHistory -->|analysis record| ReviewState
+  AnalysisHistory -->|risk marks, update notice, frozen flag, links| IssuePanel
+  ReviewState -->|user-picked blocks, change kinds| ImpactMapper
+  ImpactMapper -->|not enough to judge impact, depth Generic, missing| IssuePanel
+  ModelReader -->|block ids and names for the checklist| IssuePanel
+  IssuePanel -->|picked blocks, change kinds, short description| ReviewState
   ModelReader -->|sanitized SVG| DiagramOverlay
-  ReviewState -->|risks, handled marks| IssuePanel
+  ReviewState -->|risks| DiagramOverlay
+  ReviewState -->|handled marks, frozen SVG| IssuePanel
   DiagramOverlay -->|data URI| IssuePanel
+  DiagramOverlay -->|recoloured SVG to freeze| ReviewState
 ```
+
+### Analysis history, insufficient input and attachments (Requirements 44, 45, 53, 54)
+
+There is no architecture comparison in Jira. Each analysis stores `analysis:<issueKey>` = `{ modelPageId, modelPageVersion, approved { commit, at, by }, analysedAt, blocks, risks }` plus the recoloured SVG. A risk id is stable: `<pack>:<rule>:<cited element ids, sorted>`; handled marks key on it.
+
+Opening an issue (`AnalysisHistory`, pure code):
+
+1. Status category done: return the stored analysis and SVG, frozen, with "analysed against v<n>, commit <short>" linking to the page history of that version and, when the model has a commit link, to the commit. No analysis runs.
+2. Otherwise analyse against the latest model. When the latest page version is newer than the stored one, add "Architecture updated since last analysis (v<old> -> v<new>)" and mark each risk by id: new (only in the new analysis), no longer applies (only in the stored one, shown from the stored record), unchanged.
+
+When ImpactMapper has no block (or only low-confidence LLM suggestions, which are never mapped) it returns `{ status: 'insufficient', depth: 'Generic', missing, suggestions }` and the rule engine is not run. The panel shows "Not enough to judge impact", a checklist of the model's blocks, the change kinds (behaviour, data, interface, UI) and a short description. The answer is saved as `confirmed:<issueKey>` = `{ blocks, changeKinds, description, by, at }`; ImpactMapper reads it first and maps those blocks with reason `user`; the change kinds reach the rule engine as facts with source `user`. `get-cr-risks` and `analyze_change_request` return the same status.
+
+ContextActions lists the issue's attachments and reads `.txt`, `.eml` and `.md` (size-limited, untrusted text) as extra CR text; other attachments (images, PDF, .msg) are returned as `notRead` and the panel asks for a short description.
 
 The whole pipeline is pure code except the two reads (Jira as the viewing user, Confluence as the viewing user) and the optional LLM calls. It finishes inside one resolver call (25 s limit): one page search, two page reads (cached by page id and version), no LLM call unless enabled.
 
@@ -44,16 +64,16 @@ The whole pipeline is pure code except the two reads (Jira as the viewing user, 
 | Element | File plan (`phase-advisor/`) | Responsibility | Requirements |
 |---|---|---|---|
 | ModelReader | `src/model-reader.js` | Finds the pages by label and project key (CQL `label = "phase-advisor-architecture" AND label = "<key>"`, falling back to the key in the title), extracts `model.json` from the parent page's code block and the view SVG from the child page, validates schema v1 and optional v2 fields, sanitizes the SVG with an allowlist, caches by page id and version | 38, 50 |
-| ImpactMapper | `src/impact-mapper.js` | In order: (1) Jira labels `block:<block id>` matched exactly against model ids; (2) when the project has components, component names equal to a block name; (3) only when the CR has no `block:` label, block names and R-ids in the CR summary and description; (4) only when steps 1 to 3 matched nothing and the Forge LLM is available, blocks the LLM proposes, kept only when the id exists in the model and the quote occurs verbatim in the CR text (cached by CR content hash). Unknown `block:` ids are returned as `unknownLabels` and shown as "block not in the published architecture". One-edge neighbours are indirect | 39 |
+| ImpactMapper | `src/impact-mapper.js` | In order: (1) Jira labels `block:<block id>` matched exactly against model ids; (2) when the project has components, component names equal to a block name; (3) only when the CR has no `block:` label, block names and R-ids in the CR summary, description and read attachment text; (4) only when steps 1 to 3 matched nothing and the Forge LLM is available, blocks the LLM proposes, kept only when the id exists in the model, the quote occurs verbatim in the CR text and the confidence is not low (cached by CR content hash). Blocks the user picked (`confirmed:<issue>`) are always kept, reason `user`. No block without a quote, label, component, name match or user pick; with none left it returns the insufficient-input status. Unknown `block:` ids are returned as `unknownLabels` and shown as "block not in the published architecture". One-edge neighbours are indirect | 39, 53 |
 | RuleEngine | `src/rule-engine.js`, `src/packs/*.json` | Loads the core packs and the packs switched on for the project, checks each rule's needed fields, runs its check, returns risks and skipped rules, applies the red limit | 40, 51 |
 | RiskReasoner | `src/risk-reasoner.js` | Optional: asks the Forge LLM for further risks in the Pack_Risk shape and keeps only those whose citations exist | 41 |
-| ArchitectureDiff | `src/architecture-diff.js` | Diffs two models: blocks and edges added, changed (verb, name, requirements, files) and removed | 45 |
-| DiagramOverlay | `src/diagram-overlay.js` | Sets fill and stroke on `g[data-block]` by severity, outlines changed blocks, returns a `data:image/svg+xml` URI; returns the SVG unchanged when it has no `data-block` | 42 |
-| ReviewState | `src/review-state.js` | KVS keys `analysis:<issue>`, `handled:<issue>:<risk>`, `flagged:<issue>:<transition>`, `transition:<issue>`, `model:<pageId>:<version>`; chunking above 240 KB | 44 |
-| IssuePanel | `src/issue-panel.jsx`, `src/issue-panel-resolvers.js` | UI Kit: headline, `Image` with the data URI, freshness line, risk list, modal with facts, checks, files, tests and Mark handled | 43 |
+| AnalysisHistory | `src/analysis-history.js` | Frozen stored analysis for a done issue; otherwise compares stable risk ids with the stored analysis, adds the update notice and the new / no longer applies / unchanged marks, builds the analysis record | 44, 45 |
+| DiagramOverlay | `src/diagram-overlay.js` | Sets fill and stroke on `g[data-block]` by severity (no outline of changed blocks), returns a `data:image/svg+xml` URI; returns the SVG unchanged when it has no `data-block` | 42 |
+| ReviewState | `src/review-state.js` | KVS keys `analysis:<issue>` (with the frozen SVG), `confirmed:<issue>`, `handled:<issue>:<risk id>`, `flagged:<issue>:<transition>`, `transition:<issue>`, `model:<pageId>:<version>`; chunking above 240 KB | 44 |
+| IssuePanel | `src/issue-panel.jsx`, `src/issue-panel-resolvers.js` | UI Kit: headline, `Image` with the data URI, freshness line, risk list with new / gone marks and update notice, frozen view for done issues, modal with facts, checks, files, tests and Mark handled; the insufficient-input form (block checklist, change kinds, description) and the list of unread attachments | 43, 45, 53, 54 |
 | ChangeFlag | `src/change-flag.jsx` | Issue-view background script: one flag with the open-risk count after a transition into review | 46 |
 | SettingsPage | `src/settings-page.jsx` (rewritten) | Pack switches per project, custom pack upload with validation | 51 |
-| ContextActions | `src/context.js` (CR reader part), `src/agent-actions.js` | `get-cr-risks` action and MCP tool, CR read as the user | 47 |
+| ContextActions | `src/context.js` (CR reader part), `src/agent-actions.js` | `get-cr-risks` action and MCP tool, CR read as the user, status category, text attachments read and other attachments listed as not read | 47, 54 |
 
 Every new file is wrapped in `@doppel` markers with the block id, the R ids from the architecture table and the design path; the markers are a convention of this repository, not of the app's input format.
 
@@ -90,7 +110,7 @@ A rule is data. Its logic is one of a fixed set of named checks implemented in c
 | interfaces (core) | INT-1 Changed edge label | `changedEdge` (verb differs from the first-analysis model, or the CR names the edge) | edges | medium | - |
 | interfaces (core) | INT-2 Data read by more than one consumer | `multiConsumer` | edge.consumers or edge.data | medium | - |
 | interfaces (core) | INT-3 External system must change | `externalCounterpart` (a changed edge ends at a block with role `external`) | block.role | high | - |
-| security (optional example) | SEC-1 Plain link across a boundary | `plainAcrossBoundary` (protocol HTTP or verb ending `· HTTP`, between trust zones or from an external or ui block to an internal one) | edge.protocol or verb, block.trustZone or role | high | S, T, I |
+| security (optional example) | SEC-1 Plain link across a boundary | `plainAcrossBoundary` (protocol HTTP or verb ending `Â· HTTP`, between trust zones or from an external or ui block to an internal one) | edge.protocol or verb, block.trustZone or role | high | S, T, I |
 | security (optional example) | SEC-2 Second entry path to a privileged action | `secondEntryPath` (two or more inbound edges to a block with `privileged`, the CR names only some) | block.privileged | high | E |
 | security (optional example) | SEC-3 Privileged action without an audit record | `noAudit` (no edge from the privileged block to a block whose name or stereotype contains audit or log) | block.privileged | medium | R |
 
@@ -135,7 +155,7 @@ The expected results are checked against the BIKE architecture pages in the test
 - Forge LLM unavailable or slow: no fallback mapping and rule risks only; the optional steps are skipped.
 - Reads fail: the message names the operation and status, never the response body.
 
-### Correctness properties (Requirements 38 to 52)
+### Correctness properties (Requirements 38 to 54)
 
 - **Property 49: Every risk cites the model.** For any model, CR and pack set, every risk's blocks, edges and fact sources exist in the model or are verbatim CR quotes. **Validates: Requirements 40.9, 41.1**
 - **Property 50: Missing fields skip, never risk.** For any model with field F removed everywhere, no risk comes from a rule that needs F, and that rule is listed as skipped. **Validates: Requirements 40.8**
@@ -147,7 +167,10 @@ The expected results are checked against the BIKE architecture pages in the test
 - **Property 54: Red only for open high risks, at most two per view.** **Validates: Requirements 40.11, 42.4**
 - **Property 55: Sanitizer removes active content.** For any SVG with script, foreignObject, on* attributes or external references, the output has none of them and keeps every `data-block`. **Validates: Requirements 38.5**
 - **Property 56: Model round trip.** For any valid model, parse(serialize(m)) equals m. **Validates: Requirements 50.3**
-- **Property 57: Diff is symmetric.** For any two models, the additions of diff(a, b) are the removals of diff(b, a). **Validates: Requirements 45.1**
+- **Property 57: Risk marks partition by id.** For any stored and new risk id sets, each id is marked exactly one of new, no longer applies or unchanged, and unchanged is the intersection. **Validates: Requirements 45.4**
+- **Property 61: Done issues are frozen.** For any issue in a done status and any later model, the shown analysis and SVG equal the stored ones and no analysis runs. **Validates: Requirements 45.5**
+- **Property 62: Handled marks survive.** For any two analyses sharing a risk id, the handled mark of that id is unchanged. **Validates: Requirements 45.7, 44.6**
+- **Property 63: No block without grounds.** For any CR and model, every mapped block has a label, component, name match, requirement id, verbatim quote or user pick, and when none is left the status is insufficient and no risk is returned. **Validates: Requirements 39.9, 53.1, 53.4**
 - **Property 58: Flag at most once.** For any sequence of transition events, a flag marker is written at most once per issue and transition. **Validates: Requirements 46.2**
 
 ### Testing strategy
@@ -237,7 +260,7 @@ Forward arrows are the usual path. Backward arrows are allowed moves; the state 
 
 Safety-compliance runs in every phase except done and delivery-readiness in review, deliver and done, as in the specialist table below. Link type and field names in the evidence column are defaults; the profile maps them to the organization's own names.
 
-**Old to new phase names** (Requirement 19.6): `change-request` â†’ requirements, `development` â†’ implementation, `testing` â†’ test, `review` â†’ review, `done` â†’ done. `design` and `deliver` have no old name. The mapping is data in the same file and is applied to user-stated phases, stored profiles and stored reports.
+**Old to new phase names** (Requirement 19.6): `change-request` Ã¢â€ â€™ requirements, `development` Ã¢â€ â€™ implementation, `testing` Ã¢â€ â€™ test, `review` Ã¢â€ â€™ review, `done` Ã¢â€ â€™ done. `design` and `deliver` have no old name. The mapping is data in the same file and is applied to user-stated phases, stored profiles and stored reports.
 
 ## Architecture
 
@@ -403,12 +426,12 @@ flowchart TD
     LifecycleModel -->|style, strictness, trigger set| AutoAdvice
     LifecycleModel -->|read overrides, per-style table| ProfileStore
     ProfileBuilder -->|read profile, style override, setup state| ProfileStore
-    ProfileBuilder -->|project, board, sprint, workflow, link type, version data Â· REST| JiraApi
-    ProfileBuilder -->|process pages Â· REST| ConfluenceApi
-    ProfileBuilder -->|relation types Â· REST| TeamworkGraph
-    ContextActions -->|issues, JQL Â· REST| JiraApi
-    ContextActions -->|pages, CQL Â· REST| ConfluenceApi
-    ContextActions -->|related items Â· REST| TeamworkGraph
+    ProfileBuilder -->|project, board, sprint, workflow, link type, version data Ã‚Â· REST| JiraApi
+    ProfileBuilder -->|process pages Ã‚Â· REST| ConfluenceApi
+    ProfileBuilder -->|relation types Ã‚Â· REST| TeamworkGraph
+    ContextActions -->|issues, JQL Ã‚Â· REST| JiraApi
+    ContextActions -->|pages, CQL Ã‚Â· REST| ConfluenceApi
+    ContextActions -->|related items Ã‚Â· REST| TeamworkGraph
 ```
 
 ### Components that stay
@@ -478,7 +501,7 @@ A Studio-built Jira app ("Intelligent Action Recommender", TypeScript, UI Kit, J
 
 | Takes (folded into the section named) | Rejects |
 |---|---|
-| Model choice and JSON extraction (Pipeline, Fact extractor) | Pattern-count recommendations ("In X of Y similar issuesâ€¦"); they contradict R30.4 |
+| Model choice and JSON extraction (Pipeline, Fact extractor) | Pattern-count recommendations ("In X of Y similar issuesÃ¢â‚¬Â¦"); they contradict R30.4 |
 | Confluence CQL via `api.asUser().requestConfluence` with `search:confluence` works without multi-product compatibility but returns only titles and excerpts; page bodies need a page read scope (Pipeline, Source collector; Open points) | Confidence from support ratios; confidence comes from cited-fact counts (R31) |
 | Background pipeline, 25 s resolver limit (Pipeline, Timing; Issue panel) | Comments that mention the actor and list suggestions (R34.2) |
 | Chunked KVS storage (Pipeline, Stores; Data models; Property 48) | Hard-coded diagram test data in the app (R36); fixtures stay in `test/` |
@@ -502,12 +525,12 @@ interface DiagramModel {
 | | UI Kit renderer (`render/uikit.jsx`) | Custom UI SVG renderer (`render/svg/`) |
 |---|---|---|
 | Deploy | App Builder and Forge CLI | Forge CLI only |
-| Drawing | `Stack` per row, `Inline` per column, `Box` per block, `Pressable` as the click target, `xcss` for colour; arrows as text connectors (`â†’`, `â†“`) or thin `Box` lines | One `svg` with a `viewBox` computed from `columns` and `rows`, so it scales to the panel width without horizontal scrolling; `g` per block with `role="button"`, `tabIndex=0`, `aria-label` (block, risk count) and Enter or Space handlers |
+| Drawing | `Stack` per row, `Inline` per column, `Box` per block, `Pressable` as the click target, `xcss` for colour; arrows as text connectors (`Ã¢â€ â€™`, `Ã¢â€ â€œ`) or thin `Box` lines | One `svg` with a `viewBox` computed from `columns` and `rows`, so it scales to the panel width without horizontal scrolling; `g` per block with `role="button"`, `tabIndex=0`, `aria-label` (block, risk count) and Enter or Space handlers |
 | Colour | `xcss` tokens | Atlassian design tokens (CSS variables) for text, background, border and the danger colour, so light and dark mode follow the theme |
 | Modal | UI Kit `Modal` | `@forge/bridge` `Modal` |
 | Limits | No SVG support in UI Kit. The `Frame` component (embeds Custom UI inside UI Kit) is an option to evaluate: a UI Kit panel with the SVG inside a frame. Not confirmed (open point 2) | Needs the Forge CLI |
 
-**UI Kit layout (taken from the reference).** Blocks are grouped by row number and each row is filled up to the maximum column, so columns align. Between horizontally adjacent connected blocks the row shows "â†’" or "â†". Other incoming links show as a small "â†“ from X" label above the target. Each block is a `Pressable` (keyboard focus, Enter and Space) with danger tokens and a "Risk" lozenge when it has a risk. Click opens a dismissable `Modal` (width medium) with Facts (with source), Why it is a risk, and Checks.
+**UI Kit layout (taken from the reference).** Blocks are grouped by row number and each row is filled up to the maximum column, so columns align. Between horizontally adjacent connected blocks the row shows "Ã¢â€ â€™" or "Ã¢â€ Â". Other incoming links show as a small "Ã¢â€ â€œ from X" label above the target. Each block is a `Pressable` (keyboard focus, Enter and Space) with danger tokens and a "Risk" lozenge when it has a risk. Click opens a dismissable `Modal` (width medium) with Facts (with source), Why it is a risk, and Checks.
 
 Default for the submission: the UI Kit renderer (deployable from the App Builder, R32.2). The SVG renderer is added where the Forge CLI is available (R32.3).
 
@@ -629,7 +652,7 @@ Message types (all schema-validated, see Data Models): `FindingSet` (specialist 
 
 **Weights**
 
-`weight(finding) = severityScore Ã— depthFactor Ã— originFactor`
+`weight(finding) = severityScore Ãƒâ€” depthFactor Ãƒâ€” originFactor`
 
 | Term | Values |
 |---|---|
@@ -973,7 +996,7 @@ interface StoredModel {           // key model:{issueKey}; no quotes written by 
 
 ## Correctness Properties
 
-*A property is a characteristic or behavior that should hold true across all valid executions of a systemâ€”essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
+*A property is a characteristic or behavior that should hold true across all valid executions of a systemÃ¢â‚¬â€essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
 Requirements 9 to 25 are the requirements added since the earlier design (see requirements.md). Properties 1 to 11 are unchanged from the earlier design except that Property 1 now covers the seven lifecycle phases and Properties 2 and 6 to 10 are partly superseded (see their headings). Properties 39 to 47 cover Requirements 26 to 37. Properties 28 to 33 cover the lifecycle model, ticket state and style scan. Properties 34 to 38 cover setup, per-style behaviour and style triggers.
 

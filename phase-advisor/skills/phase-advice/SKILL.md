@@ -31,6 +31,7 @@ The seven phases are: requirements, design, implementation, test, review, delive
 ## Change requests and architecture risks
 When the issue is a change request, or the user asks what a change touches or risks, call `get-cr-risks` for the issue (the same JSON the panel shows; the MCP tool `analyze_change_request` returns it too).
 - If it returns a status message and no risks (no architecture, or an invalid model), repeat that message and stop. Do not invent blocks or risks.
+- If the status is `insufficient` ("Not enough to judge impact"), say you need the blocks the change touches and the kind of change (behaviour, data, interface or UI). Give the depth and what is missing, and tell the user to pick the blocks and kinds in the issue panel or add `block:<id>` labels. Mention `suggestions` only as unconfirmed, and list `notRead` attachments. Never guess blocks or risks.
 - Name the touched blocks first. Then explain each risk with its pack, rule, tags, citations and checks, as the JSON gives them. Do not add risks of your own.
 - Use STRIDE only for risks that carry security tags. Do not apply STRIDE to other risks.
 - Present risks as what the architecture model shows and what to check. Never say a change is safe, approved or compliant, and never say Phase Advisor blocks or enforces anything.

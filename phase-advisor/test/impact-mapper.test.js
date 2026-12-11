@@ -109,7 +109,7 @@ test('the fallback makes no model call when a deterministic step matched', async
 test('an LLM block is kept only with a real quote and a model id', async () => {
   const llm = fakeLlm({
     blocks: [
-      { id: 'billing', quote: 'charge the   card' },
+      { id: 'billing', quote: 'charge the   card', confidence: 'high' },
       { id: 'pricing', quote: 'a sentence nobody wrote' },
       { id: 'no-such-block', quote: 'charge the card' },
     ],
@@ -141,7 +141,7 @@ test('a failing LLM gives no blocks', async () => {
 
 // @doppel:req R39 -- cached by CR content hash: a hit makes no model call
 test('a second identical CR is answered from the ReviewState hash cache', async () => {
-  const llm = fakeLlm({ blocks: [{ id: 'billing', quote: 'charge the card' }] });
+  const llm = fakeLlm({ blocks: [{ id: 'billing', quote: 'charge the card', confidence: 'high' }] });
   const cache = createReviewState({ kvs: fakeKvs() }).hashCache;
   const input = { model, summary: 'Please charge the card later', description: null };
   const first = await mapImpactWithFallback(input, { llm, cache });

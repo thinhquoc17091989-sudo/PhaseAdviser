@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createModelReader, extractModelJson, extractSvg, ModelReaderError, sanitizeSvg, validateModel } from '../src/model-reader.js';
 
-// @doppel:begin block=model-reader req=R38,R45,R50 design=codegeist-phase-advisor/evidence/analysis
+// @doppel:begin block=model-reader req=R38,R45,R50,R53 design=codegeist-phase-advisor/evidence/analysis
 
 const code = (body) => `<ac:structured-macro ac:name="code"><ac:plain-text-body><![CDATA[${body}]]></ac:plain-text-body></ac:structured-macro>`;
 const MODEL = { schemaVersion: 1, views: [{ id: 'bike', title: 'Bike', svg: 'bike.svg' }], blocks: [], edges: [] };
@@ -45,6 +45,26 @@ test('reads model and view svg as the client, and caches by page id and version'
   const view = await reader.readViewSvg('BIKE', MODEL.views[0]);
   assert.equal(view.pageId, '11');
   assert.match(view.svg, /data-block/);
+});
+
+// @doppel:req R45 -- every model read carries the latest page version, the approval fields and the page history link
+test('returns the latest page version, the approval fields and the history link, also for a former version', async () => {
+  const approved = { commit: 'abc1234', at: '2026-12-03', by: 'ana' };
+  const withApproval = { ...MODEL, views: [{ ...MODEL.views[0], approved }] };
+  const client = {
+    confluence: async (path) => (decodeURIComponent(path).includes('/content/10?')
+      ? ok({ version: { number: path.includes('version=1') ? 1 : 3 }, body: { storage: { value: code(JSON.stringify(withApproval)) } } })
+      : fakeClient().confluence(path)),
+  };
+  const reader = createModelReader({ client });
+  const latest = await reader.readModel('BIKE');
+  assert.equal(latest.latestVersion, 3);
+  assert.deepEqual(latest.approved, approved);
+  assert.equal(latest.historyPath, '/wiki/pages/viewpreviousversions.action?pageId=10');
+  const former = await reader.readModel('BIKE', { version: 1 });
+  assert.equal(former.version, 1);
+  assert.equal(former.latestVersion, 3);
+  assert.equal((await createModelReader({ client: fakeClient() }).readModel('BIKE')).approved, null);
 });
 
 test('reads a former version on request', async () => {

@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mapImpact } from '../src/impact-mapper.js';
 import { runRules, loadCorePackRules, loadSecurityPackRules } from '../src/rule-engine.js';
+import { analyzeChangeRequest } from '../src/context.js';
+import { createReviewState } from '../src/review-state.js';
+import { createSettingsStore } from '../src/settings.js';
 
 // @doppel:begin block=rule-engine req=R40,R51 design=codegeist-phase-advisor/evidence/analysis
 
@@ -119,3 +122,65 @@ test('BIKE-1 and BIKE-2 with security on have security risks next to core risks'
 });
 
 // @doppel:end block=rule-engine
+
+// @doppel:begin block=impact-mapper req=R39,R53 design=codegeist-phase-advisor/evidence/analysis
+// End to end on the published bike-share pages with a stubbed Jira and Confluence.
+const published = (name) => readFileSync(new URL(`./fixtures/bike-share/published-v1/${name}`, import.meta.url), 'utf8');
+const MODEL_TEXT = published('model.json');
+const SVG_TEXT = published('bike-share.svg');
+const ok = (data) => ({ ok: true, status: 200, json: async () => data });
+const fail = (status) => ({ ok: false, status, json: async () => ({}) });
+const code = (body) => `<ac:structured-macro ac:name="code"><ac:plain-text-body><![CDATA[${body}]]></ac:plain-text-body></ac:structured-macro>`;
+const fakeKvs = () => {
+  const data = new Map();
+  return { get: async (k) => data.get(k), set: async (k, v) => void data.set(k, v), delete: async (k) => void data.delete(k) };
+};
+function endToEnd(fields) {
+  const jira = async (path) => {
+    const key = /\/issue\/([A-Z]+-\d+)\?/.exec(path)?.[1];
+    return fields[key] ? ok({ key, fields: { components: [], project: { key: 'BIKE' }, ...fields[key] } }) : fail(404);
+  };
+  const confluence = async (path) => {
+    const p = decodeURIComponent(path);
+    if (p.includes('/content/search')) return ok({ results: [{ id: '10', title: 'BIKE architecture', version: { number: 1 } }] });
+    if (p.includes('/content/10/child/page')) return ok({ results: [{ id: '11', title: 'bike-share', version: { number: 1 } }] });
+    if (p.includes('/content/10?')) return ok({ version: { number: 1 }, body: { storage: { value: code(MODEL_TEXT) } } });
+    if (p.includes('/content/11?')) return ok({ version: { number: 1 }, body: { storage: { value: code(SVG_TEXT) } } });
+    return fail(404);
+  };
+  const kvs = fakeKvs();
+  const reviewState = createReviewState({ kvs });
+  return { reviewState, deps: { client: { jira, confluence }, reviewState, settingsStore: createSettingsStore({ kvs }), now: () => 4242 } };
+}
+// @doppel:req R39,R53 -- demo acceptance (spec 46) a CR that names no block has status insufficient and no risks, and stores nothing
+test('a BIKE CR with no block is insufficient: no risks, no stored analysis', async () => {
+  const { deps, reviewState } = endToEnd({
+    'BIKE-90': { summary: 'Make everything better', description: 'Please improve things soon.', labels: [], status: { name: 'To Do', statusCategory: { key: 'new' } } },
+  });
+  const a = await analyzeChangeRequest('BIKE-90', deps);
+  assert.equal(a.status, 'insufficient');
+  assert.equal(a.message, 'Not enough to judge impact');
+  assert.deepEqual(a.risks, []);
+  assert.ok(!(await reviewState.getAnalysis('BIKE-90')));
+});
+// @doppel:end block=impact-mapper
+
+// @doppel:begin block=analysis-history req=R45 design=codegeist-phase-advisor/evidence/analysis
+// @doppel:req R45 -- demo acceptance (spec 46) a done issue shows its stored analysis unchanged and runs no new analysis
+test('a done BIKE issue returns its stored analysis unchanged and is not analysed again', async () => {
+  const issue = issues.find((i) => i.key === 'BIKE-1');
+  const fields = { 'BIKE-1': { summary: issue.summary, description: 'x', labels: issue.labels, status: { name: 'To Do', statusCategory: { key: 'new' } } } };
+  const { deps, reviewState } = endToEnd(fields);
+  const first = await analyzeChangeRequest('BIKE-1', deps);
+  assert.equal(first.status, 'ok');
+  assert.ok(first.risks.length > 0);
+  const stored = await reviewState.getAnalysis('BIKE-1');
+  // the same issue moves to a done status and its text changes: the stored analysis comes back as it was
+  fields['BIKE-1'] = { summary: 'Something else entirely', description: '', labels: [], status: { name: 'Done', statusCategory: { key: 'done' } } };
+  const frozen = await analyzeChangeRequest('BIKE-1', deps);
+  assert.equal(frozen.status, 'ok');
+  assert.equal(frozen.history.frozen, true);
+  assert.deepEqual(frozen.risks, stored.risks);
+  assert.deepEqual(frozen.impacted, stored.impacted);
+  assert.deepEqual(await reviewState.getAnalysis('BIKE-1'), stored, 'the stored analysis is not rewritten');
+});// @doppel:end block=analysis-history

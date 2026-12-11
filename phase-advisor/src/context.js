@@ -4,13 +4,13 @@ import { adfToText } from './adf.js';
 import { createModelReader, ModelReaderError } from './model-reader.js';
 import { mapImpactWithFallback } from './impact-mapper.js';
 import { colourBlocks, loadCorePackRules, loadSecurityPackRules, runRules } from './rule-engine.js';
-import { diffModels } from './architecture-diff.js';
 import { overlayDiagram } from './diagram-overlay.js';
 import { reasonRisks } from './risk-reasoner.js';
 import { createReviewState } from './review-state.js';
 import { createSettingsStore } from './settings.js';
+import { buildRecord, decideHistory, isFrozen } from './analysis-history.js';
 
-// @doppel:begin block=context-actions req=R1,R2,R3,R4,R5,R6,R8,R13,R20,R35,R47 design=codegeist-phase-advisor/evidence
+// @doppel:begin block=context-actions req=R1,R2,R3,R4,R5,R6,R8,R13,R20,R35,R45,R47,R54 design=codegeist-phase-advisor/evidence
 
 /*
  * Evidence reads for the automated panel, the state checker and the gap checker.
@@ -311,8 +311,58 @@ export function wantedNamesFor(model, phase) {
 
 // ------------------------------------------------------------ CR reader and analysis entry
 
-const CR_FIELDS = 'summary,description,labels,components,project';
+const CR_FIELDS = 'summary,description,labels,components,project,attachment,status';
 const CR_DESCRIPTION_LIMIT = 20000;
+
+// @doppel:req R54 -- .txt, .eml and .md attachments are read as the viewing user (size-limited, untrusted text); every other attachment is returned as notRead
+const READABLE_ATTACHMENT = /\.(txt|eml|md)$/i;
+export const ATTACHMENT_FILE_LIMIT = 100 * 1024;
+export const ATTACHMENT_TOTAL_LIMIT = 200 * 1024;
+export const MAX_ATTACHMENTS_READ = 10;
+// Control characters other than tab, newline and carriage return are dropped; the text is never interpreted.
+const stripControl = (s) => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+
+/**
+ * Reads the text attachments of an issue through `client.jira` (the viewing user), with GET only.
+ * `attachments` is the issue's `fields.attachment` list. Returns
+ * `{ text: [{ id, filename, text, truncated }], notRead: [{ id, filename, reason }] }`.
+ * A readable attachment above the size limit, over the total budget, or whose read fails is listed as notRead
+ * with the reason (status only, never the response body). The text is verbatim and untrusted.
+ */
+export async function readTextAttachments(client, attachments) {
+  const text = [];
+  const notRead = [];
+  let budget = ATTACHMENT_TOTAL_LIMIT;
+  for (const att of Array.isArray(attachments) ? attachments : []) {
+    const filename = String(att?.filename ?? '');
+    const id = String(att?.id ?? '');
+    if (!id) continue;
+    if (!READABLE_ATTACHMENT.test(filename)) { notRead.push({ id, filename, reason: 'file type not read' }); continue; }
+    if (Number.isFinite(att.size) && att.size > ATTACHMENT_FILE_LIMIT) { notRead.push({ id, filename, reason: 'too large' }); continue; }
+    if (text.length >= MAX_ATTACHMENTS_READ || budget <= 0) { notRead.push({ id, filename, reason: 'size limit reached' }); continue; }
+    try {
+      const response = await client.jira(`/rest/api/3/attachment/content/${encodeURIComponent(id)}`, { method: 'GET', redirect: 'follow' });
+      if (!response?.ok) {
+        notRead.push({ id, filename, reason: `read failed, status ${Number.isInteger(response?.status) ? response.status : 0}` });
+        continue;
+      }
+      let body = stripControl(await response.text());
+      const cap = Math.min(ATTACHMENT_FILE_LIMIT, budget);
+      const truncated = body.length > cap;
+      if (truncated) body = body.slice(0, cap);
+      budget -= body.length;
+      text.push({ id, filename, text: body, truncated });
+    } catch {
+      notRead.push({ id, filename, reason: 'read failed' });
+    }
+  }
+  return { text, notRead };
+}
+
+/** The attachment texts as one block of extra CR text, each under its file name; empty when none was read. */
+export function attachmentText(read) {
+  return (read ?? []).map((a) => `[attachment ${a.filename}]\n${a.text}`).join('\n\n');
+}
 
 // @doppel:req R2,R35 -- the CR is read as the viewing or invoking user: summary, description as plain text, labels, components, project key
 /**
@@ -326,11 +376,16 @@ export async function readChangeRequest(issueKey, { client } = {}) {
     `read change request ${key}`,
   );
   const f = issue?.fields ?? {};
+  const attachments = await readTextAttachments(client, f.attachment);
   return {
     issueKey: key,
     projectKey: String(f.project?.key ?? key.split('-')[0]).toUpperCase(),
+    statusCategory: statusCategory(f.status) ?? null,
     summary: String(f.summary ?? ''),
     description: adfToText(f.description, CR_DESCRIPTION_LIMIT),
+    attachmentText: attachmentText(attachments.text),
+    attachmentsRead: attachments.text.map((a) => ({ id: a.id, filename: a.filename, truncated: a.truncated })),
+    notRead: attachments.notRead,
     labels: (Array.isArray(f.labels) ? f.labels : []).filter((l) => typeof l === 'string'),
     components: (Array.isArray(f.components) ? f.components : []).map((c) => c?.name).filter((n) => typeof n === 'string' && n !== ''),
   };
@@ -355,6 +410,18 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
   const now = deps.now ?? (() => Date.now());
 
   const cr = await readChangeRequest(issueKey, { client });
+
+  // @doppel:req R45 -- an issue in a done status shows its stored analysis and SVG unchanged; no analysis runs
+  const storedForDone = cr.statusCategory === DONE ? await reviewState.getAnalysis(cr.issueKey) : null;
+  if (isFrozen(cr.statusCategory, storedForDone) && storedForDone.status !== 'insufficient') {
+    return {
+      ...storedForDone,
+      status: 'ok',
+      issueKey: cr.issueKey,
+      projectKey: storedForDone.projectKey ?? cr.projectKey,
+      history: decideHistory({ statusCategory: cr.statusCategory, stored: storedForDone }),
+    };
+  }
   const reader = createModelReader({ client, cache: reviewState.cache });
 
   let current;
@@ -387,18 +454,41 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
     try { firstModel = (await reader.readModel(cr.projectKey, { version: firstRef.version }))?.model ?? null; } catch { firstModel = null; }
   }
 
+  // @doppel:req R54 -- attachment text is extra CR text, kept verbatim and treated as data
+  const fullText = cr.attachmentText ? `${cr.description}\n\n${cr.attachmentText}` : cr.description;
+  // @doppel:req R53 -- blocks and change kinds the user picked come first and are always kept
+  const confirmed = (typeof reviewState.getConfirmed === 'function' ? await reviewState.getConfirmed(cr.issueKey) : null) ?? null;
   const impact = await mapImpactWithFallback(
-    { model: current.model, labels: cr.labels, components: cr.components, summary: cr.summary, description: cr.description },
+    { model: current.model, labels: cr.labels, components: cr.components, summary: cr.summary, description: fullText, confirmed },
     { llm, cache: reviewState.hashCache },
   );
+  // @doppel:req R39,R53 -- no block: no rule runs, no risk is computed, nothing is stored; the same status goes to the panel, get-cr-risks and analyze_change_request
+  if (impact.status === 'insufficient') {
+    return {
+      status: 'insufficient',
+      issueKey: cr.issueKey,
+      projectKey: cr.projectKey,
+      message: 'Not enough to judge impact',
+      depth: impact.depth,
+      missing: impact.missing,
+      suggestions: impact.suggestions,
+      unknownLabels: impact.unknownLabels,
+      checklist: (current.model.blocks ?? []).map((b) => ({ id: b.id, name: b.name ?? b.id })),
+      changeKinds: Array.isArray(confirmed?.changeKinds) ? confirmed.changeKinds : [],
+      description: typeof confirmed?.description === 'string' ? confirmed.description : '',
+      notRead: cr.notRead,
+      risks: [],
+    };
+  }
 
   const packSettings = await settingsStore.getPackSettings(cr.projectKey);
   const packs = packSettings.security ? ['security'] : [];
   const rules = [...loadCorePackRules(), ...(packSettings.security ? loadSecurityPackRules() : [])];
-  const crText = { summary: cr.summary, description: cr.description };
+  const crText = { summary: cr.summary, description: fullText };
   const ran = runRules({
     model: current.model, firstModel, impact, packs, rules, custom: packSettings.custom,
     issueKey: cr.issueKey, pageId: current.pageId, version: current.version, cr: crText,
+    changeKinds: confirmed?.changeKinds ?? [],
   });
 
   const risks = await reasonRisks(
@@ -406,12 +496,30 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
     { llm },
   );
 
+  // @doppel:req R35 -- the stored analysis carries page id, version, approval, impacted blocks and the recoloured view SVG
+  const impactedIds = [...new Set([...impact.direct, ...impact.indirect].map((d) => d.id))];
+  const viewId = (current.model.blocks ?? []).find((b) => b.id === impact.direct[0]?.id)?.view ?? current.model.views?.[0]?.id ?? null;
+  const viewDef = (current.model.views ?? []).find((v) => v.id === viewId) ?? null;
+  let svg = null;
+  if (viewDef) {
+    try {
+      const page = await reader.readViewSvg(cr.projectKey, viewDef);
+      if (page) svg = overlayDiagram({ svg: page.svg, risks, handled: [] });
+    } catch { svg = null; }
+  }
+
   const analysis = {
     status: 'ok',
     issueKey: cr.issueKey,
     projectKey: cr.projectKey,
+    modelPageId: current.pageId,
+    modelPageVersion: current.version,
+    approved: current.approved,
+    blocks: impactedIds,
+    svg,
     analysedAt: now(),
-    inputHash: inputHashOf(cr, current),
+    inputHash: inputHashOf({ ...cr, description: fullText }, current),
+    notRead: cr.notRead,
     model: { pageId: current.pageId, version: current.version, viewId: current.model.views?.[0]?.id ?? null, ...(current.model.approved ? { approved: current.model.approved } : {}) },
     firstModel: firstRef,
     impacted: [
@@ -424,8 +532,13 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
     colours: ran.colours,
     packs: [...new Set(rules.map((r) => r.pack).concat(packSettings.custom.filter((p) => p.on === true).map((p) => p.pack)))],
   };
-  await reviewState.saveAnalysis(cr.issueKey, analysis);
-  return analysis;
+  // @doppel:req R45 -- compare risk ids with the stored analysis, add the update notice, store the new record
+  const history = decideHistory({
+    statusCategory: cr.statusCategory, stored: previous, current: { pageId: current.pageId, version: current.version }, risks,
+  });
+  const record = buildRecord(analysis, current);
+  await reviewState.saveAnalysis(cr.issueKey, record);
+  return { ...record, history };
 }
 
 // ------------------------------------------------------------ panel JSON and the get-cr-risks action
@@ -465,6 +578,8 @@ export async function buildPanel(analysis, deps = {}) {
   const reviewState = deps.reviewState ?? createReviewState();
   const reader = createModelReader({ client, cache: reviewState.cache });
 
+  const history = analysis.history ?? null;
+  const frozen = history?.frozen === true;
   const current = await reader.readModel(analysis.projectKey);
   const model = current?.model ?? { views: [], blocks: [], edges: [] };
   const names = new Map((model.blocks ?? []).map((b) => [b.id, b.name ?? b.id]));
@@ -486,13 +601,17 @@ export async function buildPanel(analysis, deps = {}) {
     }
     return out;
   };
-  const risks = analysis.risks.map((r) => {
+  // @doppel:req R45 -- each risk carries its history mark (new, unchanged) when the architecture page is newer than the stored analysis
+  const historyMarks = history?.marks ?? {};
+  const shape = (r, extra = {}) => {
     const mark = marks.get(r.id);
-    const withFiles = { ...r, files: mapped(r, 'code'), tests: mapped(r, 'tests') };
+    const withFiles = { ...r, files: mapped(r, 'code'), tests: mapped(r, 'tests'), ...extra };
+    if (historyMarks[r.id]) withFiles.mark = historyMarks[r.id];
     return mark
       ? { ...withFiles, status: 'handled', handled: { by: mark.by ?? null, at: mark.at ?? null, note: mark.note ?? '' } }
       : { ...withFiles, status: 'open' };
-  });
+  };
+  const risks = analysis.risks.map((r) => shape(r));
 
   // @doppel:req R42,R47 -- handled marks apply to the colours: a handled high risk leaves the red count and the fill
   const impact = {
@@ -502,39 +621,45 @@ export async function buildPanel(analysis, deps = {}) {
   };
   const colours = colourBlocks(model, analysis.risks, impact, new Set(marks.keys()));
 
-  let diff = diffModels(null, null);
-  if (analysis.firstModel?.version != null && analysis.firstModel.version !== current?.version) {
-    try {
-      const first = await reader.readModel(analysis.projectKey, { version: analysis.firstModel.version });
-      diff = diffModels(first?.model ?? null, model);
-    } catch { /* the comparison is lost, the panel still shows the risks */ }
-  }
-  const changedBlocks = [...diff.blocks.added.map((b) => b.id), ...diff.blocks.changed.map((b) => b.id)];
-
   const direct = analysis.impacted.find((i) => i.how === 'direct');
   const viewId = (model.blocks ?? []).find((b) => b.id === direct?.block)?.view ?? analysis.model?.viewId ?? model.views?.[0]?.id ?? null;
   const viewDef = (model.views ?? []).find((v) => v.id === viewId) ?? null;
+  // @doppel:req R45 -- a frozen issue shows the stored SVG unchanged
   let image = null;
-  if (viewDef) {
+  if (frozen) image = analysis.svg ?? null;
+  else if (viewDef) {
     try {
       const page = await reader.readViewSvg(analysis.projectKey, viewDef);
-      if (page) image = overlayDiagram({ svg: page.svg, risks: analysis.risks, handled: [...marks.keys()], changedBlocks });
+      if (page) image = overlayDiagram({ svg: page.svg, risks: analysis.risks, handled: [...marks.keys()] });
     } catch { image = null; }
+  }
+
+  const headline = headlineOf(analysis, risks);
+  // @doppel:req R45 -- risks that no longer apply are shown from the stored record, marked, and never counted as open
+  for (const r of history?.gone ?? []) {
+    const mark = await reviewState.getHandled(analysis.issueKey, r.id);
+    risks.push({
+      ...r, files: mapped(r, 'code'), tests: mapped(r, 'tests'), mark: 'no longer applies', status: 'closed',
+      ...(mark ? { handled: { by: mark.by ?? null, at: mark.at ?? null, note: mark.note ?? '' } } : {}),
+    });
   }
 
   return {
     status: 'ok',
     issueKey: analysis.issueKey,
-    headline: headlineOf(analysis, risks),
+    headline,
+    history: history
+      ? { frozen, line: history.line, notice: history.notice, historyUrl: history.historyUrl, commitUrl: history.commitUrl }
+      : { frozen: false, line: null, notice: null, historyUrl: null, commitUrl: null },
     view: viewDef ? { id: viewDef.id, title: viewDef.title ?? viewDef.id, image } : null,
     freshness: freshnessLine(model, viewId),
     impacted: analysis.impacted.map((i) => ({ block: i.block, name: names.get(i.block) ?? i.block, how: i.how, via: i.via })),
     unknownLabels: analysis.unknownLabels ?? [],
     risks,
     skipped: analysis.skipped ?? [],
-    diff,
     colours,
     packs: analysis.packs ?? [],
+    notRead: analysis.notRead ?? [],
   };
 }
 
@@ -545,6 +670,7 @@ export async function buildPanel(analysis, deps = {}) {
  */
 export async function getCrRisks(issueKey, deps = {}) {
   const analysis = await analyzeChangeRequest(issueKey, deps);
+  if (analysis.status === 'insufficient') return { ...analysis, headline: analysis.message };
   if (analysis.status !== 'ok') {
     return { status: analysis.status, issueKey: analysis.issueKey, message: analysis.message, headline: analysis.message, risks: [] };
   }

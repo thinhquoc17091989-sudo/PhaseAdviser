@@ -4,7 +4,7 @@ import interfacesPack from './packs/interfaces.json' with { type: 'json' };
 import securityPack from './packs/security.json' with { type: 'json' };
 import { adfToText } from './adf.js';
 
-// @doppel:begin block=rule-engine req=R40,R51 design=codegeist-phase-advisor/evidence/analysis
+// @doppel:begin block=rule-engine req=R40,R45,R51,R53 design=codegeist-phase-advisor/evidence/analysis
 
 /*
  * RuleEngine: runs rules held as data against the published model and the impact result.
@@ -18,7 +18,7 @@ import { adfToText } from './adf.js';
  * Check: (ctx) => Finding[]   ctx = { rule, params, model, impact, direct: Set, indirect: Set, blocks: Map, cr, source }
  *   Finding { target?, block?, blocks?, edges?: [{ from, to, verb }], facts: [{ text, source }], values? }
  *   source in a fact is { kind: 'model', element } or { kind: 'cr', field }; the engine adds pageId, version, issueKey.
- *   target defaults to the first block id, else "<from>><to>" of the first edge; the risk id is "<rule>:<target>".
+ *   target defaults to the first block id, else "<from>><to>" of the first edge; the risk id is "<pack>:<rule>:<cited block and edge ids, sorted>" (stableRiskId).
  *   {block} in focus and checks is replaced by the name of finding.block (default: first block).
  *
  * ctx also carries `firstModel` (the first-analysis model, or null) and `cr` = { summary, description (ADF or text) }.
@@ -430,10 +430,21 @@ for (const [name, fn] of Object.entries({ plainAcrossBoundary, secondEntryPath, 
 
 // ------------------------------------------------------------ building risks
 
+// @doppel:req R45 -- a risk id is <pack>:<rule>:<cited element ids, sorted>, so the same finding keeps its id across analyses
+// A block that is an end of a cited edge is already named by that edge, so it is not listed twice.
+export function stableRiskId(pack, rule, blocks, edgeKeys = []) {
+  const ok = (x) => typeof x === 'string' && x !== '';
+  const edges = [...new Set((edgeKeys ?? []).filter(ok))];
+  const ends = new Set(edges.flatMap((k) => k.split('>')));
+  const cited = [...new Set([...(blocks ?? []).filter((b) => ok(b) && !ends.has(b)), ...edges])].sort();
+  return `${pack}:${rule}:${cited.join(',')}`;
+}
+
 const fill = (text, name) => String(text).replace(/\{block\}/g, name);
 const edgeKey = (e) => `${e.from}>${e.to}`;
 
 function sourceOf(src, ctx) {
+  if (isObj(src) && src.kind === 'user') return { kind: 'user' };
   if (isObj(src) && src.kind === 'cr') return { kind: 'cr', issueKey: ctx.issueKey ?? null, field: src.field ?? null };
   return { kind: 'model', pageId: ctx.pageId ?? null, version: ctx.version ?? null, element: isObj(src) ? (src.element ?? null) : null };
 }
@@ -446,14 +457,18 @@ function buildRisk(rule, finding, ctx) {
   const main = finding.block ?? blocks[0];
   const name = ctx.names.get(main) ?? main ?? target;
   return {
-    id: `${rule.id}:${target}`,
+    id: stableRiskId(rule.pack, rule.id, blocks, edges.map(edgeKey)),
     pack: rule.pack,
     rule: rule.id,
     tags: [...(rule.tags ?? [])],
     severity: rule.severity,
     blocks,
     edges,
-    facts: (finding.facts ?? []).map((f) => ({ text: String(f.text), source: sourceOf(f.source, ctx) })),
+    facts: [
+      ...(finding.facts ?? []).map((f) => ({ text: String(f.text), source: sourceOf(f.source, ctx) })),
+      // @doppel:req R53 -- the change kinds the user gave reach the risks as facts with source user
+      ...((ctx.changeKinds ?? []).length > 0 ? [{ text: `The user says the change is: ${ctx.changeKinds.join(', ')}`, source: { kind: 'user' } }] : []),
+    ],
     focus: fill(rule.focus, name),
     checks: (rule.checks ?? []).map((c) => fill(c, name)),
   };
@@ -494,7 +509,7 @@ export function colourBlocks(model, risks, impact, handled) {
 
 // @doppel:req R40,R51 -- validate, skip on missing needs (listed), run the named check, build risks
 export function runRules({
-  model, firstModel = null, impact = {}, packs = [], rules = [], custom = [], issueKey = null, pageId = null, version = null, handled = null, cr = {},
+  model, firstModel = null, impact = {}, packs = [], rules = [], custom = [], issueKey = null, pageId = null, version = null, handled = null, cr = {}, changeKinds = [],
 } = {}) {
   const enabled = new Set([...CORE_PACKS, ...packs]);
   const invalid = [];
@@ -513,6 +528,7 @@ export function runRules({
   const blocks = Array.isArray(model?.blocks) ? model.blocks : [];
   const ctxBase = {
     issueKey, pageId, version,
+    changeKinds: Array.isArray(changeKinds) ? changeKinds.filter((k) => typeof k === 'string' && k !== '') : [],
     names: new Map(blocks.map((b) => [b.id, b.name ?? b.id])),
   };
   const common = {

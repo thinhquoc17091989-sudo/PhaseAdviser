@@ -1,4 +1,4 @@
-// @doppel:begin block=model-reader req=R38,R45,R50 design=codegeist-phase-advisor/evidence/analysis
+// @doppel:begin block=model-reader req=R38,R45,R50,R53 design=codegeist-phase-advisor/evidence/analysis
 
 /*
  * ModelReader: reads the architecture through the documented exchange format only
@@ -326,6 +326,26 @@ export function validateModel(model) {
   return null;
 }
 
+// @doppel:req R45 -- the approval fields of a model: commit, at and by, from the model or its first approved view
+export function approvalOf(model) {
+  const a = model?.approved ?? (Array.isArray(model?.views) ? model.views.find((v) => v?.approved && typeof v.approved === 'object')?.approved : null);
+  if (!a || typeof a !== 'object') return null;
+  return { commit: a.commit ?? null, at: a.at ?? null, by: a.by ?? null };
+}
+
+// @doppel:req R45 -- the link to the version history of a Confluence page
+export const pageHistoryPath = (pageId) => `/wiki/pages/viewpreviousversions.action?pageId=${encodeURIComponent(pageId)}`;
+
+// @doppel:req R45 -- the latest page version, the approval fields and the history link ride along with every model read
+function withPageFacts(result, parent) {
+  return {
+    ...result,
+    latestVersion: parent.version ?? result.version,
+    approved: approvalOf(result.model),
+    historyPath: pageHistoryPath(result.pageId),
+  };
+}
+
 const cqlString = (s) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 const norm = (s) => String(s ?? '').trim().toLowerCase();
 
@@ -384,7 +404,7 @@ export function createModelReader({ client, cache } = {}) {
     const wanted = version ?? parent.version;
     if (wanted != null) {
       const hit = await cached(parent.id, wanted);
-      if (hit) return hit;
+      if (hit) return withPageFacts(hit, parent);
     }
     const { storage, version: got } = await readBody('read parent page', parent.id, version);
     const model = extractModelJson(storage);
@@ -393,7 +413,7 @@ export function createModelReader({ client, cache } = {}) {
     if (invalid) throw new ModelReaderError('validate model', null, invalid);
     const result = { pageId: parent.id, version: got, title: parent.title, model };
     await remember(parent.id, got, result);
-    return result;
+    return withPageFacts(result, parent);
   }
 
   async function listChildren(parentId) {

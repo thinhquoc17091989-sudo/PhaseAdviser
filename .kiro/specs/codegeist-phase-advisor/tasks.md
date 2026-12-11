@@ -422,6 +422,55 @@ Rules for every code task (from the approved architecture):
 - [x] 42. Final checkpoint - Ensure all tests pass
   - Run `npm test` and `forge lint`, call `check_drift`, ask the user if questions arise.
 
+- [x] 43. Replace ArchitectureDiff by AnalysisHistory (`analysis-history`, req R44 R45, design `codegeist-phase-advisor/evidence/analysis`)
+  - [x] 43.1 Stable risk ids and the stored analysis
+    - In `src/rule-engine.js` and `src/risk-reasoner.js`, build each risk id as `<pack>:<rule>:<cited element ids, sorted>`; in `src/review-state.js`, store `analysis:<issueKey>` = `{ modelPageId, modelPageVersion, approved { commit, at, by }, analysedAt, blocks, risks }` with the recoloured SVG, and key handled marks on the risk id; `ModelReader` returns the latest page version, the approval fields and the page history link; markers and update-trace for `rule-engine`, `risk-reasoner`, `review-state`, `model-reader`
+    - _Requirements: 40.9, 44.1, 44.6, 45.1_
+  - [x] 43.2 Implement AnalysisHistory
+    - Create `src/analysis-history.js`: for a done status category return the stored analysis and SVG unchanged and run no analysis, with "analysed against v<n>, commit <short>" and the links to the page history and, when the model has a commit link, to the commit; otherwise mark each risk new, no longer applies (shown from the stored record) or unchanged by id and add "Architecture updated since last analysis (v<old> -> v<new>)" when the version is newer; build the record to store; wire it into `analyzeChangeRequest` and the panel JSON; markers and update-trace for `analysis-history`
+    - _Requirements: 45.2, 45.3, 45.4, 45.5_
+  - [x] 43.3 Remove ArchitectureDiff and the outline
+    - Delete `src/architecture-diff.js` and `test/architecture-diff.test.js`, remove the `architecture-diff` trace row, remove the outline of changed blocks from `src/diagram-overlay.js` and its test, and show the update notice, the marks and the frozen line in `src/issue-panel.jsx`
+    - _Requirements: 42.2, 43.6, 45.6_
+  - [x] 43.4 Write tests for AnalysisHistory
+    - Unit tests: done issue frozen with later model, newer version marks, same version no notice, handled mark kept; markers and update-trace
+    - _Requirements: 45.3, 45.4, 45.5, 45.7_
+  - [ ]* 43.5 Write property tests for AnalysisHistory
+    - **Property 57: Risk marks partition by id**
+    - **Property 61: Done issues are frozen**
+    - **Property 62: Handled marks survive**
+    - **Validates: Requirements 45.4, 45.5, 45.7, 44.6**
+
+- [x] 44. Insufficient input (`impact-mapper`, `issue-panel`, `review-state`, req R39 R44 R53)
+  - [x] 44.1 Return the insufficient-input status
+    - In `src/impact-mapper.js`: drop LLM blocks of low confidence, keep blocks the user picked (`confirmed:<issue>`, reason `user`), and return `{ status: 'insufficient', depth: 'Generic', missing, suggestions }` when no block remains; `analyzeChangeRequest` runs no rule then and returns the same status to the panel, `get-cr-risks` and `analyze_change_request`; the change kinds reach `src/rule-engine.js` as facts with source `user`
+    - _Requirements: 39.9, 39.10, 53.1, 53.4, 53.5_
+  - [x] 44.2 Store and ask
+    - In `src/review-state.js` add `confirmed:<issueKey>` = `{ blocks, changeKinds, description, by, at }`; in `src/issue-panel-resolvers.js` add `saveConfirmed`; in `src/issue-panel.jsx` show "Not enough to judge impact", the depth level and what is missing, the checklist of block ids and names from the model, the kinds (behaviour, data, interface, UI) and a short description, and re-run the analysis after saving; update the skill and prompt so the agent says it needs blocks and the kind of change and never guesses
+    - _Requirements: 43.7, 44.5, 53.2, 53.3_
+  - [x] 44.3 Write tests for insufficient input
+    - Unit tests: no block, low-confidence LLM block not mapped, user pick kept on re-analysis, no risk computed without a block, panel form render, MCP result; markers and update-trace
+    - _Requirements: 39.9, 53.1, 53.3, 53.4_
+  - [ ]* 44.4 Write property test for grounded blocks
+    - **Property 63: No block without grounds**
+    - **Validates: Requirements 39.9, 53.1, 53.4**
+
+- [x] 45. Attachments (`context-actions`, req R54)
+  - [x] 45.1 Read text attachments
+    - In `src/context.js`: list the issue's attachments, read `.txt`, `.eml` and `.md` as the viewing user (size limit, untrusted text, read-only) and add their text to the CR text for ImpactMapper; return every other attachment as `notRead`; show the unread attachments in the panel with a request for a short description; check that `read:jira-work` covers the attachment content request and record the result
+    - _Requirements: 54.1, 54.2, 54.3, 54.4_
+  - [x] 45.2 Write tests for attachments
+    - Stub client: text attachment added and quoted, image and PDF listed as not read, oversize text cut, no write call; markers and update-trace for `context-actions`
+    - _Requirements: 54.1, 54.2, 54.4_
+
+- [x] 46. Update the manifest tests and the acceptance test
+  - [x] 46.1 Adjust the manifest smoke test and BIKE tests
+    - Update `test/manifest.test.js` if the attachment read needs a scope change (ask the user before any scope change) and extend `test/bike-acceptance.test.js` with a CR that has no block (insufficient status) and a done issue (frozen)
+    - _Requirements: 49.1, 53.1, 45.5_
+
+- [x] 47. Checkpoint - Ensure all tests pass
+  - Run `npm test`, call `check_drift`, ask the user if questions arise.
+
 - [ ] 19. Submission readiness
   - [~] 19.1 Deploy and install
     - Run `forge lint`, `forge deploy` and `forge install` for Jira and Confluence on `one-atlas-ibep.atlassian.net`; approve the new scopes and the LLM module; verify the open assumptions (trigger runs as the app, changelog id, set-if-absent, sprint events, consumer timeout) and record the result in `phase-advisor/README.md`
@@ -444,7 +493,7 @@ Rules for every code task (from the approved architecture):
 
 ## Notes
 
-- Tasks 21 to 42 implement Requirements 38 to 52. They do not change the state of tasks 1 to 20. Task 19 (deploy and submission) and task 20 run after task 42: deployment needs the upgraded Forge CLI on the user's other computer, and the submission texts describe the new direction.
+- Tasks 21 to 47 implement Requirements 38 to 54. Task 29 (ArchitectureDiff) is superseded by task 43, which removes its code. They do not change the state of tasks 1 to 20. Task 19 (deploy and submission) and task 20 run after task 47: deployment needs the upgraded Forge CLI on the user's other computer, and the submission texts describe the new direction.
 - Tasks marked with `*` are optional and can be skipped for a faster MVP.
 - Manifest changes (task 39) wait for the user's approval; Jira writes such as adding `block:` labels to BIKE issues are not part of these tasks.
 - Test fixtures stay under `phase-advisor/test/fixtures/`; the app ships no demo data.
@@ -496,11 +545,17 @@ Rules for every code task (from the approved architecture):
     { "id": 38, "tasks": ["39.2", "40.1", "41.1"] },
     { "id": 39, "tasks": ["40.2"] },
     { "id": 40, "tasks": ["42"] },
-    { "id": 41, "tasks": ["19.1"] },
-    { "id": 42, "tasks": ["19.2"] },
-    { "id": 43, "tasks": ["19.3", "19.4"] },
-    { "id": 44, "tasks": ["19.5"] },
-    { "id": 45, "tasks": ["20"] }
+    { "id": 41, "tasks": ["43.1", "45.1"] },
+    { "id": 42, "tasks": ["43.2", "44.1", "45.2"] },
+    { "id": 43, "tasks": ["43.3", "43.4", "43.5", "44.2"] },
+    { "id": 44, "tasks": ["44.3", "44.4"] },
+    { "id": 45, "tasks": ["46.1"] },
+    { "id": 46, "tasks": ["47"] },
+    { "id": 47, "tasks": ["19.1"] },
+    { "id": 48, "tasks": ["19.2"] },
+    { "id": 49, "tasks": ["19.3", "19.4"] },
+    { "id": 50, "tasks": ["19.5"] },
+    { "id": 51, "tasks": ["20"] }
   ]
 }
 ```

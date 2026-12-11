@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createReviewState, MAX_VALUE_BYTES } from '../src/review-state.js';
 
-// @doppel:begin block=review-state req=R44 design=codegeist-phase-advisor/evidence/analysis
+// @doppel:begin block=review-state req=R44,R53 design=codegeist-phase-advisor/evidence/analysis
 
 function fakeKvs() {
   const data = new Map();
@@ -39,6 +39,27 @@ test('handled marks survive a re-analysis with the same risk id', async () => {
   await state.saveAnalysis('CR-1', analysis(['a', 'c']));
   assert.deepEqual(await state.getHandled('CR-1', 'a'), { by: 'u1', at: 5, note: 'ok', evidence: null });
   assert.equal(await state.getHandled('CR-1', 'c'), null);
+});
+
+// @doppel:req R44 -- the stored analysis has page id, version, approval, blocks, risks and the frozen SVG
+test('stores the analysis with page id, version, approval, blocks, risks and SVG', async () => {
+  const state = createReviewState({ kvs: fakeKvs() });
+  await state.saveAnalysis('CR-1', {
+    model: { pageId: 'p1', version: 4, approved: { commit: 'abc', at: '2026-12-03', by: 'ana', extra: 1 } },
+    impacted: [{ block: 'a', how: 'direct' }, { block: 'b', how: 'indirect' }, { block: 'a', how: 'indirect' }],
+    analysedAt: 7,
+    risks: [{ id: 'impact:IMP-1:a>b' }],
+    svg: 'data:image/svg+xml;base64,PHN2Zy8+',
+  });
+  const got = await state.getAnalysis('CR-1');
+  assert.equal(got.modelPageId, 'p1');
+  assert.equal(got.modelPageVersion, 4);
+  assert.deepEqual(got.approved, { commit: 'abc', at: '2026-12-03', by: 'ana' });
+  assert.deepEqual(got.blocks, ['a', 'b']);
+  assert.equal(got.analysedAt, 7);
+  assert.equal(got.svg, 'data:image/svg+xml;base64,PHN2Zy8+');
+  await state.markHandled('CR-1', 'impact:IMP-1:a>b', { by: 'u1' });
+  assert.equal(await state.openRiskCount('CR-1'), 0);
 });
 
 // @doppel:req R44 -- open count is the risks without a handled mark
