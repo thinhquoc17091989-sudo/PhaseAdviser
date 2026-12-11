@@ -247,7 +247,7 @@ Rules for every code task (from the approved architecture):
     - Run `node .kiro/doppel/run.mjs mcp/update-trace.mjs <id>` for `safety`, `traceability`, `testing`, `delivery` and `dependencies` from their files in `phase-advisor/src/specialists/`; call `check_drift` and confirm the orphan rows for `src/*.ts` are gone
     - _Requirements: 8.1_
   - [ ] 21.2 Park the deferred modules
-    - Wait for the user's decision: keep the modules of deferred blocks (coordinator, specialists, lifecycle, profile, gaps, state, publisher, queue consumer) in place unused, or move them to `phase-advisor/src/deferred/`; apply it without changing their markers; keep `npm test` green
+    - Decided: the modules of deferred blocks (coordinator, specialists, lifecycle, profile, gaps, state, publisher, queue consumer) stay where they are, unused; their markers and tests stay; nothing new imports them; their manifest entries are removed in task 39 so they no longer run
     - _Requirements: 8.1_
 
 - [ ] 22. Exchange-format fixtures (test only)
@@ -396,7 +396,7 @@ Rules for every code task (from the approved architecture):
 
 - [ ] 36. Change flag (`event-intake`, `change-flag`, req R12 R15 R46)
   - [ ] 36.1 Record transitions into review
-    - In `src/intake.js`: keep only status changes into a status whose name contains "review" (case-insensitive) that the app did not cause; write `transition:<issue>`; no queue job
+    - In `src/intake.js`: keep only status changes into a status whose name contains "review" (case-insensitive; confirmed by the user) that the app did not cause; write `transition:<issue>`; no queue job
     - _Requirements: 46.1, 12.1_
   - [ ] 36.2 Implement the flag
     - Create `src/change-flag.jsx` (issue-view background script) and its resolver: when a recorded transition has no flagged marker and the open-risk count is above zero, show one flag and set the marker; no comment, no blocking
@@ -420,7 +420,7 @@ Rules for every code task (from the approved architecture):
 
 - [ ] 39. Manifest (after the user approves the scope change)
   - [ ] 39.1 Update the manifest
-    - Ask the user first. Then add the issue panel, the issue-view background script, the `get-cr-risks` action, the `rovo:mcp` tool `analyze_change_request`, the project settings page, the `app.rovo` field, and the scope `read:page:confluence` (confirm the name in the Forge scope reference); remove or keep the modules of deferred blocks as decided in task 21.2; run `forge lint` until it reports no errors
+    - Ask the user first. Then add the issue panel, the issue-view background script, the `get-cr-risks` action, the `rovo:mcp` tool `analyze_change_request`, the project settings page, the `app.rovo` field (tag `phaseadv`, description and keywords of at most 50 characters), and the scope `read:page:confluence` (confirm the name in the Forge scope reference); remove `write:jira-work`, the sprint, board, workflow, status and Teamwork Graph scopes, and the manifest entries of deferred blocks (sprint triggers, scheduled triggers, queue consumer), keeping their code as decided in task 21.2; `app.rovo` needs Forge CLI 16 or later, so run `forge lint` and `forge deploy` on the user's computer with the upgraded CLI, where it must report no errors; on this computer run `npm test` and the manifest smoke test only
     - _Requirements: 49.1, 49.2, 47.1, 47.2_
   - [ ] 39.2 Update the manifest smoke test
     - `test/manifest.test.js`: the listed scopes only, no write scope, every handler exists
