@@ -1,3 +1,5 @@
+import { withSafeKeys } from './storage-key.js';
+
 // @doppel:begin block=review-state req=R44,R53 design=codegeist-phase-advisor/evidence/analysis
 
 export const MAX_VALUE_BYTES = 240 * 1024;
@@ -40,7 +42,8 @@ function storedAnalysis(analysis) {
 }
 
 export function createReviewState({ kvs } = {}) {
-  const client = async () => kvs ?? forgeKvs();
+  // Risk ids and transition keys contain characters Forge keys refuse (> , |): see storage-key.js.
+  const client = async () => withSafeKeys(kvs ?? (await forgeKvs()));
 
   // @doppel:req R44 -- a value above 240 KB is split into <key>:meta and <key>:chunk:<n>
   async function removeChunks(db, key) {

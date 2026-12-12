@@ -1,3 +1,5 @@
+import { withSafeKeys } from './storage-key.js';
+
 // @doppel:begin block=run-ledger req=R15 design=codegeist-phase-advisor/auto-advice
 
 export const MAX_ATTEMPTS = 3;
@@ -21,7 +23,8 @@ async function forgeKvs() {
 }
 
 export function createRunLedger({ kvs } = {}) {
-  const client = async () => kvs ?? forgeKvs();
+  // Transition keys contain '|', which Forge keys refuse: see storage-key.js.
+  const client = async () => withSafeKeys(kvs ?? (await forgeKvs()));
 
   /*
    * Single-writer queue: every read-modify-write in this ledger runs through one promise
