@@ -32,20 +32,22 @@ test('BIKE-1 risks merge into one row per rule with concrete sentences', () => {
   assert.equal(rows.length, 7);
   assert.deepEqual(rows.map((r) => r.severity), ['high', 'high', 'high', 'medium', 'medium', 'medium', 'low']);
   const by = (rule) => rows.find((r) => r.rule === rule);
-  // Titles say what could go wrong and what to do; the detail line is the evidence.
-  assert.equal(by('SEC-1').title, 'Data on 3 links crosses a trust boundary unencrypted');
-  assert.equal(by('SEC-1').detail, 'Dock terminals → HTTP API · Status page → HTTP API · Technician page → HTTP API');
+  // Plain words: what could go wrong while implementing the change, and what to do; the detail line is the evidence.
+  assert.equal(by('SEC-1').title, 'HTTP API is reached over plain HTTP from Dock terminals, Status page and Technician page: keep new data such as logins protected');
+  assert.equal(by('SEC-1').detail, 'Public: Dock terminals, Status page, Technician page · Internal: HTTP API');
   assert.equal(by('SEC-1').riskIds.length, 3);
   assert.equal(by('VER-2').title, 'R4 and R11 could break unnoticed: no test on Riding');
   assert.equal(by('IMP-3').title, 'Change to HTTP API could break R3, R7 and R9: not in the CR, retest them');
-  assert.equal(by('INT-1').title, 'Both ends of 2 changed links must agree');
-  assert.equal(by('INT-1').detail, 'HTTP API ⇄ Maintenance · HTTP API ⇄ Technician page');
+  assert.equal(by('INT-1').title, 'HTTP API must be updated and tested together with Maintenance and Technician page');
+  assert.equal(by('INT-1').detail, 'Maintenance: "report broken, list, mark fixed" / "open repair items" · Technician page: "repair list JSON" / "list request, mark fixed"');
   assert.equal(by('INT-1').chip, 'HTTP API');
-  assert.equal(by('SEC-2').title, '4 other paths to slot reset and mark repair fixed may skip the check: the CR names only 2');
-  assert.match(by('SEC-2').detail, /^Named: Maintenance, Technician page · Not named: /);
+  assert.equal(by('SEC-2').title, '4 other ways into slot reset and mark repair fixed may skip the new check: the CR mentions only 2');
+  assert.match(by('SEC-2').detail, /^Mentioned: Maintenance, Technician page · Not mentioned: /);
   assert.equal(by('SEC-3').title, 'No record of who did slot reset or mark repair fixed on HTTP API');
-  assert.equal(by('IMP-1').title, '5 neighbours may be affected: check they still work with the change');
-  assert.ok(!/HTTP API|Maintenance|Technician page/.test(by('IMP-1').detail), 'the changed blocks are not their own neighbours');
+  assert.equal(by('IMP-1').title, '5 other parts may be affected: check they still work with the change');
+  assert.ok(!/HTTP API|Maintenance|Technician page/.test(by('IMP-1').detail), 'the changed parts are not their own neighbours');
+  // No design-tool words in what the user reads
+  for (const r of rows) assert.doesNotMatch(`${r.title} ${r.detail}`, /\blinks?\b|\bedges?\b|\bblocks?\b|inbound|⇄|→/);
   // every risk sits in exactly one row
   assert.deepEqual(rows.flatMap((r) => r.riskIds).sort(), risks.map((r) => r.id).sort());
 });
@@ -67,7 +69,7 @@ test('open and handled risks of one rule make separate rows', () => {
   const open = rows.find((r) => r.rule === 'SEC-1' && r.state === 'open');
   const done = rows.find((r) => r.rule === 'SEC-1' && r.state === 'handled');
   assert.equal(open.riskIds.length, 2);
-  assert.equal(open.title, 'Data on 2 links crosses a trust boundary unencrypted');
+  assert.equal(open.title, 'HTTP API is reached over plain HTTP from Status page and Technician page: keep new data such as logins protected');
   assert.deepEqual(done.riskIds, [sec1[0].id]);
   assert.equal(done.handled.by, 'u1');
 });

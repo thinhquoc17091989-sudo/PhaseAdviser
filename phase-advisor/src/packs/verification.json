@@ -11,8 +11,8 @@
       "needs": ["block.tests"],
       "tags": [],
       "severity": "medium",
-      "focus": "{block} changes and no test file is mapped to it.",
-      "checks": ["Check whether a test covers the change in {block}.", "Check whether the test files of {block} are listed in the model."]
+      "focus": "{block} changes and has no tests.",
+      "checks": ["Add or name a test that covers the change in {block}.", "List the tests of {block} in the architecture so they show up here."]
     },
     {
       "id": "VER-2",
@@ -23,8 +23,8 @@
       "needs": ["block.requirements", "block.tests"],
       "tags": [],
       "severity": "high",
-      "focus": "A requirement of the change request is carried by {block}, which has no mapped test.",
-      "checks": ["Check which test would fail if the requirement carried by {block} broke.", "Check whether the tests of {block} are listed in the model."]
+      "focus": "A requirement the change request mentions is served by {block}, which has no tests.",
+      "checks": ["Name the test that would fail if this requirement broke in {block}.", "List the tests of {block} in the architecture so they show up here."]
     }
   ]
 }

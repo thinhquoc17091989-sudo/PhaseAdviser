@@ -11,8 +11,8 @@
       "needs": ["edge.protocol or verb", "block.trustZone or role"],
       "tags": ["S", "T", "I"],
       "severity": "high",
-      "focus": "A plain HTTP link reaches {block} across a trust boundary.",
-      "checks": ["Check whether the link at {block} can use an encrypted protocol.", "Check whether the data the link carries needs protection in transit."]
+      "focus": "{block} is reached over plain HTTP from outside the trusted zone.",
+      "checks": ["Check that no new sensitive data, such as logins or personal data, reaches {block} unencrypted.", "Check whether this traffic can use HTTPS."]
     },
     {
       "id": "SEC-2",
@@ -23,8 +23,8 @@
       "needs": ["block.privileged"],
       "tags": ["E"],
       "severity": "high",
-      "focus": "{block} offers a privileged action that can be reached by more than one inbound path, and the change request names only some of them.",
-      "checks": ["Check whether every inbound path to {block} applies the same authorisation.", "Check whether the paths the change request does not name still behave correctly."]
+      "focus": "{block} offers a privileged action that can be reached in more than one way, and the change request mentions only some of them.",
+      "checks": ["Apply the same permission check on every way into the privileged actions of {block}.", "Test the ways in that the change request does not mention too."]
     },
     {
       "id": "SEC-3",
@@ -35,8 +35,8 @@
       "needs": ["block.privileged"],
       "tags": ["R"],
       "severity": "medium",
-      "focus": "{block} offers a privileged action and no link leads from it to an audit or log block.",
-      "checks": ["Check whether the privileged actions of {block} are recorded somewhere.", "Check whether the audit record names who did what."]
+      "focus": "{block} offers a privileged action and nothing records who used it.",
+      "checks": ["Record who used the privileged actions of {block}, and when.", "Check that the record names the person, not only the action."]
     }
   ]
 }

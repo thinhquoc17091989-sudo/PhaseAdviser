@@ -45,22 +45,40 @@ function namer(model) {
   return { blocks, name, reqText };
 }
 
-/** "A → B" per link; a link in both directions becomes one "A ⇄ B". */
-function linkLabels(edges, name) {
-  const keys = uniq(edges.map(edgeKey));
-  const seen = new Set();
-  const out = [];
-  for (const k of keys) {
-    if (seen.has(k)) continue;
-    const [from, to] = k.split('->');
-    const back = `${to}->${from}`;
-    if (keys.includes(back)) {
-      seen.add(back);
-      out.push(`${name(from)} ⇄ ${name(to)}`);
-    } else out.push(`${name(from)} → ${name(to)}`);
-    seen.add(k);
+// The protocol note a diagram adds to a message ("list request · HTTP") is drawing detail, not part of the message.
+const message = (verb) => String(verb ?? '').replace(/\s*·\s*(HTTPS?|gRPC|MQTT|AMQP|TCP|UDP|WebSocket)\b.*$/i, '').trim();
+
+/**
+ * Who exchanges what: the pairs of parts in `edges`, each with the messages in both directions.
+ *   -> [{ a, b, messages: ['report broken, list, mark fixed', 'open repair items'] }]
+ */
+function exchanges(edges) {
+  const pairs = new Map();
+  for (const e of edges) {
+    const [a, b] = [e.from, e.to].sort();
+    const key = `${a}\u0000${b}`;
+    if (!pairs.has(key)) pairs.set(key, { a, b, messages: [] });
+    const m = message(e.verb);
+    if (m && !pairs.get(key).messages.includes(m)) pairs.get(key).messages.push(m);
   }
-  return out;
+  return [...pairs.values()];
+}
+
+/** The part every pair has in common, if there is one (HTTP API in "HTTP API with Maintenance and Technician page"). */
+function hubOf(pairs) {
+  if (pairs.length < 2) return null;
+  return [pairs[0].a, pairs[0].b].find((x) => pairs.every((p) => p.a === x || p.b === x)) ?? null;
+}
+
+const quoted = (msgs) => msgs.map((m) => `"${m}"`).join(' / ');
+
+/** One evidence entry per pair: "Maintenance: "…" / "…"" when there is a hub, else "A and B: "…"". */
+function exchangeDetail(pairs, name) {
+  const hub = hubOf(pairs);
+  return pairs.map((p) => {
+    const who = hub ? name(p.a === hub ? p.b : p.a) : `${name(p.a)} and ${name(p.b)}`;
+    return p.messages.length ? `${who}: ${quoted(p.messages)}` : who;
+  }).join(' · ');
 }
 
 /** Requirement ids a risk cites: model facts whose element looks like a requirement id. */
@@ -76,25 +94,26 @@ function chipOf(risks, name) {
   const common = arr(risks[0]?.blocks).filter((b) => risks.every((r) => arr(r.blocks).includes(b)));
   if (common.length) return name(common[0]);
   const main = mainBlocks(risks);
-  return main.length === 1 ? name(main[0]) : plural(main.length, 'block');
+  return main.length === 1 ? name(main[0]) : plural(main.length, 'part');
 }
 
-// One sentence per known rule, written as the risk (what could go wrong) and what to do; the detail line is
-// the evidence. Every other rule (custom packs, the reasoner) uses its title.
+// One sentence per known rule, in plain words: what could go wrong while implementing the change on the approved
+// architecture, and what to do. The detail line is the evidence. Every other rule (custom packs, the reasoner) uses
+// its title.
 const SENTENCES = {
   'IMP-1': (risks, { name, direct }) => {
     const changed = mainBlocks(risks);
     const others = uniq(risks.flatMap((r) => arr(r.blocks))).filter((b) => !changed.includes(b) && !direct.includes(b));
     return {
       title: others.length
-        ? `${plural(others.length, 'neighbour')} may be affected: check ${others.length === 1 ? 'it still works' : 'they still work'} with the change`
-        : 'The links between the changed blocks may be affected: check both ends',
+        ? `${plural(others.length, 'other part')} may be affected: check ${others.length === 1 ? 'it still works' : 'they still work'} with the change`
+        : 'The changed parts work with each other: test them together',
       detail: others.length ? others.map(name).join(' · ') : list(changed.map(name)),
-      chip: changed.length === 1 ? name(changed[0]) : plural(changed.length, 'changed block'),
+      chip: changed.length === 1 ? name(changed[0]) : `${changed.length} parts changed`,
     };
   },
   'IMP-2': (risks, { name }) => ({
-    title: `Blocks that read the data of ${list(mainBlocks(risks).map(name))} may get unexpected values`,
+    title: `Parts that use the data of ${list(mainBlocks(risks).map(name))} may get values they do not expect`,
     detail: uniq(risks.flatMap((r) => arr(r.facts).map((f) => f.text))).slice(0, 3).join(' · '),
   }),
   'IMP-3': (risks, { name, reqText }) => {
@@ -106,26 +125,29 @@ const SENTENCES = {
     };
   },
   'INT-1': (risks, { name }) => {
-    const links = linkLabels(risks.flatMap((r) => arr(r.edges)), name);
-    return {
-      title: links.length === 1 ? 'Both ends of the changed link must agree' : `Both ends of ${links.length} changed links must agree`,
-      detail: links.join(' · '),
-    };
+    const pairs = exchanges(risks.flatMap((r) => arr(r.edges)));
+    const hub = hubOf(pairs);
+    const title = hub
+      ? `${name(hub)} must be updated and tested together with ${list(pairs.map((p) => name(p.a === hub ? p.b : p.a)))}`
+      : pairs.length === 1
+        ? `${name(pairs[0].a)} and ${name(pairs[0].b)} must be updated and tested together`
+        : `${list(pairs.map((p) => `${name(p.a)} with ${name(p.b)}`))} must be updated and tested together`;
+    return { title, detail: exchangeDetail(pairs, name) };
   },
   'INT-2': (risks, { name }) => ({
-    title: `Every consumer of the data at ${list(mainBlocks(risks).map(name))} must accept the change`,
-    detail: linkLabels(risks.flatMap((r) => arr(r.edges)), name).join(' · '),
+    title: `Every part that reads the data of ${list(mainBlocks(risks).map(name))} must accept the change`,
+    detail: exchangeDetail(exchanges(risks.flatMap((r) => arr(r.edges))), name),
   }),
   'INT-3': (risks, { name, blocks }) => {
     const ext = uniq(risks.flatMap((r) => arr(r.blocks))).filter((b) => blocks.get(b)?.role === 'external');
     return {
-      title: `${ext.length ? list(ext.map(name)) : 'An external system'} may have to change too: plan it with ${ext.length === 1 ? 'its' : 'their'} owner`,
-      detail: linkLabels(risks.flatMap((r) => arr(r.edges)), name).join(' · '),
+      title: `${ext.length ? list(ext.map(name)) : 'An external system'} must change too: agree the release with ${ext.length === 1 ? 'its' : 'their'} owner`,
+      detail: exchangeDetail(exchanges(risks.flatMap((r) => arr(r.edges))), name),
     };
   },
   'VER-1': (risks, { name }) => ({
-    title: `A change to ${list(mainBlocks(risks).map(name))} could break unnoticed: no test file`,
-    detail: 'The model maps no test to the changed block',
+    title: `A change to ${list(mainBlocks(risks).map(name))} could break unnoticed: it has no tests`,
+    detail: 'No test is listed for it in the architecture',
   }),
   'VER-2': (risks, { name, reqText }) => {
     const ids = reqIdsOf(risks);
@@ -135,11 +157,25 @@ const SENTENCES = {
       detail: ids.map((id) => (reqText(id) ? `${id} ${short(reqText(id))}` : id)).join(' · '),
     };
   },
-  'SEC-1': (risks, { name }) => {
-    const links = linkLabels(risks.flatMap((r) => arr(r.edges)), name);
+  'SEC-1': (risks, { name, blocks }) => {
+    const edges = risks.flatMap((r) => arr(r.edges));
+    const targets = uniq(edges.map((e) => e.to));
+    const senders = uniq(edges.map((e) => e.from));
+    const zone = (id) => blocks.get(id)?.trustZone ?? (blocks.get(id)?.role === 'external' ? 'external' : null);
+    const zones = new Map();
+    for (const id of [...senders, ...targets]) {
+      const z = zone(id);
+      if (!z) continue;
+      if (!zones.has(z)) zones.set(z, []);
+      zones.get(z).push(name(id));
+    }
     return {
-      title: `Data on ${plural(links.length, 'link')} crosses a trust boundary unencrypted`,
-      detail: links.join(' · '),
+      title: targets.length === 1
+        ? `${name(targets[0])} is reached over plain HTTP from ${list(senders.map(name))}: keep new data such as logins protected`
+        : `${list(targets.map(name))} are reached over plain HTTP from outside: keep new data such as logins protected`,
+      detail: zones.size
+        ? [...zones].map(([z, names]) => `${z[0].toUpperCase()}${z.slice(1)}: ${names.join(', ')}`).join(' · ')
+        : 'From outside the trusted zone',
     };
   },
   'SEC-2': (risks, { name, blocks }) => {
@@ -147,21 +183,21 @@ const SENTENCES = {
       const b = arr(r.blocks)[0];
       const senders = uniq(arr(r.edges).filter((e) => e.to === b).map((e) => e.from));
       const named = uniq(arr(r.facts)
-        .filter((f) => f?.source?.kind === 'cr' && /^The change request names /.test(f.text ?? ''))
-        .map((f) => f.text.replace(/^The change request names /, '')));
+        .filter((f) => f?.source?.kind === 'cr' && /^The change request mentions /.test(f.text ?? ''))
+        .map((f) => f.text.replace(/^The change request mentions /, '')));
       const actions = arr(blocks.get(b)?.privileged).map(String);
       return { b, senders, named, actions };
     });
     const p = parts[0];
     const notNamed = p.senders.map(name).filter((n) => !p.named.includes(n));
-    const what = list(p.actions, 'and') || `the privileged action of ${name(p.b)}`;
+    const what = list(p.actions, 'and') || `the privileged actions of ${name(p.b)}`;
     return {
       title: parts.length > 1
-        ? `Paths the CR does not name may skip the check on the privileged actions of ${list(parts.map((x) => name(x.b)))}`
+        ? `Ways in that the CR does not mention may skip the permission check on ${list(parts.map((x) => name(x.b)))}`
         : p.named.length
-          ? `${plural(notNamed.length, 'other path')} to ${what} may skip the check: the CR names only ${p.named.length}`
-          : `${plural(p.senders.length, 'path')} to ${what} may lack a check: the CR names none`,
-      detail: [p.named.length ? `Named: ${p.named.join(', ')}` : null, notNamed.length ? `Not named: ${notNamed.join(', ')}` : null]
+          ? `${plural(notNamed.length, 'other way')} into ${what} may skip the new check: the CR mentions only ${p.named.length}`
+          : `${plural(p.senders.length, 'way')} into ${what} may lack a check: the CR mentions none`,
+      detail: [p.named.length ? `Mentioned: ${p.named.join(', ')}` : null, notNamed.length ? `Not mentioned: ${notNamed.join(', ')}` : null]
         .filter(Boolean).join(' · '),
     };
   },
@@ -170,7 +206,7 @@ const SENTENCES = {
     const actions = uniq(owners.flatMap((b) => arr(blocks.get(b)?.privileged).map(String)));
     return {
       title: `No record of who did ${list(actions, 'or') || 'the privileged actions'} on ${list(owners.map(name))}`,
-      detail: `${list(owners.map(name))} ${owners.length === 1 ? 'has' : 'have'} no link to an audit or log block`,
+      detail: 'Nothing logs who used them, or when',
     };
   },
 };

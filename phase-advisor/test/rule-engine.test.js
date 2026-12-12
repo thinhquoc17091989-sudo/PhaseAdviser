@@ -150,7 +150,7 @@ test('IMP-2 fires for a changed store with users', () => {
   const m = { blocks: [blk('s', { type: 'store' }), blk('a', { type: 'component' })], edges: [{ from: 'a', to: 's', verb: 'writes' }] };
   const out = runOne('IMP-2', m, { impact: direct('s') });
   assert.deepEqual(ids(out), ['impact:IMP-2:a>s']);
-  assert.match(out.risks[0].facts[0].text, /store used by A/);
+  assert.match(out.risks[0].facts[0].text, /stores data used by A/);
 });
 // @doppel:req R40.2 -- IMP-2 flags data values carried by other edges too
 test('IMP-2 does not fire for a changed non-store whose data is not shared', () => {

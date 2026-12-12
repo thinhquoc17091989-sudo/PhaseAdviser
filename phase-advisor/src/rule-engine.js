@@ -173,7 +173,7 @@ function crField(ctx, pred) {
 }
 
 const edgeFact = (ctx, e, text) => ({
-  text: text ?? `${nameOf(ctx, e.from)} to ${nameOf(ctx, e.to)}: "${e.verb}"`,
+  text: text ?? `${nameOf(ctx, e.from)} sends ${nameOf(ctx, e.to)}: "${e.verb}"`,
   source: { kind: 'model', element: eKey(e) },
 });
 
@@ -211,7 +211,7 @@ function sharedData(ctx) {
       if (users.length > 0) {
         users.forEach((u) => others.add(u));
         shown.push(...mine);
-        facts.push({ text: `${b.name ?? id} is a store used by ${users.map((u) => nameOf(ctx, u)).join(', ')}`, source: { kind: 'model', element: id } });
+        facts.push({ text: `${b.name ?? id} stores data used by ${users.map((u) => nameOf(ctx, u)).join(', ')}`, source: { kind: 'model', element: id } });
       }
     }
     const values = new Set(mine.flatMap((e) => arr(e.data)));
@@ -219,7 +219,7 @@ function sharedData(ctx) {
       const users = edges.filter((e) => e.from !== id && e.to !== id && arr(e.data).includes(v));
       if (users.length === 0) continue;
       for (const e of users) { others.add(e.from); others.add(e.to); shown.push(e); }
-      facts.push({ text: `Data "${v}" of ${b.name ?? id} is also carried by ${users.map((e) => `${nameOf(ctx, e.from)} to ${nameOf(ctx, e.to)}`).join(', ')}`, source: { kind: 'model', element: eKey(users[0]) } });
+      facts.push({ text: `Data "${v}" of ${b.name ?? id} also goes from ${users.map((e) => `${nameOf(ctx, e.from)} to ${nameOf(ctx, e.to)}`).join(', ')}`, source: { kind: 'model', element: eKey(users[0]) } });
     }
     if (facts.length === 0) continue;
     others.delete(id);
@@ -238,7 +238,7 @@ function carriedRequirements(ctx) {
     if (extra.length === 0) continue;
     out.push({
       block: id,
-      facts: extra.map((r) => ({ text: `${b.name ?? id} carries ${r.id}${r.text ? `: ${r.text}` : ''}`, source: { kind: 'model', element: r.id } })),
+      facts: extra.map((r) => ({ text: `${b.name ?? id} serves ${r.id}${r.text ? `: ${r.text}` : ''}`, source: { kind: 'model', element: r.id } })),
     });
   }
   return out;
@@ -249,7 +249,7 @@ function blockWithoutTests(ctx) {
   return scopeIds(ctx)
     .map((id) => ctx.blocks.get(id))
     .filter((b) => b.role !== 'external' && arr(b.tests).length === 0)
-    .map((b) => ({ block: b.id, facts: [{ text: `${b.name ?? b.id} has no test file mapped`, source: { kind: 'model', element: b.id } }] }));
+    .map((b) => ({ block: b.id, facts: [{ text: `${b.name ?? b.id} has no tests`, source: { kind: 'model', element: b.id } }] }));
 }
 
 // VER-2: a requirement of the change request whose carrying block has no tests
@@ -262,9 +262,9 @@ function requirementWithoutTest(ctx) {
     if (hit.length === 0) continue;
     const facts = [];
     for (const r of hit) {
-      facts.push({ text: `${r.id} is carried by ${b.name ?? b.id}, which has no mapped test`, source: { kind: 'model', element: r.id } });
+      facts.push({ text: `${r.id} is served by ${b.name ?? b.id}, which has no tests`, source: { kind: 'model', element: r.id } });
       const field = crField(ctx, (t) => mentionsReq(ctx, t, r.id));
-      if (field) facts.push({ text: `The change request names ${r.id}`, source: { kind: 'cr', field } });
+      if (field) facts.push({ text: `The change request mentions ${r.id}`, source: { kind: 'cr', field } });
     }
     out.push({ block: b.id, facts });
   }
@@ -276,12 +276,12 @@ function changedEdgeReasons(ctx, e) {
   const reasons = [];
   const first = arr(ctx.firstModel?.edges).filter((f) => f.from === e.from && f.to === e.to);
   if (first.length > 0 && !first.some((f) => f.verb === e.verb)) {
-    reasons.push({ text: `Link ${nameOf(ctx, e.from)} to ${nameOf(ctx, e.to)} was "${first.map((f) => f.verb).join('", "')}" in the first analysis and is now "${e.verb}"`, source: { kind: 'model', element: eKey(e) } });
+    reasons.push({ text: `What ${nameOf(ctx, e.from)} sends ${nameOf(ctx, e.to)} was "${first.map((f) => f.verb).join('", "')}" at the first analysis and is now "${e.verb}"`, source: { kind: 'model', element: eKey(e) } });
   }
   const named = (t) => (String(e.verb ?? '').trim().length >= 4 && t.toLowerCase().includes(String(e.verb).trim().toLowerCase()))
     || ([e.from, e.to].every((id) => mentions(t, nameOf(ctx, id)) || mentions(t, id)));
   const field = crField(ctx, named);
-  if (field) reasons.push({ text: `The change request names the link ${nameOf(ctx, e.from)} to ${nameOf(ctx, e.to)}`, source: { kind: 'cr', field } });
+  if (field) reasons.push({ text: `The change request mentions ${nameOf(ctx, e.from)} and ${nameOf(ctx, e.to)}`, source: { kind: 'cr', field } });
   return reasons;
 }
 
@@ -342,7 +342,7 @@ function externalCounterpart(ctx) {
       block: inner.id,
       blocks: [e.from, e.to],
       edges: [e],
-      facts: [{ text: `${ext.name ?? ext.id} is an external system at the end of a changed link`, source: { kind: 'model', element: ext.id } }, edgeFact(ctx, e), ...reasons],
+      facts: [{ text: `${ext.name ?? ext.id} is an external system that someone else owns`, source: { kind: 'model', element: ext.id } }, edgeFact(ctx, e), ...reasons],
     });
   }
   return out;
@@ -382,7 +382,7 @@ function plainAcrossBoundary(ctx) {
       block: to.id,
       blocks: [e.from, e.to],
       edges: [e],
-      facts: [edgeFact(ctx, e), { text: `The link uses plain HTTP: ${why}`, source: { kind: 'model', element: eKey(e) } }],
+      facts: [edgeFact(ctx, e), { text: `This goes over plain HTTP: ${why}`, source: { kind: 'model', element: eKey(e) } }],
     });
   }
   return out;
@@ -399,11 +399,11 @@ function secondEntryPath(ctx) {
     const named = senders.filter((s) => crField(ctx, (t) => mentions(t, nameOf(ctx, s)) || mentions(t, s)));
     if (named.length === senders.length) continue;
     const facts = [
-      { text: `${b.name ?? b.id} offers ${arr(b.privileged).join(', ')} and has ${senders.length} inbound paths: ${senders.map((s) => nameOf(ctx, s)).join(', ')}`, source: { kind: 'model', element: b.id } },
+      { text: `${b.name ?? b.id} offers ${arr(b.privileged).join(', ')} and can be reached from ${senders.length} parts: ${senders.map((s) => nameOf(ctx, s)).join(', ')}`, source: { kind: 'model', element: b.id } },
       ...inbound.map((e) => edgeFact(ctx, e)),
     ];
     for (const s of named) {
-      facts.push({ text: `The change request names ${nameOf(ctx, s)}`, source: { kind: 'cr', field: crField(ctx, (t) => mentions(t, nameOf(ctx, s)) || mentions(t, s)) } });
+      facts.push({ text: `The change request mentions ${nameOf(ctx, s)}`, source: { kind: 'cr', field: crField(ctx, (t) => mentions(t, nameOf(ctx, s)) || mentions(t, s)) } });
     }
     out.push({ block: b.id, blocks: senders.filter((s) => ctx.blocks.has(s)), edges: inbound, facts });
   }
@@ -420,7 +420,7 @@ function noAudit(ctx) {
     if (recorded) continue;
     out.push({
       block: b.id,
-      facts: [{ text: `${b.name ?? b.id} offers ${arr(b.privileged).join(', ')} and has no link to an audit or log block`, source: { kind: 'model', element: b.id } }],
+      facts: [{ text: `${b.name ?? b.id} offers ${arr(b.privileged).join(', ')} and nothing records who used them`, source: { kind: 'model', element: b.id } }],
     });
   }
   return out;

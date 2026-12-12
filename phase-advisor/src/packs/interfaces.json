@@ -11,8 +11,8 @@
       "needs": ["edges"],
       "tags": [],
       "severity": "medium",
-      "focus": "The link at {block} changes: its label differs from the first analysis or the change request names it.",
-      "checks": ["Check whether both ends of the link at {block} agree on the new label.", "Check whether the data the link carries changes with it."]
+      "focus": "What {block} exchanges with another part changes, so both sides must be updated together.",
+      "checks": ["Check that {block} and the part it exchanges data with are both updated for the new messages.", "Test {block} together with that part, not only on its own."]
     },
     {
       "id": "INT-2",
@@ -23,8 +23,8 @@
       "needs": ["edge.consumers or edge.data"],
       "tags": [],
       "severity": "medium",
-      "focus": "Data that {block} sends or receives is read by more than one consumer.",
-      "checks": ["Check whether every consumer of the data at {block} accepts the change.", "Check whether the consumers are tested against the new data."]
+      "focus": "Several parts read the data that {block} sends or receives.",
+      "checks": ["Check that every part reading the data of {block} accepts the change.", "Test those parts against the new data."]
     },
     {
       "id": "INT-3",
@@ -35,8 +35,8 @@
       "needs": ["block.role"],
       "tags": [],
       "severity": "high",
-      "focus": "A changed link of {block} ends at an external system that someone else owns.",
-      "checks": ["Check whether the owner of the external system at the end of the link of {block} must change it.", "Check whether the change can be released before the external system is ready."]
+      "focus": "{block} exchanges data with an external system that has to change too.",
+      "checks": ["Agree the change and its release date with the owner of the external system.", "Test {block} against the new version of the external system before release."]
     }
   ]
 }

@@ -11,8 +11,8 @@
       "needs": ["edges"],
       "tags": [],
       "severity": "low",
-      "focus": "{block} changes and its neighbours exchange data with it.",
-      "checks": ["Check whether each neighbour of {block} still works with the changed behaviour.", "Check the labels of the links to and from {block}."]
+      "focus": "{block} changes, and other parts work with it.",
+      "checks": ["Check that each part that works with {block} still behaves correctly after the change.", "Check that what {block} sends and expects is still what the other parts use."]
     },
     {
       "id": "IMP-2",
@@ -23,8 +23,8 @@
       "needs": ["edges", "block.type or edge.data"],
       "tags": [],
       "severity": "medium",
-      "focus": "{block} changes and the data it holds or passes is used by other blocks.",
-      "checks": ["Check whether the other blocks that use the data of {block} still get what they expect.", "Check whether the change alters a stored or passed value the other blocks read."]
+      "focus": "{block} changes, and other parts use the data it holds or passes on.",
+      "checks": ["Check that the parts using the data of {block} still get what they expect.", "Check whether the change alters a stored or passed-on value that other parts read."]
     },
     {
       "id": "IMP-3",
@@ -35,8 +35,8 @@
       "needs": ["block.requirements"],
       "tags": [],
       "severity": "medium",
-      "focus": "{block} carries requirements that the change request does not name.",
-      "checks": ["Check whether the change keeps the other requirements of {block} true.", "Check whether the requirements of {block} that the request does not name need a new test."]
+      "focus": "{block} also serves requirements that the change request does not mention.",
+      "checks": ["Check that the change keeps the other requirements of {block} working.", "Retest the requirements of {block} that the change request does not mention."]
     }
   ]
 }
