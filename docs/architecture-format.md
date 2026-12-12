@@ -85,8 +85,30 @@ Without these fields, a pack falls back to what version 1 holds: the edge verb (
   Advisor removes them anyway before it shows the SVG.
 - Producer-specific attributes (for example `data-doppelgeist-view`) are allowed and ignored.
 
+- Optional: `data-commit="<commit>"` on the `<svg>` root, the commit the diagram was drawn from
+  (full or short).
+
 If an SVG has no `data-block` ids, Phase Advisor shows it as it is, without colouring, and still
 lists the risks.
+
+## Snapshot
+
+`model.json` with all its views is one approved snapshot. Phase Advisor evaluates the risks on the
+whole snapshot, never on one view. It then shows the diagram of every view the change touches (up
+to four), most relevant first: a view counts when one of its own blocks is changed or affected, when
+a risk concerns an edge drawn on it, or when it is the `detail` view of a changed block. A block
+that a view shows only as context does not make that view count.
+
+Before showing the diagrams, Phase Advisor checks them against the snapshot and warns, without
+dropping any risk, when:
+
+- the views were approved at different commits, or some views are approved and others not;
+- an SVG's `data-commit` differs from its view's `approved.commit`;
+- an SVG lacks a `data-block` for a block of its view, or has one for a block that is neither on the
+  view nor in its `contexts`;
+- a view's child page is missing.
+
+A change request that is done keeps the diagrams it was analysed with.
 
 ## Confluence layout
 

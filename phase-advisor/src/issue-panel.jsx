@@ -5,6 +5,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { events, invoke } from '@forge/bridge';
 import { EVENTS, nextFilter, rowsOfBlock } from './diagram-focus.js';
+import { viewOfRow } from './views.js';
 
 // @doppel:begin block=issue-panel req=R35,R43,R44,R45,R53 design=codegeist-phase-advisor/evidence/analysis
 
@@ -299,30 +300,69 @@ function RowGroups({ rows, selectedId, onOpen }) {
   });
 }
 
-function FilterLine({ filter, selectedId, blockName, openCount, onShowAll }) {
+function FilterLine({ filter, selectedId, blockName, openCount, inside = null, onShowAll, onView = () => {} }) {
   if (!filter && !selectedId) return null;
   return (
-    <Inline space="space.100" alignBlock="center">
+    <Inline space="space.100" alignBlock="center" shouldWrap>
       <Text size="small" color="color.text.subtle">
         {filter ? `Risks on ${blockName} (${openCount} open)` : 'The diagram shows one risk.'}
       </Text>
       <Button appearance="subtle" spacing="compact" onClick={onShowAll}>Show all</Button>
+      {filter && inside ? <Button appearance="subtle" spacing="compact" onClick={() => onView(inside.id)}>{`Open ${inside.title} ›`}</Button> : null}
     </Inline>
+  );
+}
+
+/** The view the panel shows: the chosen one, else the first. */
+export const currentView = (panel, viewId) => list(panel?.views).find((v) => v.id === viewId) ?? list(panel?.views)[0] ?? panel?.view ?? null;
+
+// @doppel:req R43 -- one button per touched view, with its open risks; shown when the change touches more than one view
+export function ViewSwitcher({ panel, viewId, onView = () => {} }) {
+  const views = list(panel?.views);
+  if (views.length < 2) return null;
+  const shown = currentView(panel, viewId);
+  return (
+    <Inline space="space.050" alignBlock="center" shouldWrap>
+      <Text size="small" color="color.text.subtle">{`${views.length} views touched:`}</Text>
+      {views.map((v) => (
+        <Button key={v.id} spacing="compact" appearance={v.id === shown?.id ? 'primary' : 'subtle'} onClick={() => onView(v.id)}>
+          {`${v.title}${v.open ? ` · ${v.open} open` : ''}`}
+        </Button>
+      ))}
+    </Inline>
+  );
+}
+
+// @doppel:req R43,R45 -- what the risks were checked against, and a warning when the diagrams do not match the approved architecture
+export function SnapshotLine({ panel }) {
+  const s = panel?.snapshot;
+  if (!s) return null;
+  return (
+    <Stack space="space.050">
+      {s.line ? <Text size="small" color="color.text.subtle">{s.line}</Text> : null}
+      {list(s.warnings).length ? (
+        <SectionMessage appearance="warning" title="The diagrams may not match the approved architecture">
+          {s.warnings.map((w, i) => <Text key={i}>{w}</Text>)}
+          <Text>The risks come from the architecture itself; the diagrams are only the picture.</Text>
+        </SectionMessage>
+      ) : null}
+    </Stack>
   );
 }
 
 // @doppel:req R43 -- full screen: the same Frame in a wide modal, with the open rows of the clicked block below it
 // A risk clicked in full screen shows its details under the diagram (no second modal), with Back to the list.
 export function FullScreen({
-  panel, rows, filter, selectedId, blockName, openRow = null, note = '', checked = [], busy = false, error = null,
-  onOpen, onBack, onNote, onCheck, onMark, onShowAll, onExit,
+  panel, rows, filter, selectedId, blockName, openRow = null, note = '', checked = [], busy = false, error = null, viewId = null, inside = null,
+  onOpen, onBack, onNote, onCheck, onMark, onShowAll, onExit, onView = () => {},
 }) {
   return (
     <ModalTransition>
       <Modal onClose={onExit} width="95%" label="Architecture diagram">
-        <ModalHeader><ModalTitle>{`Architecture · ${panel?.view?.title ?? ''}`}</ModalTitle></ModalHeader>
+        <ModalHeader><ModalTitle>{`Architecture · ${currentView(panel, viewId)?.title ?? ''}`}</ModalTitle></ModalHeader>
         <ModalBody>
           <Stack space="space.150">
+            <ViewSwitcher panel={panel} viewId={viewId} onView={onView} />
             <Frame resource={DIAGRAM_FRAME} />
             {openRow ? (
               <Stack space="space.100">
@@ -332,7 +372,7 @@ export function FullScreen({
               </Stack>
             ) : (
               <Stack space="space.150">
-                <FilterLine filter={filter} selectedId={selectedId} blockName={blockName} openCount={rows.length} onShowAll={onShowAll} />
+                <FilterLine filter={filter} selectedId={selectedId} blockName={blockName} openCount={rows.length} inside={inside} onShowAll={onShowAll} onView={onView} />
                 {filter ? <RowGroups rows={rows} selectedId={selectedId} onOpen={onOpen} /> : (
                   <Text size="small" color="color.text.subtle">Click a block to list its open risks.</Text>
                 )}
@@ -350,10 +390,10 @@ export function FullScreen({
 }
 
 export function PanelView({
-  panel, openId = null, selectedId = null, filter = null, showDone = false, expanded = false,
+  panel, openId = null, selectedId = null, filter = null, showDone = false, expanded = false, viewId = null,
   note = '', checked = [], busy = false, markError = null, form = null, formError = null,
   onOpen = () => {}, onClose = () => {}, onNote = () => {}, onCheck = () => {}, onMark = () => {}, onShowAll = () => {}, onToggleDone = () => {},
-  onExpand = () => {},
+  onExpand = () => {}, onView = () => {},
   onToggleBlock, onToggleKind, onDescription, onSave,
 }) {
   if (panel?.status === 'insufficient') {
@@ -374,12 +414,16 @@ export function PanelView({
   const doneRows = shown.filter((r) => r.state !== 'open');
   const blockName = filter ? (panel?.blockNames?.[filter] ?? filter) : null;
   const notRun = list(panel?.notRun);
+  const view = currentView(panel, viewId);
+  // a block with an inside view: "Open <view> ›" next to its filter
+  const inside = filter ? list(panel?.views).find((v) => v.detailOf === filter && v.id !== view?.id) ?? null : null;
   return (
     <Stack space="space.150">
       {ok ? <SummaryLine panel={panel} /> : null}
       {message}
-      {ok && panel.view ? (
-        !panel.view.image ? <Text>{`The view "${panel.view.title ?? panel.view.id}" has no diagram image.`}</Text>
+      {ok ? <ViewSwitcher panel={panel} viewId={view?.id} onView={onView} /> : null}
+      {ok && view ? (
+        !view.image ? <Text>{`The view "${view.title ?? view.id}" has no diagram image.`}</Text>
           // One Frame per module: while the diagram is in full screen, the panel shows a line instead.
           : expanded ? (
             <Inline space="space.100" alignBlock="center">
@@ -389,6 +433,7 @@ export function PanelView({
           ) : <Frame resource={DIAGRAM_FRAME} />
       ) : null}
       {ok ? <ApprovalLine panel={panel} /> : null}
+      {ok ? <SnapshotLine panel={panel} /> : null}
       {ok ? <HistoryBlock history={panel.history} /> : null}
       {list(panel?.unknownLabels).map((l, i) => (
         <SectionMessage key={i} appearance="warning"><Text>{`Label ${typeof l === 'string' ? l : (l.label ?? l.block ?? JSON.stringify(l))}: block not in the published architecture.`}</Text></SectionMessage>
@@ -396,7 +441,7 @@ export function PanelView({
       {ok && list(panel.impacted).length === 0 ? (
         <SectionMessage appearance="information"><Text>No block was matched. Add block:&lt;block id&gt; labels to the change request.</Text></SectionMessage>
       ) : null}
-      <FilterLine filter={filter} selectedId={selectedId} blockName={blockName} openCount={openRows.length} onShowAll={onShowAll} />
+      <FilterLine filter={filter} selectedId={selectedId} blockName={blockName} openCount={openRows.length} inside={inside} onShowAll={onShowAll} onView={onView} />
       <RowGroups rows={openRows} selectedId={selectedId} onOpen={onOpen} />
       {ok && rows.length > 0 && openRows.length === 0 ? <Text>{filter ? 'No open risk on this block.' : 'No open risk.'}</Text> : null}
       {doneRows.length ? (
@@ -414,14 +459,14 @@ export function PanelView({
           {`${notRun.length} check${notRun.length === 1 ? '' : 's'} not run: ${notRun.join(' ')}`}
         </Text>
       ) : null}
-      {ok && expanded && panel.view?.image ? (
+      {ok && expanded && view?.image ? (
         <FullScreen
           panel={panel} rows={openRows} filter={filter} selectedId={selectedId} blockName={blockName}
-          openRow={open} note={note} checked={checked} busy={busy} error={markError}
+          openRow={open} note={note} checked={checked} busy={busy} error={markError} viewId={view?.id} inside={inside} onView={onView}
           onOpen={onOpen} onBack={onClose} onNote={onNote} onCheck={onCheck} onMark={onMark} onShowAll={onShowAll} onExit={() => onExpand(false)}
         />
       ) : null}
-      {open && !(ok && expanded && panel.view?.image) ? (
+      {open && !(ok && expanded && view?.image) ? (
         <RowModal row={open} note={note} onNote={onNote} checked={checked} onCheck={onCheck} onMark={onMark} onClose={onClose} busy={busy} error={markError} />
       ) : null}
     </Stack>
@@ -429,10 +474,12 @@ export function PanelView({
 }
 
 /** What the diagram frame needs: the image, the direct blocks, the rows (ids, blocks, links, state) and the focus. */
-export function diagramPayload(panel, { selectedId = null, filter = null, expanded = false } = {}) {
+export function diagramPayload(panel, { selectedId = null, filter = null, expanded = false, viewId = null } = {}) {
+  const view = currentView(panel, viewId);
   return {
     issueKey: panel?.issueKey ?? null,
-    image: panel?.view?.image ?? null,
+    viewId: view?.id ?? null,
+    image: view?.image ?? null,
     direct: list(panel?.directBlocks),
     rows: list(panel?.rows).map((r) => ({ id: r.id, state: r.state, severity: r.severity, blocks: r.blocks, edges: r.edges })),
     selected: selectedId,
@@ -470,10 +517,13 @@ export const IssuePanel = () => {
   const [filter, setFilter] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const [showDone, setShowDone] = useState(false);
+  const [viewId, setViewId] = useState(null);
+  // Another view: the filter was a block of the old view, so it goes.
+  const showView = useCallback((id) => { setViewId(id); setFilter(null); }, []);
   // Leaving full screen closes details opened there, so they do not pop up again as a modal.
   const expandTo = useCallback((v) => { setExpanded(v); if (!v) setOpenId(null); }, []);
   const latest = useRef(null);
-  latest.current = diagramPayload(state.panel, { selectedId, filter, expanded });
+  latest.current = diagramPayload(state.panel, { selectedId, filter, expanded, viewId });
   const sendDiagram = useCallback(() => {
     if (latest.current?.image) events.emit(EVENTS.diagram, latest.current).catch(() => {});
   }, []);
@@ -490,7 +540,7 @@ export const IssuePanel = () => {
     ];
     return () => subs.forEach((s) => s.then((x) => x.unsubscribe()).catch(() => {}));
   }, [sendDiagram, expandTo]);
-  useEffect(() => { sendDiagram(); }, [state.panel, selectedId, filter, expanded, sendDiagram]);
+  useEffect(() => { sendDiagram(); }, [state.panel, selectedId, filter, expanded, viewId, sendDiagram]);
 
   const mark = async (row) => {
     setBusy(true);
@@ -542,7 +592,14 @@ export const IssuePanel = () => {
       note={note}
       busy={busy}
       markError={markError}
-      onOpen={(id) => { setSelectedId(id); setOpenId(id); setNote(''); setChecked([]); setMarkError(null); }}
+      viewId={viewId}
+      onView={showView}
+      onOpen={(id) => {
+        // the diagram moves to a view that draws the row's parts
+        const row = list(state.panel?.rows).find((r) => r.id === id);
+        if (row) setViewId((v) => viewOfRow(row, list(state.panel?.views), v ?? list(state.panel?.views)[0]?.id ?? null));
+        setSelectedId(id); setOpenId(id); setNote(''); setChecked([]); setMarkError(null);
+      }}
       onClose={() => setOpenId(null)}
       onShowAll={() => { setFilter(null); setSelectedId(null); }}
       onToggleDone={() => setShowDone((v) => !v)}

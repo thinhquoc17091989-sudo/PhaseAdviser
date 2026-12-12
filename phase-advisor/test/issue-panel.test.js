@@ -12,6 +12,7 @@ import { createSettingsStore } from '../src/settings.js';
 const fixture = (name) => readFileSync(new URL(`./fixtures/bike-share/${name}`, import.meta.url), 'utf8');
 const MODEL_TEXT = fixture('published-v1/model.json');
 const SVG_TEXT = fixture('published-v1/bike-share.svg');
+const RIDING_SVG = fixture('published-v1/bike-share/riding.svg');
 const CRS = JSON.parse(fixture('crs.json')).issues;
 
 const ok = (data) => ({ ok: true, status: 200, json: async () => data });
@@ -35,9 +36,12 @@ function stubClient({ pages = true } = {}) {
   const confluence = async (path) => {
     const p = decodeURIComponent(path);
     if (p.includes('/content/search')) return ok({ results: pages ? [{ id: '10', title: 'BIKE architecture', version: { number: 1 } }] : [] });
-    if (p.includes('/pages/10/children')) return ok({ results: [{ id: '11', title: 'bike-share', version: { number: 1 } }] });
+    if (p.includes('/pages/10/children')) {
+      return ok({ results: [{ id: '11', title: 'bike-share', version: { number: 1 } }, { id: '12', title: 'BIKE architecture · bike-share/riding', version: { number: 1 } }] });
+    }
     if (p.includes('/pages/10?')) return ok({ version: { number: 1 }, body: { storage: { value: code(MODEL_TEXT) } } });
     if (p.includes('/pages/11?')) return ok({ version: { number: 1 }, body: { storage: { value: code(SVG_TEXT) } } });
+    if (p.includes('/pages/12?')) return ok({ version: { number: 1 }, body: { storage: { value: code(RIDING_SVG) } } });
     return fail(404);
   };
   return { jira, confluence };
@@ -398,6 +402,64 @@ test('the insufficient form disables Save with nothing picked and passes toggles
   find(tree, 'Checkbox')[0].props.onChange();
   find(tree, 'Checkbox').find((c) => c.props.label === 'UI').props.onChange();
   assert.deepEqual(calls, [['block', 'billing'], ['kind', 'UI']]);
+});
+
+// ---------------------------------------------------------------- views of the snapshot
+
+// @doppel:req R35,R43 -- every touched view gets its diagram; the risks come from the whole snapshot
+test('BIKE-1 shows the overview and the Riding view, each with its own diagram and open risks', async () => {
+  const { resolvers } = setup();
+  const { panel } = await resolvers.getPanel(req('BIKE-1'));
+  assert.deepEqual(panel.views.map((v) => v.id), ['bike-share', 'bike-share/riding']);
+  assert.deepEqual(panel.views.map((v) => v.title), ['Overview', 'Riding']);
+  for (const v of panel.views) assert.match(v.image, /^data:image\/svg\+xml;base64,/);
+  assert.notEqual(panel.views[0].image, panel.views[1].image);
+  assert.equal(panel.view.id, 'bike-share');
+  assert.ok(panel.views[0].open > 0);
+  assert.equal(panel.views[1].detailOf, 'riding');
+  assert.equal(panel.snapshot.line, 'Risks checked against the whole approved architecture (2 views, 13 parts).');
+  assert.deepEqual(panel.snapshot.warnings, []);
+  assert.match(panel.freshness, /^Architecture approved 3 Dec 2026 by Thinh Lam · commit 022b69b/);
+});
+
+// @doppel:req R43 -- the switcher shows one button per view; the payload carries the chosen view's image
+test('the view switcher picks the diagram the frame shows', async () => {
+  const { PanelView, diagramPayload } = await loadPanelModule();
+  const { resolvers } = setup();
+  const { panel } = await resolvers.getPanel(req('BIKE-1'));
+  const picked = [];
+  const tree = expand(PanelView({ panel, onView: (id) => picked.push(id) }));
+  const buttons = find(tree, 'Button').filter((b) => /^(Overview|Riding)/.test(textOf(b.children)));
+  assert.equal(buttons.length, 2);
+  assert.equal(buttons[0].props.appearance, 'primary');
+  assert.match(textOf(tree), /2 views touched/);
+  assert.match(textOf(tree), /Risks checked against the whole approved architecture/);
+  buttons[1].props.onClick();
+  assert.deepEqual(picked, ['bike-share/riding']);
+  assert.equal(diagramPayload(panel, {}).image, panel.views[0].image);
+  const riding = diagramPayload(panel, { viewId: 'bike-share/riding' });
+  assert.equal(riding.viewId, 'bike-share/riding');
+  assert.equal(riding.image, panel.views[1].image);
+  // the Riding part on the overview offers its inside view
+  const opened = [];
+  const filtered = expand(PanelView({ panel, filter: 'riding', onView: (id) => opened.push(id) }));
+  find(filtered, 'Button').find((b) => textOf(b.children) === 'Open Riding ›').props.onClick();
+  assert.deepEqual(opened, ['bike-share/riding']);
+  // one view: no switcher
+  const single = { ...panel, views: [panel.views[0]] };
+  assert.doesNotMatch(textOf(expand(PanelView({ panel: single }))), /views touched/);
+});
+
+// @doppel:req R45 -- a diagram that does not match the approved architecture gives a warning; the risks stay
+test('a snapshot warning is shown above the risks', async () => {
+  const { PanelView } = await loadPanelModule();
+  const { resolvers } = setup();
+  const { panel } = await resolvers.getPanel(req('BIKE-1'));
+  const warned = { ...panel, snapshot: { ...panel.snapshot, warnings: ['The diagram of Riding was not found.'] } };
+  const sections = find(expand(PanelView({ panel: warned })), 'SectionMessage');
+  const w = sections.find((s) => s.props.title === 'The diagrams may not match the approved architecture');
+  assert.ok(w);
+  assert.match(textOf(w.children), /The diagram of Riding was not found/);
 });
 
 // @doppel:end block=issue-panel

@@ -52,6 +52,8 @@ export function frozenHistory(stored) {
   const commit = stored?.approved?.commit ?? null;
   const parts = [`analysed against v${version ?? '?'}`];
   if (commit) parts.push(`commit ${shortCommit(commit)}`);
+  const kept = Array.isArray(stored?.views) ? stored.views.filter((v) => v?.svg).length : 0;
+  if (kept) parts.push(`${kept} diagram${kept === 1 ? '' : 's'} as they were`);
   return {
     frozen: true,
     line: parts.join(', '),

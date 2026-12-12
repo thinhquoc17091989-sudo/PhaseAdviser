@@ -10,6 +10,7 @@ import { createReviewState } from './review-state.js';
 import { createSettingsStore } from './settings.js';
 import { buildRecord, decideHistory, isFrozen } from './analysis-history.js';
 import { approvalLine, buildRows, notRunLines, summarise } from './panel-rows.js';
+import { blocksOfView, checkSnapshot, touchedViews, viewTitle } from './views.js';
 
 // @doppel:begin block=context-actions req=R1,R2,R3,R4,R5,R6,R8,R13,R20,R35,R45,R47,R54 design=codegeist-phase-advisor/evidence
 
@@ -404,6 +405,42 @@ const inputHashOf = (cr, model) => createHash('sha256')
  * when there is nothing to analyse; those are not stored and report no risk.
  * The first analysis records the model page version; later analyses keep it as `firstModel`.
  */
+/** At most this many diagrams are read and kept per change request. */
+export const MAX_VIEWS = 4;
+
+/**
+ * The diagrams to show: every view the change touches (the first view when none does), each with its SVG
+ * recoloured by the risks, and the snapshot check of those SVGs against the model.
+ *   -> { views: [{ id, title, parent, blocks, own, direct, affected, inside, pageId, version, svg }], snapshot }
+ */
+async function readTouchedViews(reader, projectKey, current, { direct, indirect, risks, handled }) {
+  const model = current.model;
+  let shown = touchedViews(model, { direct, indirect, risks });
+  if (shown.length === 0 && model.views?.length) {
+    const v = model.views[0];
+    const { own, all } = blocksOfView(model, v.id);
+    shown = [{ id: v.id, title: v.title ?? v.id, parent: v.parent ?? null, blocks: all, own, direct: [], affected: [], inside: [] }];
+  }
+  const views = [];
+  for (const v of shown.slice(0, MAX_VIEWS)) {
+    const def = (model.views ?? []).find((x) => x.id === v.id);
+    let page = null;
+    try { page = await reader.readViewSvg(projectKey, def); } catch { page = null; }
+    views.push({
+      ...v, pageId: page?.pageId ?? null, version: page?.version ?? null, raw: page?.svg ?? null,
+      svg: page ? overlayDiagram({ svg: page.svg, risks, handled }) : null,
+    });
+  }
+  const snapshot = {
+    ...checkSnapshot(model, views.map((v) => ({ viewId: v.id, svg: v.raw, pageId: v.pageId, version: v.version }))),
+    modelPage: { pageId: current.pageId, version: current.version },
+    viewCount: (model.views ?? []).length,
+    blockCount: (model.blocks ?? []).length,
+    ...(shown.length > MAX_VIEWS ? { moreViews: shown.length - MAX_VIEWS } : {}),
+  };
+  return { views: views.map(({ raw, ...v }) => v), snapshot };
+}
+
 export async function analyzeChangeRequest(issueKey, deps = {}) {
   const { client, llm, reasonerEnabled = false } = deps;
   const reviewState = deps.reviewState ?? createReviewState();
@@ -499,15 +536,10 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
 
   // @doppel:req R35 -- the stored analysis carries page id, version, approval, impacted blocks and the recoloured view SVG
   const impactedIds = [...new Set([...impact.direct, ...impact.indirect].map((d) => d.id))];
-  const viewId = (current.model.blocks ?? []).find((b) => b.id === impact.direct[0]?.id)?.view ?? current.model.views?.[0]?.id ?? null;
-  const viewDef = (current.model.views ?? []).find((v) => v.id === viewId) ?? null;
-  let svg = null;
-  if (viewDef) {
-    try {
-      const page = await reader.readViewSvg(cr.projectKey, viewDef);
-      if (page) svg = overlayDiagram({ svg: page.svg, risks, handled: [] });
-    } catch { svg = null; }
-  }
+  // @doppel:req R35,R45 -- the risks come from the whole approved snapshot; the diagrams of every view the change touches are kept
+  const { views, snapshot } = await readTouchedViews(reader, cr.projectKey, current, {
+    direct: impact.direct.map((d) => d.id), indirect: impact.indirect.map((d) => d.id), risks, handled: [],
+  });
 
   const analysis = {
     status: 'ok',
@@ -517,11 +549,12 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
     modelPageVersion: current.version,
     approved: current.approved,
     blocks: impactedIds,
-    svg,
+    views,
+    snapshot,
     analysedAt: now(),
     inputHash: inputHashOf({ ...cr, description: fullText }, current),
     notRead: cr.notRead,
-    model: { pageId: current.pageId, version: current.version, viewId: current.model.views?.[0]?.id ?? null, ...(current.model.approved ? { approved: current.model.approved } : {}) },
+    model: { pageId: current.pageId, version: current.version, viewId: views[0]?.id ?? current.model.views?.[0]?.id ?? null, ...(current.model.approved ? { approved: current.model.approved } : {}) },
     firstModel: firstRef,
     impacted: [
       ...impact.direct.map((d) => ({ block: d.id, how: 'direct', via: d.via[0]?.kind ?? null, evidence: d.via })),
@@ -550,6 +583,20 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 function freshnessLine(model, viewId) {
   const view = (model?.views ?? []).find((v) => v.id === viewId);
   return approvalLine(view?.approved ?? model?.approved ?? null) ?? 'The published architecture does not say when it was approved.';
+}
+
+// @doppel:req R43,R45 -- one line on what the risks were checked against, and the snapshot warnings
+function snapshotLine(snapshot) {
+  if (!snapshot) return null;
+  const parts = [];
+  if (snapshot.viewCount) parts.push(plural(snapshot.viewCount, 'view', 'views'));
+  if (snapshot.blockCount) parts.push(plural(snapshot.blockCount, 'part', 'parts'));
+  return {
+    line: `Risks checked against the whole approved architecture${parts.length ? ` (${parts.join(', ')})` : ''}.`,
+    consistent: snapshot.consistent !== false,
+    warnings: Array.isArray(snapshot.warnings) ? snapshot.warnings : [],
+    more: snapshot.moreViews ?? 0,
+  };
 }
 
 let ruleTitleCache = null;
@@ -622,17 +669,22 @@ export async function buildPanel(analysis, deps = {}) {
   };
   const colours = colourBlocks(model, analysis.risks, impact, new Set(marks.keys()));
 
-  const direct = analysis.impacted.find((i) => i.how === 'direct');
-  const viewId = (model.blocks ?? []).find((b) => b.id === direct?.block)?.view ?? analysis.model?.viewId ?? model.views?.[0]?.id ?? null;
-  const viewDef = (model.views ?? []).find((v) => v.id === viewId) ?? null;
-  // @doppel:req R45 -- a frozen issue shows the stored SVG unchanged
-  let image = null;
-  if (frozen) image = analysis.svg ?? null;
-  else if (viewDef) {
-    try {
-      const page = await reader.readViewSvg(analysis.projectKey, viewDef);
-      if (page) image = overlayDiagram({ svg: page.svg, risks: analysis.risks, handled: [...marks.keys()] });
-    } catch { image = null; }
+  const directIds = analysis.impacted.filter((i) => i.how === 'direct').map((i) => i.block);
+  const indirectIds = analysis.impacted.filter((i) => i.how === 'indirect').map((i) => i.block);
+  // @doppel:req R45 -- a frozen issue shows the stored diagrams unchanged; an older record kept one SVG
+  let shownViews;
+  let snapshot;
+  if (frozen) {
+    shownViews = Array.isArray(analysis.views) ? analysis.views
+      : [{ ...(touchedViews(model, { direct: directIds })[0] ?? { id: analysis.model?.viewId ?? null, title: analysis.model?.viewId ?? '' }), svg: analysis.svg ?? null }];
+    snapshot = analysis.snapshot ?? null;
+  } else if (current) {
+    ({ views: shownViews, snapshot } = await readTouchedViews(reader, analysis.projectKey, current, {
+      direct: directIds, indirect: indirectIds, risks: analysis.risks, handled: [...marks.keys()],
+    }));
+  } else {
+    shownViews = [];
+    snapshot = null;
   }
 
   const headline = headlineOf(analysis, risks);
@@ -646,10 +698,24 @@ export async function buildPanel(analysis, deps = {}) {
   }
 
   // @doppel:req R43 -- the panel reads rows: the risks of one rule merged, with a concrete sentence, high first
-  const directIds = analysis.impacted.filter((i) => i.how === 'direct').map((i) => i.block);
-  const indirectIds = analysis.impacted.filter((i) => i.how === 'indirect').map((i) => i.block);
   const rows = buildRows(risks, { model, direct: directIds, ruleTitles: ruleTitles() });
 
+  const openRows = rows.filter((r) => r.state === 'open');
+  const panelViews = shownViews.map((v) => {
+    const own = Array.isArray(v.own) ? v.own : [];
+    return {
+      id: v.id,
+      title: viewTitle(v),
+      image: v.svg ?? null,
+      blocks: Array.isArray(v.blocks) ? v.blocks : own,
+      direct: Array.isArray(v.direct) ? v.direct : [],
+      // the inside view of a part: clicking that part on its parent view offers this view
+      detailOf: (model.blocks ?? []).find((b) => b.detail === v.id)?.id ?? null,
+      open: openRows.filter((r) => r.blocks.some((b) => own.includes(b))).length,
+      pageId: v.pageId ?? null,
+      version: v.version ?? null,
+    };
+  });
   return {
     status: 'ok',
     issueKey: analysis.issueKey,
@@ -662,8 +728,11 @@ export async function buildPanel(analysis, deps = {}) {
     history: history
       ? { frozen, line: history.line, notice: history.notice, historyUrl: history.historyUrl, commitUrl: history.commitUrl }
       : { frozen: false, line: null, notice: null, historyUrl: null, commitUrl: null },
-    view: viewDef ? { id: viewDef.id, title: viewDef.title ?? viewDef.id, image } : null,
-    freshness: freshnessLine(model, viewId),
+    // @doppel:req R43 -- one diagram per touched view, most relevant first; `view` is the first
+    views: panelViews,
+    view: panelViews[0] ?? null,
+    snapshot: snapshotLine(snapshot),
+    freshness: snapshot?.commit ? (approvalLine(snapshot) ?? freshnessLine(model, panelViews[0]?.id)) : freshnessLine(model, panelViews[0]?.id),
     impacted: analysis.impacted.map((i) => ({ block: i.block, name: names.get(i.block) ?? i.block, how: i.how, via: i.via })),
     unknownLabels: analysis.unknownLabels ?? [],
     risks,
