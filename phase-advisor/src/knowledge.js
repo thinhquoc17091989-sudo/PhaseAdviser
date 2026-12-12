@@ -138,6 +138,15 @@ export function createKnowledgeStore({ kvs } = {}) {
   };
 }
 
+// @doppel:req R43 -- the repository: the one set on the settings page, else the one the architecture names (Doppelgeist writes its git remote)
+/** `{ url, from: 'settings' | 'architecture' | null }`; only github.com, gitlab.com and bitbucket.org addresses count. */
+export function repoOf(knowledge, model) {
+  const set = normaliseRepoUrl(knowledge?.code?.repoUrl);
+  if (set) return { url: set, from: 'settings' };
+  const named = normaliseRepoUrl(model?.repository);
+  return named ? { url: named, from: 'architecture' } : { url: null, from: null };
+}
+
 // @doppel:req R43 -- a file of the architecture, opened in the repository at the approved commit
 /** A link to a file at a commit, or null without a repository or commit. */
 export function repoFileLink(repoUrl, commit, path) {
@@ -281,16 +290,18 @@ export async function checkSources(projectKey, { client, readModel, knowledge = 
   const codeParts = model ? arr(model.blocks).filter((b) => arr(b.code).length > 0) : [];
   const files = codeParts.flatMap((b) => arr(b.code)).length;
   const firstFile = codeParts[0]?.code?.[0] ?? null;
+  const repo = repoOf(k, model);
   out.code = {
-    connected: Boolean(k.code.repoUrl),
-    repoUrl: k.code.repoUrl || null,
+    connected: Boolean(repo.url),
+    repoUrl: repo.url,
+    repoFrom: repo.from,
     commit: approved?.commit ?? null,
-    commitLink: repoCommitLink(k.code.repoUrl, approved?.commit),
+    commitLink: repoCommitLink(repo.url, approved?.commit),
     partsWithCode: codeParts.length,
     files,
-    example: firstFile ? { file: firstFile, link: repoFileLink(k.code.repoUrl, approved?.commit, firstFile) } : null,
+    example: firstFile ? { file: firstFile, link: repoFileLink(repo.url, approved?.commit, firstFile) } : null,
   };
-  if (!k.code.repoUrl) out.code.note = 'Add the repository link so files open at the approved commit.';
+  if (!repo.url) out.code.note = 'Add the repository link so files open at the approved commit, or publish the architecture again from Doppelgeist: it names the repository.';
   else if (!approved?.commit) out.code.note = 'The published architecture names no approved commit, so files cannot be opened at it.';
   try {
     // Jira's development information: issues of this project with linked commits or pull requests

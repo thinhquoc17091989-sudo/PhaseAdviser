@@ -280,6 +280,7 @@ export function validateModel(model) {
   if (!isObj(model)) return 'model must be a JSON object';
   if (model.schemaVersion !== 1) return 'schemaVersion must be 1';
   if (model.project !== undefined && !isStr(model.project)) return 'project must be a string';
+  if (model.repository !== undefined && !isStr(model.repository)) return 'repository must be a string';
   for (const key of ['views', 'blocks', 'edges']) {
     if (!Array.isArray(model[key])) return `${key} must be an array`;
   }

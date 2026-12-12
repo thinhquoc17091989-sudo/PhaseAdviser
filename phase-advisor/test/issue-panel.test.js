@@ -116,7 +116,7 @@ test('markHandled rejects an unknown risk, a missing user and an oversized note'
 async function loadPanelModule() {
   const stubs = {
     '@forge/react': `
-      ${['Box', 'Button', 'Checkbox', 'DynamicTable', 'Frame', 'Heading', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Pressable', 'SectionMessage', 'Select', 'Stack', 'Text', 'TextArea'].map((n) => `export const ${n} = '${n}';`).join('\n')}
+      ${['Box', 'Button', 'Checkbox', 'DynamicTable', 'Frame', 'Heading', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Pressable', 'SectionMessage', 'Select', 'Stack', 'Text', 'TextArea', 'Tooltip'].map((n) => `export const ${n} = '${n}';`).join('\n')}
       export const xcss = (s) => s;
       export default { render() {} };`,
     '@forge/bridge': `export const invoke = async () => ({});
@@ -530,6 +530,7 @@ test('BIKE-1 shows the overview and the Riding view, each with its own diagram a
   assert.ok(panel.views[0].open > 0);
   assert.equal(panel.views[1].detailOf, 'riding');
   assert.equal(panel.snapshot.line, 'Risks checked against the whole approved architecture (2 views, 13 parts).');
+  assert.equal(panel.snapshot.checked, 'Checked against 2 views, 13 parts');
   assert.deepEqual(panel.snapshot.warnings, []);
   assert.match(panel.freshness, /^Architecture approved 3 Dec 2026 by Thinh Lam · commit 022b69b/);
 });
@@ -545,7 +546,8 @@ test('the view switcher picks the diagram the frame shows', async () => {
   assert.equal(buttons.length, 2);
   assert.equal(buttons[0].props.appearance, 'primary');
   assert.match(textOf(tree), /2 views touched/);
-  assert.match(textOf(tree), /Risks checked against the whole approved architecture/);
+  assert.match(textOf(tree), /Checked against 2 views, 13 parts/);
+  assert.doesNotMatch(textOf(tree), /Risks checked against the whole approved architecture/, 'the short line replaces the long one');
   buttons[1].props.onClick();
   assert.deepEqual(picked, ['bike-share/riding']);
   assert.equal(diagramPayload(panel, {}).image, panel.views[0].image);
@@ -606,10 +608,21 @@ test('the risk details offer Ask Phase Advisor, which opens the agent with the r
   const withSources = expand(PanelView({ panel, onAsk: () => {}, onSources: () => opened.push('settings') }));
   find(withSources, 'Button').find((b) => textOf(b.children) === 'Sources').props.onClick();
   assert.deepEqual(opened, ['settings']);
+  // what the expert uses shows on hover over Sources, not as a line; only a missing repository gets a line
+  const [tip] = find(withSources, 'Tooltip');
+  assert.ok(tip.props.content.includes('Uses Architecture: Confluence (approved page) · Lessons learnt: Confluence (all spaces), Jira · Code: no repository set, Jira development information'), tip.props.content);
+  assert.match(tip.props.content, /Teamwork Graph: not connected. Click to change them.$/);
   const line = textOf(withSources);
-  assert.ok(line.includes('Uses Architecture: Confluence (approved page) · Lessons learnt: Confluence (all spaces), Jira · Code: no repository set, Jira development information'), line);
-  assert.ok(line.includes('Teamwork Graph: not connected. Set in Project settings › Apps › Phase Advisor.'));
-  assert.doesNotMatch(line, /Explains any risk in plain words/);
+  assert.doesNotMatch(line, /Uses Architecture/);
+  assert.match(line, /No repository set, so code lines cannot be opened. Add it under Sources./);
+  // the Ask button of a risk sits in the modal's footer, with Close and Mark handled
+  const footer = find(expand(PanelView({ panel, openId: row.id, onAsk: () => {} })), 'ModalFooter')[0];
+  assert.deepEqual(find(footer.children, 'Button').map((b) => textOf(b.children)), ['Ask Phase Advisor about this risk', 'Close', 'Mark handled']);
+  // an architecture newer than the last check: a small "updated from v2" instead of a box
+  const updated = expand(PanelView({ panel: { ...panel, history: { ...panel.history, notice: 'Architecture updated since last analysis (v2 -> v3)', update: { from: 2, to: 3 } } } }));
+  assert.match(textOf(updated), /Checked against .* of v3/);
+  assert.ok(find(updated, 'Lozenge').some((l) => textOf(l.children) === 'updated from v2'));
+  assert.ok(!find(updated, 'SectionMessage').some((m) => /updated since last analysis/.test(textOf(m.children))));
   // a selected risk: the filter line names it
   const selected = textOf(expand(PanelView({ panel, selectedId: row.id })));
   assert.ok(selected.includes('The diagram highlights the parts of the risk you opened: "'), selected);

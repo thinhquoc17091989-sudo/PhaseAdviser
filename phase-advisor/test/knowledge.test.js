@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   checkSources, createKnowledgeStore, describeSources, DEFAULT_KNOWLEDGE, knowledgeFrom, LESSON_LABELS, lessonIssuesJql,
-  lessonPagesCql, listSpaces, normaliseRepoUrl, repoCommitLink, repoFileLink, validateKnowledge,
+  lessonPagesCql, listSpaces, normaliseRepoUrl, repoCommitLink, repoFileLink, repoOf, validateKnowledge,
 } from '../src/knowledge.js';
 import { buildKnowledgeCql } from '../src/query.js';
+import { sourceSummary } from '../src/knowledge-cards.js';
+import { validateModel } from '../src/model-reader.js';
 import { createSettingsResolvers } from '../src/settings-resolvers.js';
 import { createSettingsStore } from '../src/settings.js';
 
@@ -140,6 +142,28 @@ test('checkSources says what is missing and never throws', async () => {
   assert.match(cards[2].lines.join(' '), /No repository set/);
   const broken = await checkSources('BIKE', { client, readModel: async () => { throw new Error('read parent page failed (status 500)'); } });
   assert.equal(describeSources(broken)[0].state, 'error');
+});
+
+// @doppel:req R43 -- the repository: the setting first, else the one the architecture names; nothing to set for a project Doppelgeist publishes
+test('the repository comes from the settings, else from the architecture', async () => {
+  const named = { ...MODEL, repository: 'https://github.com/team/bike-share' };
+  assert.equal(validateModel(named), null);
+  assert.match(validateModel({ ...MODEL, repository: 42 }), /repository must be a string/);
+  assert.deepEqual(repoOf({ code: { repoUrl: 'https://gitlab.com/g/r' } }, named), { url: 'https://gitlab.com/g/r', from: 'settings' });
+  assert.deepEqual(repoOf({ code: { repoUrl: '' } }, named), { url: 'https://github.com/team/bike-share', from: 'architecture' });
+  assert.deepEqual(repoOf(null, { repository: 'https://evil.example/a/b' }), { url: null, from: null });
+  assert.deepEqual(repoOf(null, null), { url: null, from: null });
+  // the check and its card
+  const { client } = site();
+  const s = await checkSources('BIKE', { client, readModel: async () => ({ pageId: '10', version: 4, title: 'BIKE architecture', model: named, approved: { commit: COMMIT } }) });
+  assert.equal(s.code.connected, true);
+  assert.equal(s.code.repoFrom, 'architecture');
+  assert.match(s.code.example.link, new RegExp(`^https://github.com/team/bike-share/blob/${COMMIT}/`));
+  assert.ok(describeSources(s)[2].lines[0].startsWith('Repository https://github.com/team/bike-share, named by the architecture'));
+  // the panel's summary
+  const code = (k, o) => sourceSummary(k, o).find((x) => x.source === 'Code');
+  assert.deepEqual(code({}, { repoUrl: 'https://github.com/team/bike-share' }), { source: 'Code', from: 'GitHub bike-share, Jira development information', on: true });
+  assert.equal(code({}, {}).on, false);
 });
 
 test('listSpaces lists each space once', async () => {

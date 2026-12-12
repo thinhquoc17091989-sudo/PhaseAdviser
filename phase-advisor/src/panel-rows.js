@@ -172,6 +172,30 @@ const SENTENCES = {
   },
   'INT-1': (risks, { name, stage }) => {
     const pairs = exchanges(risks.flatMap((r) => arr(r.edges)));
+    // @doppel:req R43 -- many calls: lead with the ones the CR names or that changed; else ask which ones change
+    if (pairs.length > FEW_CALLS) {
+      const { named, rest } = splitCalls(pairs, risks, name);
+      const calls = (ps) => some(ps.map((p) => `${name(p.a)} with ${name(p.b)}`), 2);
+      const parts = uniq(pairs.flatMap((p) => [p.a, p.b])).length;
+      if (named.length) {
+        return {
+          title: {
+            build: `Update both sides of the calls this CR changes: ${calls(named)}`,
+            verify: `Test both sides of the calls this CR changes together: ${calls(named)}`,
+            release: `Release both sides of the calls this CR changes together: ${calls(named)}`,
+          }[stage],
+          detail: `${exchangeDetail(named.slice(0, 2), name)}${rest.length ? ` · ${plural(rest.length, 'other call', 'other calls')} between these parts: only if they change too` : ''}`,
+        };
+      }
+      return {
+        title: {
+          build: `Say in the CR which of the ${pairs.length} calls between its ${parts} parts change, then update both sides of each`,
+          verify: `Test both sides of each call this CR changed together: the CR names none of the ${pairs.length} calls between its parts`,
+          release: `Release both sides of each call this CR changed together: the CR names none of the ${pairs.length} calls between its parts`,
+        }[stage],
+        detail: `The CR touches ${parts} parts with ${pairs.length} calls between them and names none. For example ${exchangeDetail(pairs.slice(0, 1), name)}`,
+      };
+    }
     const hub = hubOf(pairs);
     // "HTTP API" with "Maintenance and Technician page"; without a common part, each pair on its own
     const [one, others] = hub
@@ -302,6 +326,23 @@ function mention(risks, names) {
 const changedSince = (risks, a, b) => risks.flatMap((r) => arr(r.facts))
   .some((f) => /^What .+ sends .+ was ".*" at the first analysis/.test(f.text ?? '') && f.text.includes(a) && f.text.includes(b));
 
+// Up to this many calls a risk names them all; above, it leads with the calls the CR names or that changed.
+const FEW_CALLS = 3;
+const MAX_CALL_ROWS = 6;
+
+/** The calls the CR names or that changed since the first analysis (`named`), and the rest; each with its "In the CR" cell. */
+function splitCalls(pairs, risks, name) {
+  const named = [];
+  const rest = [];
+  for (const p of pairs) {
+    const m = mention(risks, [name(p.a), name(p.b)]);
+    const changed = m === 'no' && changedSince(risks, name(p.a), name(p.b));
+    const inCr = changed ? 'changed since the first analysis' : m;
+    (m !== 'no' || changed ? named : rest).push({ ...p, inCr });
+  }
+  return { named, rest };
+}
+
 const reqTable = (ids, risks, reqText, { mentioned }) => ({
   columns: ['Requirement', 'What it says', 'In the CR'],
   rows: ids.map((id) => [id, reqText(id) ?? '', mentioned ? mention(risks, [id]) : 'no']),
@@ -346,6 +387,32 @@ const DETAILS = {
   },
   'INT-1': (risks, { name }) => {
     const pairs = exchanges(risks.flatMap((r) => arr(r.edges)));
+    // @doppel:req R43 -- many calls: checks for the named ones only, one check to name the rest; the table named first, cut short
+    if (pairs.length > FEW_CALLS) {
+      const { named, rest } = splitCalls(pairs, risks, name);
+      const shown = [...named, ...rest].slice(0, MAX_CALL_ROWS);
+      const left = named.length + rest.length - shown.length;
+      const example = rest[0] ?? named[0];
+      return {
+        checks: [
+          ...named.slice(0, FEW_CALLS).flatMap((p) => [
+            `${name(p.a)} and ${name(p.b)} are both updated for ${p.messages.length ? quoted(p.messages) : 'the new messages'}`,
+            `A test runs ${name(p.a)} with ${name(p.b)}, not each on its own`,
+          ]),
+          ...(rest.length ? [
+            `The CR says which of the ${named.length ? 'other ' : ''}${rest.length} calls change, if any (for example ${name(example.a)} with ${name(example.b)}${example.messages.length ? `: ${quoted(example.messages)}` : ''})`,
+            'Each call that changes has a test that runs both sides together',
+          ] : []),
+        ],
+        evidence: {
+          columns: ['Between', 'What they exchange', 'In the CR'],
+          rows: [
+            ...shown.map((p) => [`${name(p.a)} and ${name(p.b)}`, quoted(p.messages), p.inCr]),
+            ...(left > 0 ? [[`and ${plural(left, 'more call', 'more calls')}`, 'ask Phase Advisor for all of them', '']] : []),
+          ],
+        },
+      };
+    }
     return {
       checks: pairs.flatMap((p) => [
         `${name(p.a)} and ${name(p.b)} are both updated for ${p.messages.length ? quoted(p.messages) : 'the new messages'}`,

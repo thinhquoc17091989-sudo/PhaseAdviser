@@ -55,7 +55,7 @@ export function describeSources(s = {}) {
     title: 'Code',
     state: c.connected ? 'connected' : 'missing',
     lines: [
-      c.repoUrl ? `Repository ${c.repoUrl}.` : 'No repository set.',
+      c.repoUrl ? `Repository ${c.repoUrl}${c.repoFrom === 'architecture' ? ', named by the architecture (set one here to use another)' : ''}.` : 'No repository set.',
       `${plural(c.files ?? 0, 'file', 'files')} mapped to ${plural(c.partsWithCode ?? 0, 'part', 'parts')} in the architecture.`,
       ...(c.issuesWithCode !== undefined ? [`${plural(c.issuesWithCode, 'issue', 'issues')} of this project with linked commits or pull requests in Jira.`] : []),
       ...(c.issuesWithCodeError ? [`Jira development information: ${c.issuesWithCodeError}`] : []),
@@ -85,19 +85,22 @@ export function describeSources(s = {}) {
 }
 
 // @doppel:req R43 -- one line for the panel: which sources the expert uses and where they come from (the settings, not a live check)
-/** `knowledge` is the stored settings ({ lessons, knowledge, code }); `teamworkGraph` whether the graph is connected. */
-export function sourceSummary(knowledge = {}, { teamworkGraph = false } = {}) {
+/**
+ * `knowledge` is the stored settings ({ lessons, knowledge, code }); `teamworkGraph` whether the graph is connected;
+ * `repoUrl` the repository in use when the settings name none (the one the architecture names).
+ */
+export function sourceSummary(knowledge = {}, { teamworkGraph = false, repoUrl = null } = {}) {
   const spaces = (xs) => (arr(xs).length ? `spaces ${arr(xs).join(', ')}` : 'all spaces');
-  const repo = String(knowledge?.code?.repoUrl ?? '');
+  const repo = String(knowledge?.code?.repoUrl || repoUrl || '');
   const HOSTS = { 'github.com': 'GitHub', 'gitlab.com': 'GitLab', 'bitbucket.org': 'Bitbucket' };
   const m = /^https:\/\/([^/]+)\/(.+)$/.exec(repo);
   const repoName = m ? `${HOSTS[m[1]] ?? m[1]} ${m[2].split('/').pop()}` : '';
   return [
-    { source: 'Architecture', from: 'Confluence (approved page)' },
-    { source: 'Lessons learnt', from: `Confluence (${spaces(knowledge?.lessons?.spaces)})${knowledge?.lessons?.jira === false ? '' : ', Jira'}` },
-    { source: 'Code', from: `${repoName ? `${repoName}, ` : 'no repository set, '}Jira development information` },
-    { source: 'Other knowledge', from: `Confluence (${spaces(knowledge?.knowledge?.spaces)})` },
-    { source: 'Teamwork Graph', from: teamworkGraph ? 'connected' : 'not connected' },
+    { source: 'Architecture', from: 'Confluence (approved page)', on: true },
+    { source: 'Lessons learnt', from: `Confluence (${spaces(knowledge?.lessons?.spaces)})${knowledge?.lessons?.jira === false ? '' : ', Jira'}`, on: true },
+    { source: 'Code', from: `${repoName ? `${repoName}, ` : 'no repository set, '}Jira development information`, on: Boolean(repoName) },
+    { source: 'Other knowledge', from: `Confluence (${spaces(knowledge?.knowledge?.spaces)})`, on: true },
+    { source: 'Teamwork Graph', from: teamworkGraph ? 'connected' : 'not connected', on: teamworkGraph === true },
   ];
 }
 

@@ -8,7 +8,7 @@ import { overlayDiagram } from './diagram-overlay.js';
 import { reasonRisks } from './risk-reasoner.js';
 import { createReviewState } from './review-state.js';
 import { createSettingsStore } from './settings.js';
-import { createKnowledgeStore, repoFileLink } from './knowledge.js';
+import { createKnowledgeStore, repoFileLink, repoOf } from './knowledge.js';
 import { codePlaces } from './code-places.js';
 import { codeFacts, readDevSummary } from './dev-info.js';
 import { sourceSummary } from './knowledge-cards.js';
@@ -623,6 +623,8 @@ function snapshotLine(snapshot) {
   if (snapshot.blockCount) parts.push(plural(snapshot.blockCount, 'part', 'parts'));
   return {
     line: `Risks checked against the whole approved architecture${parts.length ? ` (${parts.join(', ')})` : ''}.`,
+    // the short form for the line under the diagram
+    checked: parts.length ? `Checked against ${parts.join(', ')}` : 'Checked against the whole approved architecture',
     consistent: snapshot.consistent !== false,
     warnings: Array.isArray(snapshot.warnings) ? snapshot.warnings : [],
     more: snapshot.moreViews ?? 0,
@@ -732,7 +734,8 @@ export async function buildPanel(analysis, deps = {}) {
   // @doppel:req R43 -- the files of a row open in the repository at the approved commit, when the project names its repository
   const knowledgeStore = deps.knowledgeStore ?? createKnowledgeStore();
   const knowledge = await knowledgeStore.getKnowledge(analysis.projectKey).catch(() => null);
-  const repoUrl = knowledge?.code?.repoUrl || null;
+  // the repository set for the project, else the one the architecture names
+  const repoUrl = repoOf(knowledge, model).url;
   const commit = current?.approved?.commit ?? null;
   for (const row of rows) {
     // @doppel:req R43 -- where the risk is in the code, by line, when the architecture says so; files without a place keep a file link
@@ -776,8 +779,8 @@ export async function buildPanel(analysis, deps = {}) {
     blockNames: Object.fromEntries(names),
     notRun: notRunLines(analysis.skipped, ruleTitles()),
     history: history
-      ? { frozen, line: history.line, notice: history.notice, historyUrl: history.historyUrl, commitUrl: history.commitUrl }
-      : { frozen: false, line: null, notice: null, historyUrl: null, commitUrl: null },
+      ? { frozen, line: history.line, notice: history.notice, update: history.update ?? null, historyUrl: history.historyUrl, commitUrl: history.commitUrl }
+      : { frozen: false, line: null, notice: null, update: null, historyUrl: null, commitUrl: null },
     // @doppel:req R43 -- one diagram per touched view, most relevant first; `view` is the first
     views: panelViews,
     view: panelViews[0] ?? null,
@@ -792,7 +795,7 @@ export async function buildPanel(analysis, deps = {}) {
     notRead: analysis.notRead ?? [],
     code,
     // @doppel:req R43 -- which sources the expert uses, from the project settings
-    sources: sourceSummary(knowledge ?? {}),
+    sources: sourceSummary(knowledge ?? {}, { repoUrl }),
   };
 }
 

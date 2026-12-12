@@ -3,7 +3,7 @@ import api, { assumeTrustedRoute } from '@forge/api';
 import { codePlaces, placesForAgent } from './code-places.js';
 import { formatOperationError, getCrRisks as defaultGetCrRisks, shapeKnowledgePages } from './context.js';
 import {
-  checkSources, createKnowledgeStore, describeSources, LESSON_LABELS, lessonIssuesJql, lessonPagesCql, repoFileLink,
+  checkSources, createKnowledgeStore, describeSources, LESSON_LABELS, lessonIssuesJql, lessonPagesCql, repoFileLink, repoOf,
 } from './knowledge.js';
 import { createModelReader } from './model-reader.js';
 import { sanitizeTerm } from './query.js';
@@ -216,7 +216,7 @@ export function createExpert(deps = {}) {
     const projectKey = issueKey.slice(0, issueKey.lastIndexOf('-'));
     const current = await readModel(projectKey).catch(() => null);
     const model = current?.model ?? null;
-    const repo = { repoUrl: (await settingsOf(projectKey))?.code?.repoUrl || null, commit: current?.approved?.commit ?? null };
+    const repo = { repoUrl: repoOf(await settingsOf(projectKey), model).url, commit: current?.approved?.commit ?? null };
     const parts = row.blocks.slice(0, MAX_PARTS).map((id) => partFacts(model, id, repo) ?? { id, name: panel.blockNames?.[id] ?? id });
     return {
       issueKey,
@@ -270,7 +270,7 @@ export function createExpert(deps = {}) {
     return {
       projectKey,
       status: 'ok',
-      part: partFacts(current.model, block.id, { repoUrl: (await settingsOf(projectKey))?.code?.repoUrl || null, commit: current.approved?.commit ?? null }),
+      part: partFacts(current.model, block.id, { repoUrl: repoOf(await settingsOf(projectKey), current.model).url, commit: current.approved?.commit ?? null }),
       architecture: { version: current.version ?? null, link: pageHref(current.pageId), approved: current.approved ?? null },
     };
   }

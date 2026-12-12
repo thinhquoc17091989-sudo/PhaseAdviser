@@ -201,11 +201,43 @@ test('long rows are shortened with "and N more" and "…", and keep the full tex
   const risk = { id: 'r1', rule: 'INT-1', pack: 'interfaces', severity: 'medium', blocks: ids, edges, facts: [], checks: [], status: 'open', stage: 'build' };
   const [row] = buildRows([risk], { model, direct: [], ruleTitles: titles });
   assert.ok(edges.length > 4);
-  assert.ok(row.fullTitle.endsWith(` and ${edges.length - 2} more`), row.fullTitle);
+  // @doppel:req R43 -- many calls and none named in the CR: one thing to do, say which calls change; not a list of all
+  assert.equal(row.fullTitle, `Say in the CR which of the ${edges.length} calls between its ${new Set(edges.flatMap((e) => [e.from, e.to])).size} parts change, then update both sides of each`);
   assert.ok(row.title.length <= TITLE_MAX, row.title);
   assert.ok(row.detail.length <= DETAIL_MAX, row.detail);
-  assert.ok(row.detail.endsWith('…'));
-  assert.equal(row.fullDetail.split(' · ').length, edges.length);
+  assert.match(row.fullDetail, /^The CR touches \d+ parts with \d+ calls between them and names none\. For example /);
+  assert.equal(row.checks.length, 2);
+  assert.match(row.checks[0], new RegExp(`^The CR says which of the ${edges.length} calls change, if any \\(for example `));
+  assert.equal(row.evidence.rows.length, edges.length);
+  // more calls than the table shows: the rest counted in one row
+  const more = [...edges, ...edges.map((e) => ({ ...e, from: e.to, to: e.from, verb: 'the answer' }))];
+  const ids2 = model.blocks.map((b) => b.id);
+  for (let i = 1; i + 1 < ids2.length; i += 2) more.push({ from: ids2[i], to: ids2[i + 1], verb: 'another message' });
+  const [wide] = buildRows([{ ...risk, edges: more }], { model, direct: [], ruleTitles: titles });
+  assert.equal(wide.evidence.rows.length, 7);
+  assert.match(wide.evidence.rows[6][0], /^and \d+ more calls$/);
+});
+
+// @doppel:req R43 -- many calls, some named in the CR: lead with those, the others only if they change too
+test('a risk on many calls leads with the calls the CR names', () => {
+  const ids = model.blocks.map((b) => b.id);
+  const name = (id) => model.blocks.find((b) => b.id === id).name;
+  const edges = [];
+  for (let i = 0; i + 1 < ids.length; i += 2) edges.push({ from: ids[i], to: ids[i + 1], verb: `message ${i}` });
+  const fact = { text: `The change request mentions ${name(ids[2])} and ${name(ids[3])}`, source: { kind: 'cr', field: 'description' } };
+  const risk = { id: 'r1', rule: 'INT-1', pack: 'interfaces', severity: 'medium', blocks: ids, edges, facts: [fact], checks: [], status: 'open', stage: 'build' };
+  const [row] = buildRows([risk], { model, direct: [], ruleTitles: titles });
+  assert.equal(row.fullTitle, `Update both sides of the calls this CR changes: ${name(ids[2])} with ${name(ids[3])}`);
+  assert.equal(row.fullDetail, `${name(ids[2])} and ${name(ids[3])}: "message 2" · ${edges.length - 1} other calls between these parts: only if they change too`);
+  assert.deepEqual(row.checks.slice(0, 2), [
+    `${name(ids[2])} and ${name(ids[3])} are both updated for "message 2"`,
+    `A test runs ${name(ids[2])} with ${name(ids[3])}, not each on its own`,
+  ]);
+  assert.match(row.checks[2], new RegExp(`^The CR says which of the other ${edges.length - 1} calls change, if any`));
+  assert.equal(row.evidence.rows[0][0], `${name(ids[2])} and ${name(ids[3])}`);
+  assert.equal(row.evidence.rows[0][2].text, 'yes');
+  const [verify] = buildRows([{ ...risk, stage: 'verify' }], { model, direct: [], ruleTitles: titles });
+  assert.equal(verify.fullTitle, `Test both sides of the calls this CR changes together: ${name(ids[2])} with ${name(ids[3])}`);
 });
 
 // @doppel:end block=issue-panel

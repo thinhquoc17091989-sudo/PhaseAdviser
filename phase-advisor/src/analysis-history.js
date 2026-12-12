@@ -78,6 +78,7 @@ export function updateHistory(stored, current, risks) {
   return {
     ...base,
     notice: `Architecture updated since last analysis (v${old} -> v${current.version})`,
+    update: { from: old, to: current.version },
     marks: Object.fromEntries(marks),
     gone,
   };

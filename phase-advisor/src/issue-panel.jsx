@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ForgeReconciler, {
   Box, Button, Checkbox, DynamicTable, Frame, Heading, Inline, Link, Lozenge, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle,
-  ModalTransition, Pressable, SectionMessage, Select, Stack, Text, TextArea, xcss,
+  ModalTransition, Pressable, SectionMessage, Select, Stack, Text, TextArea, Tooltip, xcss,
 } from '@forge/react';
 import { events, invoke, rovo, router } from '@forge/bridge';
 import { EVENTS, nextFilter, rowsOfBlock } from './diagram-focus.js';
@@ -40,21 +40,27 @@ export function askPrompt(issueKey, row) {
 }
 
 // @doppel:req R2,R43 -- the expert is one click away at the top of the panel, not only inside a risk
-// Below the diagram: the button, and which sources the expert uses (set in Project settings › Apps › Phase Advisor).
-export function AskLine({ onAsk = null, sources = [], onSources = null }) {
+// Below the diagram, one line: the button, Sources (what the expert uses, on hover; the settings on click),
+// what the risks were checked against, and whether the architecture changed since the last check.
+// Only a missing repository gets its own line: without it no code line can be opened.
+export function AskLine({ onAsk = null, sources = [], onSources = null, checked = null, update = null }) {
   const items = list(sources);
-  if (!onAsk && items.length === 0) return null;
+  if (!onAsk && items.length === 0 && !checked) return null;
+  const uses = items.length ? `Uses ${items.map((s) => `${s.source}: ${s.from}`).join(' · ')}` : 'The sources the expert uses';
+  const noRepo = items.some((s) => s.source === 'Code' && s.on === false);
   return (
     <Stack space="space.050">
       <Inline space="space.100" alignBlock="center" shouldWrap>
         {onAsk ? <Button appearance="discovery" spacing="compact" onClick={() => onAsk(null)}>Ask Phase Advisor</Button> : null}
-        {onSources ? <Button appearance="subtle" spacing="compact" onClick={onSources}>Sources</Button> : null}
+        {onSources ? (
+          <Tooltip content={`${uses}. Click to change them.`}>
+            <Button appearance="subtle" spacing="compact" onClick={onSources}>Sources</Button>
+          </Tooltip>
+        ) : null}
+        {checked ? <Text size="small" color="color.text.subtle">{`${checked}${update?.to != null ? ` of v${update.to}` : ''}`}</Text> : null}
+        {update?.from != null ? <Lozenge appearance="new">{`updated from v${update.from}`}</Lozenge> : null}
       </Inline>
-      {items.length ? (
-        <Text size="small" color="color.text.subtle">
-          {`Uses ${items.map((s) => `${s.source}: ${s.from}`).join(' · ')}. Set in Project settings › Apps › Phase Advisor.`}
-        </Text>
-      ) : null}
+      {noRepo ? <Text size="small" color="color.text.subtle">No repository set, so code lines cannot be opened. Add it under Sources.</Text> : null}
     </Stack>
   );
 }
@@ -137,6 +143,7 @@ export function CodePlaces({ places, more = 0 }) {
         </Stack>
       ))}
       {more > 0 ? <Text size="small" color="color.text.subtle">{`and ${more} more ${more === 1 ? 'place' : 'places'}; ask Phase Advisor for all of them`}</Text> : null}
+      {list(places).every((p) => !p.link) ? <Text size="small" color="color.text.subtle">No repository set, so these lines cannot be opened. A project admin adds it under Sources.</Text> : null}
     </Stack>
   );
 }
@@ -153,9 +160,9 @@ export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}
             <Inline space="space.100" alignBlock="center" shouldWrap>
               <Lozenge appearance={SEVERITY_APPEARANCE[row.severity] ?? 'default'}>{row.severity ?? 'risk'}</Lozenge>
               {row.chip ? <Lozenge>{row.chip}</Lozenge> : null}
-              {onAsk ? <Button appearance="subtle" spacing="compact" onClick={() => onAsk(row)}>Ask Phase Advisor about this risk</Button> : null}
             </Inline>
-            {row.fullDetail && row.fullDetail !== row.detail ? (
+            {/* with an evidence table the table says it, once; the list is for rows without one */}
+            {row.fullDetail && row.fullDetail !== row.detail && !list(row.evidence?.rows).length ? (
               // @doppel:req R43 -- the row shows the description cut short; the details show all of it, one item per line
               <Stack space="space.050">
                 <Heading size="xsmall">What it is about</Heading>
@@ -190,6 +197,8 @@ export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}
                 {list(row.links).map((l) => <Link key={l.link} href={l.link} openNewTab>{l.file}</Link>)}
               </Inline>
             ) : null}
+            {/* in full screen (no modal footer) the expert is asked from here, under the code */}
+            {onAsk ? <Inline><Button appearance="discovery" spacing="compact" onClick={() => onAsk(row)}>Ask Phase Advisor about this risk</Button></Inline> : null}
             {row.state === 'closed' ? (
               <SectionMessage appearance="information" title="No longer applies">
                 <Text>The current architecture no longer gives this risk.</Text>
@@ -212,8 +221,10 @@ export function RowModal({ row, note, onNote, checked = [], onCheck, onMark, onC
     <ModalTransition>
       <Modal onClose={onClose} width="large">
         <ModalHeader><ModalTitle>{row.fullTitle ?? row.title}</ModalTitle></ModalHeader>
-        <ModalBody><RowDetails row={row} note={note} onNote={onNote} checked={checked} onCheck={onCheck} error={error} onAsk={onAsk} /></ModalBody>
+        {/* the Ask button sits in the footer, so it stays in sight however far the details are scrolled */}
+        <ModalBody><RowDetails row={row} note={note} onNote={onNote} checked={checked} onCheck={onCheck} error={error} /></ModalBody>
         <ModalFooter>
+          {onAsk ? <Button appearance="discovery" onClick={() => onAsk(row)}>Ask Phase Advisor about this risk</Button> : null}
           <Button appearance="subtle" onClick={onClose}>Close</Button>
           {row.state === 'open' ? <Button appearance="primary" isDisabled={busy} onClick={() => onMark(row)}>Mark handled</Button> : null}
         </ModalFooter>
@@ -296,7 +307,8 @@ export function HistoryBlock({ history }) {
   if (!history || (!history.notice && !history.line)) return null;
   return (
     <Stack space="space.050">
-      {history.notice ? <SectionMessage appearance="information"><Text>{history.notice}</Text></SectionMessage> : null}
+      {/* the update shows as "updated from v<n>" on the Ask line; only an older record without the numbers keeps the box */}
+      {history.notice && !history.update ? <SectionMessage appearance="information"><Text>{history.notice}</Text></SectionMessage> : null}
       {history.line ? <Text size="small" color="color.text.subtle">{history.line}</Text> : null}
     </Stack>
   );
@@ -523,7 +535,8 @@ export function SnapshotLine({ panel }) {
   if (!s) return null;
   return (
     <Stack space="space.050">
-      {s.line ? <Text size="small" color="color.text.subtle">{s.line}</Text> : null}
+      {/* the line itself sits on the Ask line, short; an older panel without it keeps the long line here */}
+      {s.line && !s.checked ? <Text size="small" color="color.text.subtle">{s.line}</Text> : null}
       {list(s.warnings).length ? (
         <SectionMessage appearance="warning" title="The diagrams may not match the approved architecture">
           {s.warnings.map((w, i) => <Text key={i}>{w}</Text>)}
@@ -623,7 +636,7 @@ export function PanelView({
       ) : null}
       {ok ? <ApprovalLine panel={panel} /> : null}
       {ok ? <CodeLine panel={panel} /> : null}
-      {ok ? <AskLine onAsk={onAsk} sources={panel.sources} onSources={onSources} /> : null}
+      {ok ? <AskLine onAsk={onAsk} sources={panel.sources} onSources={onSources} checked={panel.snapshot?.checked ?? null} update={panel.history?.update ?? null} /> : null}
       {ok ? <SnapshotLine panel={panel} /> : null}
       {ok ? <HistoryBlock history={panel.history} /> : null}
       {list(panel?.unknownLabels).map((l, i) => (
@@ -798,8 +811,12 @@ export const IssuePanel = () => {
     Promise.resolve(rovo?.isEnabled?.()).then((v) => { if (!gone) setCanAsk(v === true); }).catch(() => {});
     return () => { gone = true; };
   }, []);
+  // @doppel:req R2,R43 -- the risk's details are a modal over the page, and Rovo opens beside it, under the modal's
+  // backdrop: once Rovo is open the details close, and the risk stays selected (the diagram still shows it).
+  // If Rovo cannot be opened, the details stay open with the reason.
   const ask = useCallback((row) => {
     Promise.resolve(rovo.open({ ...ROVO_AGENT, prompt: askPrompt(state.panel?.issueKey, row) }))
+      .then(() => { if (row) { setOpenId(null); setExpanded(false); } })
       .catch((e) => setMarkError(`Rovo could not be opened: ${e?.message ?? 'unknown error'}`));
   }, [state.panel]);
 
