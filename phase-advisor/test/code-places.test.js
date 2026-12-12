@@ -107,8 +107,9 @@ test('codePlaces lists requirement and part places with links and how sure', () 
   assert.equal(r5.note, null);
   assert.equal(pricing.note, HOW_NOTE.symbol);
   assert.equal(r6.note, 'best guess from the requirement');
-  assert.match(r5.kiro, /^kiro:\/\/doppel\.doppel\/open\?.*block=billing&req=R5&file=src%2Fbilling\.js&line=33/);
-  assert.match(r5.vscode, /^vscode:\/\//);
+  // no editor links: Jira drops kiro:// and vscode://, and github.dev is VS Code in the browser
+  assert.equal(r5.kiro, undefined);
+  assert.equal(r5.vscode, undefined);
   assert.match(r5.dev, /^https:\/\/github\.dev\//);
   // the whole file of a part
   const [file] = codePlaces(model, { blocks: ['maintenance'], repoUrl: REPO }).places;
@@ -123,7 +124,7 @@ test('codePlaces lists requirement and part places with links and how sure', () 
   // without a repository the places stay, without links
   const bare = codePlaces(model, { blocks: ['billing'], requirements: [] }).places[0];
   assert.equal(bare.link, null);
-  assert.equal(bare.kiro, null);
+  assert.equal(bare.dev, null);
   // a model without the fields gives nothing
   assert.deepEqual(codePlaces(BASE, { blocks: ['billing'], requirements: ['R5'], repoUrl: REPO }), { places: [], more: 0 });
 });

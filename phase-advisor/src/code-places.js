@@ -132,8 +132,8 @@ export function codePlaces(model, { blocks = [], requirements = [], repoUrl = nu
       note: HOW_NOTE[place.how],
       link: lineLink(repoUrl, at, place),
       dev: browserEditorLink(repoUrl, at, place),
-      kiro: editorLink('kiro', { repoUrl, commit: at, block: block.id, req: extra.req, place }),
-      vscode: editorLink('vscode', { repoUrl, commit: at, block: block.id, req: extra.req, place }),
+      // No editor link: Jira's panel drops kiro:// and vscode:// links without a word, and github.dev (an https link
+      // Jira lets through) already opens the code in VS Code in the browser. editorLink stays for Doppelgeist's contract.
     });
   };
   for (const req of arr(requirements)) {

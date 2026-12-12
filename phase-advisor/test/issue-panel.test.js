@@ -116,7 +116,7 @@ test('markHandled rejects an unknown risk, a missing user and an oversized note'
 async function loadPanelModule() {
   const stubs = {
     '@forge/react': `
-      ${['Box', 'Button', 'Checkbox', 'DynamicTable', 'Frame', 'Heading', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Pressable', 'SectionMessage', 'Select', 'Stack', 'Text', 'TextArea', 'Tooltip'].map((n) => `export const ${n} = '${n}';`).join('\n')}
+      ${['Box', 'Button', 'Checkbox', 'DynamicTable', 'Frame', 'Heading', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Pressable', 'SectionMessage', 'Select', 'Stack', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Tooltip'].map((n) => `export const ${n} = '${n}';`).join('\n')}
       export const xcss = (s) => s;
       export default { render() {} };`,
     '@forge/bridge': `export const invoke = async () => ({});
@@ -166,7 +166,10 @@ test('the BIKE-4 panel renders summary, diagram frame, approval line, unknown la
   const frames = find(tree, 'Frame');
   assert.equal(frames.length, 1);
   assert.equal(frames[0].props.resource, DIAGRAM_FRAME);
-  assert.ok(text.includes(panel.freshness));
+  // the architecture box: "Approved … by …", the version, what was checked, the commit
+  assert.ok(text.includes(panel.freshness.replace(/^Architecture approved/, 'Approved').replace(/ · commit \S+$/, '')), text);
+  assert.match(text, /\d+ views?, \d+ parts checked/);
+  assert.match(text, /Commit [0-9a-f]{7}/);
   assert.match(text, /terminal-auth" names a part that is not in the approved architecture/);
   const open = panel.rows.filter((r) => r.state === 'open');
   assert.ok(open.length > 0 && open.length < panel.risks.length, 'rows merge the risks of one rule');
@@ -210,7 +213,7 @@ test('the details of a row with code places show the lines, how sure, and links 
   const place = (over) => ({
     kind: 'part', block: 'billing', req: null, about: 'Billing', file: 'src/billing.js', from: 1, to: 50, lines: 'lines 1–50',
     label: 'src/billing.js lines 1–50', how: 'marker', note: null, link: 'https://github.com/t/r/blob/abc1234/src/billing.js#L1-L50',
-    dev: 'https://github.dev/t/r/blob/abc1234/src/billing.js', kiro: 'kiro://doppel.doppel/open?repo=x&block=billing', vscode: 'vscode://doppel.doppel/open?repo=x&block=billing', ...over,
+    dev: 'https://github.dev/t/r/blob/abc1234/src/billing.js', ...over,
   });
   const row = {
     ...found,
@@ -221,17 +224,21 @@ test('the details of a row with code places show the lines, how sure, and links 
   const panel = { ...loaded, rows: loaded.rows.map((r) => (r.id === row.id ? row : r)) };
   const modal = find(expand(PanelView({ panel, openId: row.id })), 'Modal');
   const text = textOf(modal);
-  assert.match(text, /Where in the code/);
-  assert.match(text, /src\/billing\.js lines 1–50/);
-  assert.match(text, /Does "Charge the card when the ride ends"/);
-  assert.match(text, /best guess from the requirement/);
+  // the Code tab: a table of part, file and lines, how sure, and github.dev
+  const tabs = find(modal, 'Tab').map((t) => textOf(t.children));
+  assert.deepEqual(tabs.map((t) => t.replace(/ \(\d+\)$/, '')), ['What to do', 'Evidence', 'Code']);
+  assert.equal(tabs[2], 'Code (2)');
+  const table = find(modal, 'DynamicTable').find((t) => t.props.head.cells.map((c) => c.content).join('|') === 'Part|Where|Open in');
+  assert.ok(table, 'the code table');
+  const cells = (i) => table.props.rows[i].cells.map((c) => textOf(expand(c.content)));
+  assert.deepEqual(cells(0), ['Billing', 'src/billing.js | lines 1–50', 'github.dev']);
+  assert.deepEqual(cells(1), ['"Charge the card when the ride ends"', 'src/billing.js | lines 1–50 | best guess from the requirement', 'github.dev']);
   assert.match(text, /and 3 more places/);
   assert.match(text, /Other files:/);
   assert.ok(!/Code: .* · Tests: /.test(text), 'the file list gives way to the places');
-  const hrefs = find(modal, 'Link').map((l) => l.props.href);
-  for (const h of [row.places[0].link, row.places[0].dev, row.places[0].kiro, row.places[0].vscode, row.links[0].link]) assert.ok(hrefs.includes(h), h);
-  // the editor links open in the editor, not in a new browser tab
-  assert.ok(!find(modal, 'Link').find((l) => l.props.href === row.places[0].kiro).props.openNewTab);
+  const hrefs = [...find(modal, 'Link'), ...table.props.rows.flatMap((r) => r.cells.flatMap((c) => find(expand(c.content), 'Link')))].map((l) => l.props.href);
+  for (const h of [row.places[0].link, row.places[0].dev, row.links[0].link]) assert.ok(hrefs.includes(h), h);
+  assert.doesNotMatch(text, /Open in Kiro|VS Code/);
 });
 
 // @doppel:req R43 -- details: why it matters, one checkbox per check, the evidence table, one architecture link, the rule in small print
@@ -244,7 +251,9 @@ test('the details of a row show why, checkboxes per check, the evidence table an
   const ticked = [];
   const modal = find(expand(PanelView({ panel, openId: row.id, checked: [row.checks[0]], onCheck: (c) => ticked.push(c) })), 'Modal');
   const text = textOf(modal);
-  assert.ok(text.includes('Why it matters') && text.includes(row.why));
+  // why it matters: one line under the title, not a section of its own
+  assert.ok(text.includes(row.why));
+  assert.ok(!text.includes('Why it matters'));
   const boxes = find(modal, 'Checkbox');
   assert.deepEqual(boxes.map((b) => b.props.label), row.checks);
   assert.equal(boxes[0].props.isChecked, true);
@@ -504,7 +513,11 @@ test('the panel lists the rows for now, keeps later rows collapsed and AI sugges
   const ai = { ...second, id: 'open:AI-1', suggestion: true, chip: 'AI suggestion', title: 'AI row' };
   const p = { ...panel, statusName: 'In Progress', rows: [...panel.rows, later, ai] };
   const text = textOf(expand(PanelView({ panel: p })));
-  assert.ok(text.includes('What to look at while building (In Progress):'));
+  // the list heading names the stage, the Jira status as a label, and the open count
+  const tree = expand(PanelView({ panel: p }));
+  assert.ok(text.includes('What to look at while building'));
+  assert.ok(find(tree, 'Lozenge').some((l) => textOf(l.children) === 'In Progress'));
+  assert.match(text, /\d+ open/);
   assert.ok(text.includes('AI SUGGESTIONS | AI row'));
   assert.ok(text.indexOf('AI SUGGESTIONS') > text.indexOf(first.title), 'suggestions come after the rule rows');
   assert.match(text, /Show 1 for later/);
@@ -530,7 +543,7 @@ test('BIKE-1 shows the overview and the Riding view, each with its own diagram a
   assert.ok(panel.views[0].open > 0);
   assert.equal(panel.views[1].detailOf, 'riding');
   assert.equal(panel.snapshot.line, 'Risks checked against the whole approved architecture (2 views, 13 parts).');
-  assert.equal(panel.snapshot.checked, 'Checked against 2 views, 13 parts');
+  assert.equal(panel.snapshot.checked, '2 views, 13 parts checked');
   assert.deepEqual(panel.snapshot.warnings, []);
   assert.match(panel.freshness, /^Architecture approved 3 Dec 2026 by Thinh Lam · commit 022b69b/);
 });
@@ -546,7 +559,7 @@ test('the view switcher picks the diagram the frame shows', async () => {
   assert.equal(buttons.length, 2);
   assert.equal(buttons[0].props.appearance, 'primary');
   assert.match(textOf(tree), /2 views touched/);
-  assert.match(textOf(tree), /Checked against 2 views, 13 parts/);
+  assert.match(textOf(tree), /2 views, 13 parts checked/);
   assert.doesNotMatch(textOf(tree), /Risks checked against the whole approved architecture/, 'the short line replaces the long one');
   buttons[1].props.onClick();
   assert.deepEqual(picked, ['bike-share/riding']);
@@ -583,7 +596,8 @@ test('the risk details offer Ask Phase Advisor, which opens the agent with the r
   const { panel } = await resolvers.getPanel(req('BIKE-4'));
   const row = panel.rows.find((r) => r.state === 'open');
   const asked = [];
-  const askButton = (tree) => find(tree, 'Button').find((b) => textOf(b.children) === 'Ask Phase Advisor about this risk');
+  // the risk's Ask button is the one in the details' footer
+  const askButton = (tree) => find(find(tree, 'ModalFooter'), 'Button').find((b) => textOf(b.children) === 'Ask Phase Advisor');
   const withAsk = expand(PanelView({ panel, openId: row.id, onAsk: (r) => asked.push(r.id) }));
   askButton(withAsk).props.onClick();
   assert.deepEqual(asked, [row.id]);
@@ -617,16 +631,17 @@ test('the risk details offer Ask Phase Advisor, which opens the agent with the r
   assert.match(line, /No repository set, so code lines cannot be opened. Add it under Sources./);
   // the Ask button of a risk sits in the modal's footer, with Close and Mark handled
   const footer = find(expand(PanelView({ panel, openId: row.id, onAsk: () => {} })), 'ModalFooter')[0];
-  assert.deepEqual(find(footer.children, 'Button').map((b) => textOf(b.children)), ['Ask Phase Advisor about this risk', 'Close', 'Mark handled']);
-  // an architecture newer than the last check: a small "updated from v2" instead of a box
-  const updated = expand(PanelView({ panel: { ...panel, history: { ...panel.history, notice: 'Architecture updated since last analysis (v2 -> v3)', update: { from: 2, to: 3 } } } }));
-  assert.match(textOf(updated), /Checked against .* of v3/);
-  assert.ok(find(updated, 'Lozenge').some((l) => textOf(l.children) === 'updated from v2'));
+  assert.deepEqual(find(footer.children, 'Button').map((b) => textOf(b.children)), ['Ask Phase Advisor', 'Close', 'Mark handled']);
+  assert.match(textOf(footer.children), /^Rule /, 'the rule sits on the footer\'s left');
+  // an architecture newer than the last check: "v3" and "updated from v2" labels in the box, no blue box
+  const updated = expand(PanelView({ panel: { ...panel, architectureVersion: 3, history: { ...panel.history, notice: 'Architecture updated since last analysis (v2 -> v3)', update: { from: 2, to: 3 } } } }));
+  const labels = find(updated, 'Lozenge').map((l) => textOf(l.children));
+  assert.ok(labels.includes('v3') && labels.includes('updated from v2'), labels.join(','));
   assert.ok(!find(updated, 'SectionMessage').some((m) => /updated since last analysis/.test(textOf(m.children))));
-  // a selected risk: the filter line names it
+  // a selected risk: a strip names it, with one button to show all again
   const selected = textOf(expand(PanelView({ panel, selectedId: row.id })));
-  assert.ok(selected.includes('The diagram highlights the parts of the risk you opened: "'), selected);
-  assert.ok(selected.includes('Show all risks on the diagram'));
+  assert.ok(selected.includes('On the diagram: '), selected);
+  assert.ok(selected.includes('Show all risks'));
 });
 
 // @doppel:req R43 -- with the project's repository set, the files of a risk open at the approved commit

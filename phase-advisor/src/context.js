@@ -8,7 +8,7 @@ import { overlayDiagram } from './diagram-overlay.js';
 import { reasonRisks } from './risk-reasoner.js';
 import { createReviewState } from './review-state.js';
 import { createSettingsStore } from './settings.js';
-import { createKnowledgeStore, repoFileLink, repoOf } from './knowledge.js';
+import { createKnowledgeStore, repoCommitLink, repoFileLink, repoOf } from './knowledge.js';
 import { codePlaces } from './code-places.js';
 import { codeFacts, readDevSummary } from './dev-info.js';
 import { sourceSummary } from './knowledge-cards.js';
@@ -624,7 +624,7 @@ function snapshotLine(snapshot) {
   return {
     line: `Risks checked against the whole approved architecture${parts.length ? ` (${parts.join(', ')})` : ''}.`,
     // the short form for the line under the diagram
-    checked: parts.length ? `Checked against ${parts.join(', ')}` : 'Checked against the whole approved architecture',
+    checked: parts.length ? `${parts.join(', ')} checked` : 'The whole approved architecture checked',
     consistent: snapshot.consistent !== false,
     warnings: Array.isArray(snapshot.warnings) ? snapshot.warnings : [],
     more: snapshot.moreViews ?? 0,
@@ -779,8 +779,11 @@ export async function buildPanel(analysis, deps = {}) {
     blockNames: Object.fromEntries(names),
     notRun: notRunLines(analysis.skipped, ruleTitles()),
     history: history
-      ? { frozen, line: history.line, notice: history.notice, update: history.update ?? null, historyUrl: history.historyUrl, commitUrl: history.commitUrl }
-      : { frozen: false, line: null, notice: null, update: null, historyUrl: null, commitUrl: null },
+      // the commit link: the stored one of a done issue, else the approved commit in the repository
+      ? { frozen, line: history.line, notice: history.notice, update: history.update ?? null, historyUrl: history.historyUrl, commitUrl: history.commitUrl ?? repoCommitLink(repoUrl, commit) }
+      : { frozen: false, line: null, notice: null, update: null, historyUrl: null, commitUrl: repoCommitLink(repoUrl, commit) },
+    // the version of the architecture page the risks were checked against
+    architectureVersion: Number.isFinite(current?.version) ? current.version : null,
     // @doppel:req R43 -- one diagram per touched view, most relevant first; `view` is the first
     views: panelViews,
     view: panelViews[0] ?? null,

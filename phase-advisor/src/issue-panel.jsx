@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ForgeReconciler, {
   Box, Button, Checkbox, DynamicTable, Frame, Heading, Inline, Link, Lozenge, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle,
-  ModalTransition, Pressable, SectionMessage, Select, Stack, Text, TextArea, Tooltip, xcss,
+  ModalTransition, Pressable, SectionMessage, Select, Stack, Tab, TabList, TabPanel, Tabs, Text, TextArea, Tooltip, xcss,
 } from '@forge/react';
 import { events, invoke, rovo, router } from '@forge/bridge';
 import { EVENTS, nextFilter, rowsOfBlock } from './diagram-focus.js';
@@ -16,9 +16,14 @@ export const DIAGRAM_FRAME = 'diagram-frame';
 
 const rowStyle = xcss({ borderRadius: 'border.radius', width: '100%' });
 const barStyle = xcss({ width: '4px', minHeight: '36px', borderRadius: 'border.radius' });
+// a quiet grey box: the architecture facts, and the line saying what the diagram shows
+const boxStyle = xcss({ borderRadius: 'border.radius.200', width: '100%' });
+const fullWidth = xcss({ width: '100%' });
 // No public URL of the repository is known, so the document is named by its path in the repository, not linked.
 const EXCHANGE_FORMAT_DOC = 'docs/architecture-format.md';
 
+// After the details close, Rovo opens this much later, so the modal is gone before Rovo's panel comes up.
+const ROVO_AFTER_CLOSE_MS = 400;
 // The resolver accepts notes of up to 2000 characters.
 const MAX_NOTE = 2000;
 // @doppel:req R43 -- the stage of the work, in words: what the rows ask for now, and what waits for later
@@ -40,12 +45,11 @@ export function askPrompt(issueKey, row) {
 }
 
 // @doppel:req R2,R43 -- the expert is one click away at the top of the panel, not only inside a risk
-// Below the diagram, one line: the button, Sources (what the expert uses, on hover; the settings on click),
-// what the risks were checked against, and whether the architecture changed since the last check.
-// Only a missing repository gets its own line: without it no code line can be opened.
-export function AskLine({ onAsk = null, sources = [], onSources = null, checked = null, update = null }) {
+// Below the architecture box: the two buttons only. Sources shows what the expert uses on hover and opens
+// the settings on click. Only a missing repository gets its own line: without it no code line can be opened.
+export function AskLine({ onAsk = null, sources = [], onSources = null, error = null }) {
   const items = list(sources);
-  if (!onAsk && items.length === 0 && !checked) return null;
+  if (!onAsk && !onSources) return null;
   const uses = items.length ? `Uses ${items.map((s) => `${s.source}: ${s.from}`).join(' · ')}` : 'The sources the expert uses';
   const noRepo = items.some((s) => s.source === 'Code' && s.on === false);
   return (
@@ -57,10 +61,9 @@ export function AskLine({ onAsk = null, sources = [], onSources = null, checked 
             <Button appearance="subtle" spacing="compact" onClick={onSources}>Sources</Button>
           </Tooltip>
         ) : null}
-        {checked ? <Text size="small" color="color.text.subtle">{`${checked}${update?.to != null ? ` of v${update.to}` : ''}`}</Text> : null}
-        {update?.from != null ? <Lozenge appearance="new">{`updated from v${update.from}`}</Lozenge> : null}
       </Inline>
       {noRepo ? <Text size="small" color="color.text.subtle">No repository set, so code lines cannot be opened. Add it under Sources.</Text> : null}
+      {error ? <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage> : null}
     </Stack>
   );
 }
@@ -122,28 +125,35 @@ export function noteWithChecks(note, checked) {
 }
 
 // @doppel:req R43 -- where the risk is in the code: the lines at the approved commit, how sure, and links to open them
-// Each place: what it is (a part's name or a requirement's words), the file and lines on the repository's site,
-// then github.dev and the editors (Kiro, VS Code) through Doppelgeist, which finds the place again if the lines moved.
+// A table: what it is (a part's name or a requirement's words), the file linked to its lines on the repository's site
+// with how sure the place is, and github.dev (VS Code in the browser, the one editor link Jira lets through).
 export function CodePlaces({ places, more = 0 }) {
+  const ps = list(places);
   return (
-    <Stack space="space.050">
-      <Heading size="xsmall">Where in the code</Heading>
-      {list(places).map((p) => (
-        <Stack key={`${p.kind}|${p.req ?? p.block}|${p.file}|${p.from}`} space="space.025">
-          <Inline space="space.100" alignBlock="center" shouldWrap>
-            {p.link ? <Link href={p.link} openNewTab>{p.label}</Link> : <Text>{p.label}</Text>}
-            {p.note ? <Lozenge appearance={p.how === 'phrase' ? 'moved' : 'default'}>{p.note}</Lozenge> : null}
-          </Inline>
-          <Inline space="space.100" alignBlock="center" shouldWrap>
-            <Text size="small" color="color.text.subtle">{p.kind === 'requirement' ? `Does ${p.about}` : p.about}</Text>
-            {p.kiro ? <Link href={p.kiro}>Open in Kiro</Link> : null}
-            {p.vscode ? <Link href={p.vscode}>Open in VS Code</Link> : null}
-            {p.dev ? <Link href={p.dev} openNewTab>github.dev</Link> : null}
-          </Inline>
-        </Stack>
-      ))}
+    <Stack space="space.100">
+      <Text size="small" color="color.text.subtle">At the approved commit. Lines marked in the code unless a label says otherwise.</Text>
+      <DynamicTable
+        head={{ cells: [{ key: 'about', content: 'Part' }, { key: 'where', content: 'Where' }, { key: 'open', content: 'Open in' }] }}
+        rows={ps.map((p) => ({
+          key: `${p.kind}|${p.req ?? p.block}|${p.file}|${p.from}`,
+          cells: [
+            { key: 'about', content: <Text>{p.about}</Text> },
+            {
+              key: 'where',
+              content: (
+                <Inline space="space.075" alignBlock="center" shouldWrap>
+                  {p.link ? <Link href={p.link} openNewTab>{p.file}</Link> : <Text>{p.file}</Text>}
+                  {p.lines ? <Text size="small" color="color.text.subtle">{p.lines}</Text> : null}
+                  {p.note ? <Lozenge appearance={p.how === 'phrase' ? 'moved' : 'default'}>{p.note}</Lozenge> : null}
+                </Inline>
+              ),
+            },
+            { key: 'open', content: p.dev ? <Link href={p.dev} openNewTab>github.dev</Link> : <Text color="color.text.subtlest">-</Text> },
+          ],
+        }))}
+      />
       {more > 0 ? <Text size="small" color="color.text.subtle">{`and ${more} more ${more === 1 ? 'place' : 'places'}; ask Phase Advisor for all of them`}</Text> : null}
-      {list(places).every((p) => !p.link) ? <Text size="small" color="color.text.subtle">No repository set, so these lines cannot be opened. A project admin adds it under Sources.</Text> : null}
+      {ps.every((p) => !p.link) ? <Text size="small" color="color.text.subtle">No repository set, so these lines cannot be opened. A project admin adds it under Sources.</Text> : null}
     </Stack>
   );
 }
@@ -155,66 +165,96 @@ export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}
   const tests = list(row.tests);
   const open = row.state === 'open';
   const arch = row.architecture?.pageId ? sourceLink({ kind: 'model', pageId: row.architecture.pageId, version: row.architecture.version }) : null;
+  const checks = list(row.checks);
+  const places = list(row.places);
+  const evidenceCount = list(row.evidence?.rows).length || list(row.facts).length;
+  const codeCount = places.length || files.length;
   return (
     <Stack space="space.150">
-            <Inline space="space.100" alignBlock="center" shouldWrap>
-              <Lozenge appearance={SEVERITY_APPEARANCE[row.severity] ?? 'default'}>{row.severity ?? 'risk'}</Lozenge>
-              {row.chip ? <Lozenge>{row.chip}</Lozenge> : null}
-            </Inline>
-            {/* with an evidence table the table says it, once; the list is for rows without one */}
-            {row.fullDetail && row.fullDetail !== row.detail && !list(row.evidence?.rows).length ? (
-              // @doppel:req R43 -- the row shows the description cut short; the details show all of it, one item per line
-              <Stack space="space.050">
-                <Heading size="xsmall">What it is about</Heading>
-                {String(row.fullDetail).split(' · ').map((item) => <Text key={item}>{`- ${item}`}</Text>)}
-              </Stack>
-            ) : null}
-            {row.why ? (
-              <Stack space="space.050">
-                <Heading size="xsmall">Why it matters</Heading>
-                <Text>{row.why}</Text>
-              </Stack>
-            ) : null}
-            <Stack space="space.050">
-              <Heading size="xsmall">What to check</Heading>
-              {list(row.checks).length === 0 ? <Text>No checks listed.</Text>
-                : open ? list(row.checks).map((c) => (
+      {/* under the title: severity, one label, and why it matters in one line */}
+      <Inline space="space.100" alignBlock="center" shouldWrap>
+        <Lozenge appearance={SEVERITY_APPEARANCE[row.severity] ?? 'default'}>{row.severity ?? 'risk'}</Lozenge>
+        {row.chip ? <Lozenge>{row.chip}</Lozenge> : null}
+        {row.why ? <Text size="small" color="color.text.subtle">{row.why}</Text> : null}
+      </Inline>
+      {row.state === 'closed' ? (
+        <SectionMessage appearance="information" title="No longer applies">
+          <Text>The current architecture no longer gives this risk.</Text>
+        </SectionMessage>
+      ) : null}
+      {row.state === 'handled' ? (
+        <SectionMessage appearance="success" title="Handled">
+          <Text>{`Marked handled${row.handled?.by ? ` by ${row.handled.by}` : ''}${row.handled?.at ? ` on ${dateOf(row.handled.at)}` : ''}.${row.handled?.note ? ` Note: ${row.handled.note}` : ''}`}</Text>
+        </SectionMessage>
+      ) : null}
+      {/* @doppel:req R43 -- three tabs instead of one long scroll; "What to do" (the checks and the note) opens first */}
+      <Tabs id={`risk-${row.id}`}>
+        <TabList>
+          <Tab>{`What to do${checks.length ? ` (${checks.length})` : ''}`}</Tab>
+          <Tab>{`Evidence${evidenceCount ? ` (${evidenceCount})` : ''}`}</Tab>
+          <Tab>{`Code${codeCount ? ` (${codeCount})` : ''}`}</Tab>
+        </TabList>
+        <TabPanel>
+          <Box paddingBlock="space.150" xcss={fullWidth}>
+            <Stack space="space.100">
+              {open && checks.length ? <Text size="small" color="color.text.subtle">Tick what was done; the ticks go into the note when you mark it handled.</Text> : null}
+              {checks.length === 0 ? <Text>No checks listed.</Text>
+                : open ? checks.map((c) => (
                   <Checkbox key={c} label={c} isChecked={list(checked).includes(c)} onChange={() => onCheck(c)} />
                 ))
-                  : list(row.checks).map((c) => <Text key={c}>{`- ${c}`}</Text>)}
+                  : checks.map((c) => <Text key={c}>{`- ${c}`}</Text>)}
+              {open ? <TextArea label="Note" placeholder="Anything else that was checked or decided" value={note} onChange={(e) => onNote(e.target?.value ?? String(e ?? ''))} /> : null}
+              {error ? <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage> : null}
             </Stack>
-            <Stack space="space.050">
-              <Heading size="xsmall">Evidence</Heading>
-              <Evidence row={row} />
-              {arch ? <Inline><Link href={arch.href} openNewTab>{`Open the architecture${row.architecture.version != null ? ` (v${row.architecture.version})` : ''}`}</Link></Inline> : null}
-            </Stack>
-            {list(row.places).length ? <CodePlaces places={row.places} more={row.morePlaces} />
-              : <Text size="small">{`Code: ${files.length ? files.join(', ') : 'not mapped'} · Tests: ${tests.length ? tests.join(', ') : 'not mapped'}`}</Text>}
-            {list(row.links).length ? (
-              // @doppel:req R43 -- the files in the repository at the approved commit
-              <Inline space="space.150" shouldWrap>
-                {list(row.places).length ? <Text size="small">Other files:</Text> : null}
-                {list(row.links).map((l) => <Link key={l.link} href={l.link} openNewTab>{l.file}</Link>)}
+          </Box>
+        </TabPanel>
+        <TabPanel>
+          <Box paddingBlock="space.150" xcss={fullWidth}>
+            <Stack space="space.100">
+              <Inline space="space.100" alignBlock="center" spread="space-between" shouldWrap>
+                <Text size="small" color="color.text.subtle">{`From the approved architecture${row.architecture?.version != null ? `, v${row.architecture.version}` : ''}`}</Text>
+                {arch ? <Link href={arch.href} openNewTab>Open the architecture</Link> : null}
               </Inline>
-            ) : null}
-            {/* in full screen (no modal footer) the expert is asked from here, under the code */}
-            {onAsk ? <Inline><Button appearance="discovery" spacing="compact" onClick={() => onAsk(row)}>Ask Phase Advisor about this risk</Button></Inline> : null}
-            {row.state === 'closed' ? (
-              <SectionMessage appearance="information" title="No longer applies">
-                <Text>The current architecture no longer gives this risk.</Text>
-              </SectionMessage>
-            ) : null}
-            {row.state === 'handled' ? (
-              <SectionMessage appearance="success" title="Handled">
-                <Text>{`Marked handled${row.handled?.by ? ` by ${row.handled.by}` : ''}${row.handled?.at ? ` on ${dateOf(row.handled.at)}` : ''}.${row.handled?.note ? ` Note: ${row.handled.note}` : ''}`}</Text>
-              </SectionMessage>
-            ) : null}
-            {open ? <TextArea label="Note" placeholder="Anything else that was checked or decided" value={note} onChange={(e) => onNote(e.target?.value ?? String(e ?? ''))} /> : null}
-            {error ? <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage> : null}
-            <Text size="small" color="color.text.subtlest">{[row.rule && `Rule ${row.rule}`, row.pack].filter(Boolean).join(' · ')}</Text>
+              {/* with an evidence table the table says it, once; the list is for rows without one */}
+              {row.fullDetail && row.fullDetail !== row.detail && !list(row.evidence?.rows).length ? (
+                // @doppel:req R43 -- the row shows the description cut short; the details show all of it, one item per line
+                <Stack space="space.050">
+                  {String(row.fullDetail).split(' · ').map((item) => <Text key={item}>{`- ${item}`}</Text>)}
+                </Stack>
+              ) : null}
+              <Evidence row={row} />
+            </Stack>
+          </Box>
+        </TabPanel>
+        <TabPanel>
+          <Box paddingBlock="space.150" xcss={fullWidth}>
+            <Stack space="space.100">
+              {places.length ? <CodePlaces places={places} more={row.morePlaces} />
+                : <Text>{`Code: ${files.length ? files.join(', ') : 'not mapped'} · Tests: ${tests.length ? tests.join(', ') : 'not mapped'}`}</Text>}
+              {list(row.links).length ? (
+                // @doppel:req R43 -- the files in the repository at the approved commit
+                <Inline space="space.150" alignBlock="center" shouldWrap>
+                  {places.length ? <Text size="small" color="color.text.subtle">{list(row.links).every((l) => tests.includes(l.file)) ? 'Tests:' : 'Other files:'}</Text> : null}
+                  {list(row.links).map((l) => <Link key={l.link} href={l.link} openNewTab>{l.file}</Link>)}
+                </Inline>
+              ) : null}
+            </Stack>
+          </Box>
+        </TabPanel>
+      </Tabs>
+      {/* in full screen (no modal footer) the expert is asked from here, and the rule is named here */}
+      {onAsk ? (
+        <Inline space="space.100" alignBlock="center" spread="space-between">
+          <Text size="small" color="color.text.subtlest">{ruleLine(row)}</Text>
+          <Button appearance="discovery" spacing="compact" onClick={() => onAsk(row)}>Ask Phase Advisor</Button>
+        </Inline>
+      ) : null}
     </Stack>
   );
 }
+
+/** "Rule INT-3 · interfaces": the rule and its pack, in small print. */
+export const ruleLine = (row) => [row?.rule && `Rule ${row.rule}`, row?.pack].filter(Boolean).join(' · ');
 
 export function RowModal({ row, note, onNote, checked = [], onCheck, onMark, onClose, busy = false, error = null, onAsk = null }) {
   return (
@@ -224,9 +264,17 @@ export function RowModal({ row, note, onNote, checked = [], onCheck, onMark, onC
         {/* the Ask button sits in the footer, so it stays in sight however far the details are scrolled */}
         <ModalBody><RowDetails row={row} note={note} onNote={onNote} checked={checked} onCheck={onCheck} error={error} /></ModalBody>
         <ModalFooter>
-          {onAsk ? <Button appearance="discovery" onClick={() => onAsk(row)}>Ask Phase Advisor about this risk</Button> : null}
-          <Button appearance="subtle" onClick={onClose}>Close</Button>
-          {row.state === 'open' ? <Button appearance="primary" isDisabled={busy} onClick={() => onMark(row)}>Mark handled</Button> : null}
+          {/* the rule on the left; Ask, Close and Mark handled in one row on the right */}
+          <Box xcss={fullWidth}>
+            <Inline space="space.100" alignBlock="center" spread="space-between">
+              <Text size="small" color="color.text.subtlest">{ruleLine(row)}</Text>
+              <Inline space="space.100" alignBlock="center">
+                {onAsk ? <Button appearance="discovery" onClick={() => onAsk(row)}>Ask Phase Advisor</Button> : null}
+                <Button appearance="subtle" onClick={onClose}>Close</Button>
+                {row.state === 'open' ? <Button appearance="primary" isDisabled={busy} onClick={() => onMark(row)}>Mark handled</Button> : null}
+              </Inline>
+            </Inline>
+          </Box>
         </ModalFooter>
       </Modal>
     </ModalTransition>
@@ -302,27 +350,43 @@ export function statusMessage(panel) {
 }
 
 // @doppel:req R45 -- the update notice, or the frozen line "analysed against v<n>, commit <short>" with the page history and commit links
-// The page history and commit links sit on the approval line (ApprovalLine).
+// The page history and commit links sit in the architecture box (ArchitectureBox).
 export function HistoryBlock({ history }) {
   if (!history || (!history.notice && !history.line)) return null;
   return (
     <Stack space="space.050">
-      {/* the update shows as "updated from v<n>" on the Ask line; only an older record without the numbers keeps the box */}
+      {/* the update shows as "updated from v<n>" in the architecture box; only an older record without the numbers keeps this box */}
       {history.notice && !history.update ? <SectionMessage appearance="information"><Text>{history.notice}</Text></SectionMessage> : null}
       {history.line ? <Text size="small" color="color.text.subtle">{history.line}</Text> : null}
     </Stack>
   );
 }
 
-// @doppel:req R43,R45 -- "Architecture approved 3 Dec 2026 by … · commit 022b69b", with the page history and commit links
-export function ApprovalLine({ panel }) {
+// @doppel:req R43,R45 -- the architecture the risks were checked against, in one grey box:
+// "v3 · updated from v2 · Approved 12 Dec 2026 by …", then "3 views, 16 parts checked · Commit e8bfdd0 · Page history"
+export function ArchitectureBox({ panel }) {
   const h = panel?.history ?? {};
+  const fresh = String(panel?.freshness ?? '');
+  const commit = / · commit (\S+)$/.exec(fresh)?.[1] ?? null;
+  const approved = fresh.replace(/ · commit \S+$/, '').replace(/^Architecture approved/, 'Approved');
+  const version = panel?.architectureVersion ?? h.update?.to ?? null;
+  const checked = panel?.snapshot?.checked ?? null;
   return (
-    <Inline space="space.100" alignBlock="center" shouldWrap>
-      <Text size="small" color="color.text.subtle">{panel?.freshness ?? ''}</Text>
-      {h.historyUrl ? <Link href={h.historyUrl} openNewTab>Page history</Link> : null}
-      {h.commitUrl ? <Link href={h.commitUrl} openNewTab>Commit</Link> : null}
-    </Inline>
+    <Box padding="space.100" backgroundColor="color.background.neutral" xcss={boxStyle}>
+      <Stack space="space.050">
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          {version != null ? <Lozenge>{`v${version}`}</Lozenge> : null}
+          {h.update?.from != null ? <Lozenge appearance="new">{`updated from v${h.update.from}`}</Lozenge> : null}
+          {approved ? <Text size="small" color="color.text.subtle">{approved}</Text> : null}
+        </Inline>
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          {checked ? <Text size="small" color="color.text.subtle">{checked}</Text> : null}
+          {h.commitUrl ? <Link href={h.commitUrl} openNewTab>{commit ? `Commit ${commit}` : 'Commit'}</Link>
+            : commit ? <Text size="small" color="color.text.subtle">{`Commit ${commit}`}</Text> : null}
+          {h.historyUrl ? <Link href={h.historyUrl} openNewTab>Page history</Link> : null}
+        </Inline>
+      </Stack>
+    </Box>
   );
 }
 // @doppel:req R43,R45 -- the code linked to the change in Jira; a warning when it moved on after the approved architecture
@@ -496,16 +560,21 @@ function RowGroups({ rows, selectedId, onOpen }) {
 export function FilterLine({ filter, selectedId, blockName, openCount, inside = null, selectedTitle = null, onShowAll, onView = () => {} }) {
   if (!filter && !selectedId) return null;
   const short = (s) => (s.length > 70 ? `${s.slice(0, 69).replace(/\s+\S*$/, '')}…` : s);
+  // a grey strip, only while a part or a risk is picked, with one button to show everything again
   return (
-    <Inline space="space.100" alignBlock="center" shouldWrap>
-      <Text size="small" color="color.text.subtle">
-        {filter ? `Risks on ${blockName} (${openCount} open)`
-          : selectedTitle ? `The diagram highlights the parts of the risk you opened: "${short(selectedTitle)}"`
-            : 'The diagram highlights the parts of the risk you opened.'}
-      </Text>
-      <Button appearance="subtle" spacing="compact" onClick={onShowAll}>{filter ? 'Show all' : 'Show all risks on the diagram'}</Button>
-      {filter && inside ? <Button appearance="subtle" spacing="compact" onClick={() => onView(inside.id)}>{`Open ${inside.title} ›`}</Button> : null}
-    </Inline>
+    <Box padding="space.100" backgroundColor="color.background.neutral" xcss={boxStyle}>
+      <Inline space="space.100" alignBlock="center" spread="space-between" shouldWrap>
+        <Text size="small">
+          {filter ? `Risks on ${blockName} (${openCount} open)`
+            : selectedTitle ? `On the diagram: ${short(selectedTitle)}`
+              : 'On the diagram: the parts of the risk you opened'}
+        </Text>
+        <Inline space="space.050" alignBlock="center">
+          {filter && inside ? <Button appearance="subtle" spacing="compact" onClick={() => onView(inside.id)}>{`Open ${inside.title} ›`}</Button> : null}
+          <Button appearance="subtle" spacing="compact" onClick={onShowAll}>{filter ? 'Show all' : 'Show all risks'}</Button>
+        </Inline>
+      </Inline>
+    </Box>
   );
 }
 
@@ -535,7 +604,7 @@ export function SnapshotLine({ panel }) {
   if (!s) return null;
   return (
     <Stack space="space.050">
-      {/* the line itself sits on the Ask line, short; an older panel without it keeps the long line here */}
+      {/* the line itself sits in the architecture box, short; an older panel without it keeps the long line here */}
       {s.line && !s.checked ? <Text size="small" color="color.text.subtle">{s.line}</Text> : null}
       {list(s.warnings).length ? (
         <SectionMessage appearance="warning" title="The diagrams may not match the approved architecture">
@@ -590,7 +659,7 @@ export function PanelView({
   panel, openId = null, selectedId = null, filter = null, showDone = false, showLater = false, expanded = false, viewId = null,
   note = '', checked = [], busy = false, markError = null, form = null, formError = null,
   onOpen = () => {}, onClose = () => {}, onNote = () => {}, onCheck = () => {}, onMark = () => {}, onShowAll = () => {}, onToggleDone = () => {}, onToggleLater = () => {},
-  onExpand = () => {}, onView = () => {}, onAsk = null, onSources = null,
+  onExpand = () => {}, onView = () => {}, onAsk = null, askError = null, onSources = null,
   pick = {}, onTogglePart, onSetParts, onPickView, onToggleKind, onDescription, onSave,
 }) {
   if (panel?.status === 'insufficient') {
@@ -634,9 +703,9 @@ export function PanelView({
             </Inline>
           ) : <Frame resource={DIAGRAM_FRAME} />
       ) : null}
-      {ok ? <ApprovalLine panel={panel} /> : null}
+      {ok ? <ArchitectureBox panel={panel} /> : null}
+      {ok ? <AskLine onAsk={onAsk} sources={panel.sources} onSources={onSources} error={askError} /> : null}
       {ok ? <CodeLine panel={panel} /> : null}
-      {ok ? <AskLine onAsk={onAsk} sources={panel.sources} onSources={onSources} checked={panel.snapshot?.checked ?? null} update={panel.history?.update ?? null} /> : null}
       {ok ? <SnapshotLine panel={panel} /> : null}
       {ok ? <HistoryBlock history={panel.history} /> : null}
       {list(panel?.unknownLabels).map((l, i) => (
@@ -646,7 +715,16 @@ export function PanelView({
         <SectionMessage appearance="information"><Text>No block was matched. Add block:&lt;block id&gt; labels to the change request.</Text></SectionMessage>
       ) : null}
       <FilterLine filter={filter} selectedId={selectedId} selectedTitle={rows.find((r) => r.id === selectedId)?.title ?? null} blockName={blockName} openCount={openRows.length} inside={inside} onShowAll={onShowAll} onView={onView} />
-      {ok && rows.length > 0 ? <Text size="small" color="color.text.subtle">{`What to look at ${STAGE_LABEL[stage] ?? STAGE_LABEL.build}${panel?.statusName ? ` (${panel.statusName})` : ''}:`}</Text> : null}
+      {ok && rows.length > 0 ? (
+        // the list heading: the stage, the Jira status as a label, the open count on the right
+        <Inline space="space.100" alignBlock="center" spread="space-between" shouldWrap>
+          <Inline space="space.100" alignBlock="center">
+            <Text weight="semibold">{`What to look at ${STAGE_LABEL[stage] ?? STAGE_LABEL.build}`}</Text>
+            {panel?.statusName ? <Lozenge>{panel.statusName}</Lozenge> : null}
+          </Inline>
+          <Text size="small" color="color.text.subtle">{`${openRows.length} open`}</Text>
+        </Inline>
+      ) : null}
       <RowGroups rows={openRows} selectedId={selectedId} onOpen={onOpen} />
       {ok && rows.length > 0 && openRows.length === 0 ? <Text>{filter ? 'Nothing open on this part for now.' : 'Nothing open for now.'}</Text> : null}
       {suggestionRows.length ? (
@@ -812,13 +890,26 @@ export const IssuePanel = () => {
     return () => { gone = true; };
   }, []);
   // @doppel:req R2,R43 -- the risk's details are a modal over the page, and Rovo opens beside it, under the modal's
-  // backdrop: once Rovo is open the details close, and the risk stays selected (the diagram still shows it).
-  // If Rovo cannot be opened, the details stay open with the reason.
-  const ask = useCallback((row) => {
+  // backdrop. Rovo opened while the modal was closing came up empty (the question was lost), so the details close
+  // first and Rovo opens a moment after, with the question. The risk stays selected: the diagram still shows it.
+  const [pendingAsk, setPendingAsk] = useState(null);
+  const [askError, setAskError] = useState(null);
+  const openRovo = useCallback((row) => {
+    setAskError(null);
     Promise.resolve(rovo.open({ ...ROVO_AGENT, prompt: askPrompt(state.panel?.issueKey, row) }))
-      .then(() => { if (row) { setOpenId(null); setExpanded(false); } })
-      .catch((e) => setMarkError(`Rovo could not be opened: ${e?.message ?? 'unknown error'}`));
+      .catch((e) => setAskError(`Rovo could not be opened: ${e?.message ?? 'unknown error'}`));
   }, [state.panel]);
+  const ask = useCallback((row) => {
+    if (!row) { openRovo(null); return; }
+    setOpenId(null);
+    setExpanded(false);
+    setPendingAsk({ row });
+  }, [openRovo]);
+  useEffect(() => {
+    if (!pendingAsk || openId !== null || expanded) return undefined;
+    const t = setTimeout(() => { setPendingAsk(null); openRovo(pendingAsk.row); }, ROVO_AFTER_CLOSE_MS);
+    return () => clearTimeout(t);
+  }, [pendingAsk, openId, expanded, openRovo]);
 
   // @doppel:req R43 -- "Sources" opens the project settings page where the expert's sources are set
   const openSources = useCallback(() => {
@@ -897,6 +988,7 @@ export const IssuePanel = () => {
       onCheck={(c) => setChecked((xs) => (xs.includes(c) ? xs.filter((x) => x !== c) : [...xs, c]))}
       onMark={mark}
       onAsk={canAsk ? ask : null}
+      askError={askError}
       onSources={openSources}
       form={form}
       formError={formError}
