@@ -557,6 +557,16 @@ test('the risk details offer Ask Phase Advisor, which opens the agent with the r
   assert.ok(prompt.startsWith(`Explain the risk "${row.title}" on BIKE-4:`));
   assert.match(prompt, /what we learnt before/);
   assert.deepEqual({ ...ROVO_AGENT }, { type: 'forge', agentKey: 'phase-advisor-agent', agentName: 'Phase Advisor' });
+  // the general question at the top of the panel
+  const top = expand(PanelView({ panel, onAsk: (r) => asked.push(r) }));
+  find(top, 'Button').find((b) => textOf(b.children) === 'Ask Phase Advisor').props.onClick();
+  assert.equal(asked.at(-1), null);
+  assert.match(askPrompt('BIKE-4', null), /^Explain the risks on BIKE-4 in plain words/);
+  assert.equal(find(expand(PanelView({ panel })), 'Button').find((b) => textOf(b.children) === 'Ask Phase Advisor'), undefined);
+  // a selected risk: the filter line names it
+  const selected = textOf(expand(PanelView({ panel, selectedId: row.id })));
+  assert.ok(selected.includes('The diagram highlights the parts of the risk you opened: "'), selected);
+  assert.ok(selected.includes('Show all risks on the diagram'));
 });
 
 // @doppel:req R43 -- with the project's repository set, the files of a risk open at the approved commit

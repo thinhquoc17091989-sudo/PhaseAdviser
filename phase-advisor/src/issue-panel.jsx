@@ -31,8 +31,22 @@ const list = (v) => (Array.isArray(v) ? v : []);
 export const ROVO_AGENT = Object.freeze({ type: 'forge', agentKey: 'phase-advisor-agent', agentName: 'Phase Advisor' });
 /** The question the Rovo chat opens with: the risk by its title, so the agent's explain-risk finds it. */
 export function askPrompt(issueKey, row) {
-  const title = String(row?.fullTitle ?? row?.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
-  return `Explain the risk "${title}" on ${issueKey ?? 'this issue'}: what it means, why it applies to this change, which parts and files it is about, what we learnt before on these parts, and what I should check.`;
+  const key = issueKey ?? 'this issue';
+  // no row: the general question from the top of the panel
+  if (!row) return `Explain the risks on ${key} in plain words: what the change touches, which risk matters most and why, and what I should check first.`;
+  const title = String(row.fullTitle ?? row.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  return `Explain the risk "${title}" on ${key}: what it means, why it applies to this change, which parts and files it is about, what we learnt before on these parts, and what I should check.`;
+}
+
+// @doppel:req R2,R43 -- the expert is one click away at the top of the panel, not only inside a risk
+export function AskLine({ onAsk = null }) {
+  if (!onAsk) return null;
+  return (
+    <Inline space="space.100" alignBlock="center" shouldWrap>
+      <Button appearance="discovery" spacing="compact" onClick={() => onAsk(null)}>Ask Phase Advisor</Button>
+      <Text size="small" color="color.text.subtle">Explains any risk in plain words, from the architecture, the code and the lessons learnt. Open a risk to ask about that one.</Text>
+    </Inline>
+  );
 }
 
 /** A link for a fact source: model facts open the architecture page, change request facts the issue. */
@@ -428,14 +442,18 @@ function RowGroups({ rows, selectedId, onOpen }) {
   });
 }
 
-function FilterLine({ filter, selectedId, blockName, openCount, inside = null, onShowAll, onView = () => {} }) {
+// @doppel:req R43 -- what the diagram is limited to, in words: one part's risks, or the parts of the risk last opened
+export function FilterLine({ filter, selectedId, blockName, openCount, inside = null, selectedTitle = null, onShowAll, onView = () => {} }) {
   if (!filter && !selectedId) return null;
+  const short = (s) => (s.length > 70 ? `${s.slice(0, 69).replace(/\s+\S*$/, '')}…` : s);
   return (
     <Inline space="space.100" alignBlock="center" shouldWrap>
       <Text size="small" color="color.text.subtle">
-        {filter ? `Risks on ${blockName} (${openCount} open)` : 'The diagram shows one risk.'}
+        {filter ? `Risks on ${blockName} (${openCount} open)`
+          : selectedTitle ? `The diagram highlights the parts of the risk you opened: "${short(selectedTitle)}"`
+            : 'The diagram highlights the parts of the risk you opened.'}
       </Text>
-      <Button appearance="subtle" spacing="compact" onClick={onShowAll}>Show all</Button>
+      <Button appearance="subtle" spacing="compact" onClick={onShowAll}>{filter ? 'Show all' : 'Show all risks on the diagram'}</Button>
       {filter && inside ? <Button appearance="subtle" spacing="compact" onClick={() => onView(inside.id)}>{`Open ${inside.title} ›`}</Button> : null}
     </Inline>
   );
@@ -500,7 +518,7 @@ export function FullScreen({
               </Stack>
             ) : (
               <Stack space="space.150">
-                <FilterLine filter={filter} selectedId={selectedId} blockName={blockName} openCount={rows.length} inside={inside} onShowAll={onShowAll} onView={onView} />
+                <FilterLine filter={filter} selectedId={selectedId} selectedTitle={rows.find((r) => r.id === selectedId)?.title ?? null} blockName={blockName} openCount={rows.length} inside={inside} onShowAll={onShowAll} onView={onView} />
                 {filter ? <RowGroups rows={rows} selectedId={selectedId} onOpen={onOpen} /> : (
                   <Text size="small" color="color.text.subtle">Click a block to list its open risks.</Text>
                 )}
@@ -553,6 +571,7 @@ export function PanelView({
   return (
     <Stack space="space.150">
       {ok ? <SummaryLine panel={panel} /> : null}
+      {ok ? <AskLine onAsk={onAsk} /> : null}
       {message}
       {ok ? <ViewSwitcher panel={panel} viewId={view?.id} onView={onView} /> : null}
       {ok && view ? (
@@ -575,7 +594,7 @@ export function PanelView({
       {ok && list(panel.impacted).length === 0 ? (
         <SectionMessage appearance="information"><Text>No block was matched. Add block:&lt;block id&gt; labels to the change request.</Text></SectionMessage>
       ) : null}
-      <FilterLine filter={filter} selectedId={selectedId} blockName={blockName} openCount={openRows.length} inside={inside} onShowAll={onShowAll} onView={onView} />
+      <FilterLine filter={filter} selectedId={selectedId} selectedTitle={rows.find((r) => r.id === selectedId)?.title ?? null} blockName={blockName} openCount={openRows.length} inside={inside} onShowAll={onShowAll} onView={onView} />
       {ok && rows.length > 0 ? <Text size="small" color="color.text.subtle">{`What to look at ${STAGE_LABEL[stage] ?? STAGE_LABEL.build}${panel?.statusName ? ` (${panel.statusName})` : ''}:`}</Text> : null}
       <RowGroups rows={openRows} selectedId={selectedId} onOpen={onOpen} />
       {ok && rows.length > 0 && openRows.length === 0 ? <Text>{filter ? 'Nothing open on this part for now.' : 'Nothing open for now.'}</Text> : null}
