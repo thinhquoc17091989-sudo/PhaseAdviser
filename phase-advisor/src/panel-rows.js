@@ -460,6 +460,8 @@ export function buildRows(risks, { model, direct = [], ruleTitles = new Map() } 
       riskIds: rs.map((r) => r.id),
       openIds: rs.filter((r) => stateOf(r) === 'open').map((r) => r.id),
       blocks: uniq(rs.flatMap((r) => arr(r.blocks))),
+      // the requirements the risk names (ids, for finding them in the code; the panel shows their words)
+      requirements: reqIdsOf(rs, reqText),
       edges: uniq(rs.flatMap((r) => arr(r.edges).map(edgeKey))),
       focus: uniq(rs.map((r) => r.focus).filter(Boolean)),
       facts,

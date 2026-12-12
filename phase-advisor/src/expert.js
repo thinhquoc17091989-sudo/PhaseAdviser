@@ -1,5 +1,6 @@
 import api, { assumeTrustedRoute } from '@forge/api';
 
+import { codePlaces, placesForAgent } from './code-places.js';
 import { formatOperationError, getCrRisks as defaultGetCrRisks, shapeKnowledgePages } from './context.js';
 import {
   checkSources, createKnowledgeStore, describeSources, LESSON_LABELS, lessonIssuesJql, lessonPagesCql, repoFileLink,
@@ -106,6 +107,10 @@ export function partFacts(model, id, { repoUrl = null, commit = null } = {}) {
     links: [...arr(block.code), ...arr(block.tests)]
       .map((file) => ({ file, link: repoFileLink(repoUrl, commit, file) }))
       .filter((l) => l.link),
+    // where the part and each of its requirements are in the code, by line
+    whereInCode: placesForAgent(codePlaces(model, {
+      blocks: [block.id], requirements: arr(block.requirements).map((r) => r?.id).filter(Boolean), repoUrl, commit, max: 12,
+    }).places),
   };
 }
 
@@ -237,6 +242,8 @@ export function createExpert(deps = {}) {
         evidence: row.evidence ?? null,
         files: row.files,
         tests: row.tests,
+        // where in the code, by line, and how sure (marked in the code, found by name, a best guess, or only the file)
+        whereInCode: placesForAgent(row.places),
         handled: row.handled ?? null,
         mark: row.mark ?? null,
       },

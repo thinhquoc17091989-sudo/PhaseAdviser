@@ -9,7 +9,9 @@ import { reasonRisks } from './risk-reasoner.js';
 import { createReviewState } from './review-state.js';
 import { createSettingsStore } from './settings.js';
 import { createKnowledgeStore, repoFileLink } from './knowledge.js';
+import { codePlaces } from './code-places.js';
 import { codeFacts, readDevSummary } from './dev-info.js';
+import { sourceSummary } from './knowledge-cards.js';
 import { buildRecord, decideHistory, isFrozen } from './analysis-history.js';
 import { approvalLine, buildRows, notRunLines, summarise } from './panel-rows.js';
 import { blocksOfView, checkSnapshot, fileNameHints, pickOutline, touchedViews, viewTitle } from './views.js';
@@ -729,10 +731,17 @@ export async function buildPanel(analysis, deps = {}) {
   const rows = buildRows(risks, { model, direct: directIds, ruleTitles: ruleTitles() });
   // @doppel:req R43 -- the files of a row open in the repository at the approved commit, when the project names its repository
   const knowledgeStore = deps.knowledgeStore ?? createKnowledgeStore();
-  const repoUrl = (await knowledgeStore.getKnowledge(analysis.projectKey).catch(() => null))?.code?.repoUrl || null;
+  const knowledge = await knowledgeStore.getKnowledge(analysis.projectKey).catch(() => null);
+  const repoUrl = knowledge?.code?.repoUrl || null;
   const commit = current?.approved?.commit ?? null;
   for (const row of rows) {
-    row.links = [...row.files, ...row.tests].map((file) => ({ file, link: repoFileLink(repoUrl, commit, file) })).filter((l) => l.link);
+    // @doppel:req R43 -- where the risk is in the code, by line, when the architecture says so; files without a place keep a file link
+    const { places, more } = codePlaces(model, { blocks: row.blocks, requirements: row.requirements, repoUrl, commit });
+    row.places = places;
+    row.morePlaces = more;
+    const placed = new Set(places.map((p) => p.file));
+    row.links = [...row.files, ...row.tests].filter((file) => !placed.has(file))
+      .map((file) => ({ file, link: repoFileLink(repoUrl, commit, file) })).filter((l) => l.link);
   }
   // @doppel:req R43,R45 -- the code linked to the change in Jira, and a warning when it moved on after the approved architecture
   const dev = client ? await (deps.readDevSummary ?? readDevSummary)(client, analysis.issueKey).catch(() => null) : null;
@@ -782,6 +791,8 @@ export async function buildPanel(analysis, deps = {}) {
     packs: analysis.packs ?? [],
     notRead: analysis.notRead ?? [],
     code,
+    // @doppel:req R43 -- which sources the expert uses, from the project settings
+    sources: sourceSummary(knowledge ?? {}),
   };
 }
 

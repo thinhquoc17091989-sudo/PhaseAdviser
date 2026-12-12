@@ -143,11 +143,9 @@ export function checkSnapshot(model, pages = []) {
 
   const approved = views.map((v) => ({ id: v.id, a: v.approved ?? model?.approved ?? null }));
   const commits = uniq(approved.map((x) => x.a?.commit).filter(Boolean));
-  if (commits.length > 1) {
-    warnings.push(`The views were approved at different commits: ${approved.filter((x) => x.a?.commit).map((x) => `${title(x.id)} ${short(x.a.commit)}`).join(', ')}.`);
-  }
+  // Views are reviewed one by one, so a view nobody changed keeps its older approval: different commits are normal.
   if (commits.length && approved.some((x) => !x.a?.commit)) {
-    warnings.push(`Not approved: ${approved.filter((x) => !x.a?.commit).map((x) => title(x.id)).join(', ')}.`);
+    warnings.push(`${approved.filter((x) => !x.a?.commit).map((x) => title(x.id)).join(', ')} ${approved.filter((x) => !x.a?.commit).length === 1 ? 'is' : 'are'} not approved yet. Review and approve in Doppelgeist, then publish.`);
   }
   const latest = approved.map((x) => x.a).filter(Boolean).sort((a, b) => String(b.at ?? '').localeCompare(String(a.at ?? '')))[0] ?? null;
 
@@ -177,7 +175,8 @@ export function checkSnapshot(model, pages = []) {
     out.push({ id: view.id, pageId: p.pageId ?? null, version: p.version ?? null, commit: svgCommit ?? viewCommit });
   }
   return {
-    commit: commits.length === 1 ? commits[0] : null,
+    // the latest approval: with views approved at different times, the newest one
+    commit: commits.length === 1 ? commits[0] : (latest?.commit ?? null),
     at: latest?.at ?? null,
     by: latest?.by ?? null,
     consistent: warnings.length === 0,

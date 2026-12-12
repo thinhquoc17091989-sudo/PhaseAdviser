@@ -3,7 +3,7 @@ import ForgeReconciler, {
   Box, Button, Checkbox, DynamicTable, Frame, Heading, Inline, Link, Lozenge, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle,
   ModalTransition, Pressable, SectionMessage, Select, Stack, Text, TextArea, xcss,
 } from '@forge/react';
-import { events, invoke, rovo } from '@forge/bridge';
+import { events, invoke, rovo, router } from '@forge/bridge';
 import { EVENTS, nextFilter, rowsOfBlock } from './diagram-focus.js';
 import { viewOfRow } from './views.js';
 
@@ -28,6 +28,7 @@ const MARK_APPEARANCE = { new: 'new', 'no longer applies': 'removed', unchanged:
 const list = (v) => (Array.isArray(v) ? v : []);
 
 // @doppel:req R2,R43 -- "Ask Phase Advisor": the Rovo agent opens with a question about the risk the user is reading
+export const SETTINGS_MODULE = 'phase-advisor-settings';
 export const ROVO_AGENT = Object.freeze({ type: 'forge', agentKey: 'phase-advisor-agent', agentName: 'Phase Advisor' });
 /** The question the Rovo chat opens with: the risk by its title, so the agent's explain-risk finds it. */
 export function askPrompt(issueKey, row) {
@@ -39,13 +40,22 @@ export function askPrompt(issueKey, row) {
 }
 
 // @doppel:req R2,R43 -- the expert is one click away at the top of the panel, not only inside a risk
-export function AskLine({ onAsk = null }) {
-  if (!onAsk) return null;
+// Below the diagram: the button, and which sources the expert uses (set in Project settings › Apps › Phase Advisor).
+export function AskLine({ onAsk = null, sources = [], onSources = null }) {
+  const items = list(sources);
+  if (!onAsk && items.length === 0) return null;
   return (
-    <Inline space="space.100" alignBlock="center" shouldWrap>
-      <Button appearance="discovery" spacing="compact" onClick={() => onAsk(null)}>Ask Phase Advisor</Button>
-      <Text size="small" color="color.text.subtle">Explains any risk in plain words, from the architecture, the code and the lessons learnt. Open a risk to ask about that one.</Text>
-    </Inline>
+    <Stack space="space.050">
+      <Inline space="space.100" alignBlock="center" shouldWrap>
+        {onAsk ? <Button appearance="discovery" spacing="compact" onClick={() => onAsk(null)}>Ask Phase Advisor</Button> : null}
+        {onSources ? <Button appearance="subtle" spacing="compact" onClick={onSources}>Sources</Button> : null}
+      </Inline>
+      {items.length ? (
+        <Text size="small" color="color.text.subtle">
+          {`Uses ${items.map((s) => `${s.source}: ${s.from}`).join(' · ')}. Set in Project settings › Apps › Phase Advisor.`}
+        </Text>
+      ) : null}
+    </Stack>
   );
 }
 
@@ -105,6 +115,32 @@ export function noteWithChecks(note, checked) {
   return `${text ? `${text}\n` : ''}Checked: ${ticked.join('; ')}`.slice(0, MAX_NOTE);
 }
 
+// @doppel:req R43 -- where the risk is in the code: the lines at the approved commit, how sure, and links to open them
+// Each place: what it is (a part's name or a requirement's words), the file and lines on the repository's site,
+// then github.dev and the editors (Kiro, VS Code) through Doppelgeist, which finds the place again if the lines moved.
+export function CodePlaces({ places, more = 0 }) {
+  return (
+    <Stack space="space.050">
+      <Heading size="xsmall">Where in the code</Heading>
+      {list(places).map((p) => (
+        <Stack key={`${p.kind}|${p.req ?? p.block}|${p.file}|${p.from}`} space="space.025">
+          <Inline space="space.100" alignBlock="center" shouldWrap>
+            {p.link ? <Link href={p.link} openNewTab>{p.label}</Link> : <Text>{p.label}</Text>}
+            {p.note ? <Lozenge appearance={p.how === 'phrase' ? 'moved' : 'default'}>{p.note}</Lozenge> : null}
+          </Inline>
+          <Inline space="space.100" alignBlock="center" shouldWrap>
+            <Text size="small" color="color.text.subtle">{p.kind === 'requirement' ? `Does ${p.about}` : p.about}</Text>
+            {p.kiro ? <Link href={p.kiro}>Open in Kiro</Link> : null}
+            {p.vscode ? <Link href={p.vscode}>Open in VS Code</Link> : null}
+            {p.dev ? <Link href={p.dev} openNewTab>github.dev</Link> : null}
+          </Inline>
+        </Stack>
+      ))}
+      {more > 0 ? <Text size="small" color="color.text.subtle">{`and ${more} more ${more === 1 ? 'place' : 'places'}; ask Phase Advisor for all of them`}</Text> : null}
+    </Stack>
+  );
+}
+
 // @doppel:req R43 -- the details of one row: why it matters, what to check (ticked into the note), the evidence, code and tests
 // Shared by the details modal and the full screen view (which shows them under the diagram instead of a second modal).
 export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}, error = null, onAsk = null }) {
@@ -145,10 +181,12 @@ export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}
               <Evidence row={row} />
               {arch ? <Inline><Link href={arch.href} openNewTab>{`Open the architecture${row.architecture.version != null ? ` (v${row.architecture.version})` : ''}`}</Link></Inline> : null}
             </Stack>
-            <Text size="small">{`Code: ${files.length ? files.join(', ') : 'not mapped'} · Tests: ${tests.length ? tests.join(', ') : 'not mapped'}`}</Text>
+            {list(row.places).length ? <CodePlaces places={row.places} more={row.morePlaces} />
+              : <Text size="small">{`Code: ${files.length ? files.join(', ') : 'not mapped'} · Tests: ${tests.length ? tests.join(', ') : 'not mapped'}`}</Text>}
             {list(row.links).length ? (
               // @doppel:req R43 -- the files in the repository at the approved commit
               <Inline space="space.150" shouldWrap>
+                {list(row.places).length ? <Text size="small">Other files:</Text> : null}
                 {list(row.links).map((l) => <Link key={l.link} href={l.link} openNewTab>{l.file}</Link>)}
               </Inline>
             ) : null}
@@ -489,7 +527,7 @@ export function SnapshotLine({ panel }) {
       {list(s.warnings).length ? (
         <SectionMessage appearance="warning" title="The diagrams may not match the approved architecture">
           {s.warnings.map((w, i) => <Text key={i}>{w}</Text>)}
-          <Text>The risks come from the architecture itself; the diagrams are only the picture.</Text>
+          <Text>To fix: publish the architecture again from Doppelgeist; it writes the diagrams and the architecture together. The risks are still right: they come from the architecture itself, the diagrams are only the picture.</Text>
         </SectionMessage>
       ) : null}
     </Stack>
@@ -539,7 +577,7 @@ export function PanelView({
   panel, openId = null, selectedId = null, filter = null, showDone = false, showLater = false, expanded = false, viewId = null,
   note = '', checked = [], busy = false, markError = null, form = null, formError = null,
   onOpen = () => {}, onClose = () => {}, onNote = () => {}, onCheck = () => {}, onMark = () => {}, onShowAll = () => {}, onToggleDone = () => {}, onToggleLater = () => {},
-  onExpand = () => {}, onView = () => {}, onAsk = null,
+  onExpand = () => {}, onView = () => {}, onAsk = null, onSources = null,
   pick = {}, onTogglePart, onSetParts, onPickView, onToggleKind, onDescription, onSave,
 }) {
   if (panel?.status === 'insufficient') {
@@ -571,7 +609,6 @@ export function PanelView({
   return (
     <Stack space="space.150">
       {ok ? <SummaryLine panel={panel} /> : null}
-      {ok ? <AskLine onAsk={onAsk} /> : null}
       {message}
       {ok ? <ViewSwitcher panel={panel} viewId={view?.id} onView={onView} /> : null}
       {ok && view ? (
@@ -586,6 +623,7 @@ export function PanelView({
       ) : null}
       {ok ? <ApprovalLine panel={panel} /> : null}
       {ok ? <CodeLine panel={panel} /> : null}
+      {ok ? <AskLine onAsk={onAsk} sources={panel.sources} onSources={onSources} /> : null}
       {ok ? <SnapshotLine panel={panel} /> : null}
       {ok ? <HistoryBlock history={panel.history} /> : null}
       {list(panel?.unknownLabels).map((l, i) => (
@@ -765,6 +803,14 @@ export const IssuePanel = () => {
       .catch((e) => setMarkError(`Rovo could not be opened: ${e?.message ?? 'unknown error'}`));
   }, [state.panel]);
 
+  // @doppel:req R43 -- "Sources" opens the project settings page where the expert's sources are set
+  const openSources = useCallback(() => {
+    const key = state.panel?.issueKey ?? '';
+    const projectKey = key.includes('-') ? key.slice(0, key.lastIndexOf('-')) : undefined;
+    Promise.resolve(router.open({ target: 'module', moduleKey: SETTINGS_MODULE, projectKey }))
+      .catch(() => {}); // the line under the button names the menu path
+  }, [state.panel]);
+
   const mark = async (row) => {
     setBusy(true);
     setMarkError(null);
@@ -834,6 +880,7 @@ export const IssuePanel = () => {
       onCheck={(c) => setChecked((xs) => (xs.includes(c) ? xs.filter((x) => x !== c) : [...xs, c]))}
       onMark={mark}
       onAsk={canAsk ? ask : null}
+      onSources={openSources}
       form={form}
       formError={formError}
       pick={{ viewId: pickId, image: pickImages[pickId] ?? null, loading: pickLoading, error: pickError }}

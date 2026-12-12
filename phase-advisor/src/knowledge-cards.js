@@ -84,4 +84,21 @@ export function describeSources(s = {}) {
   return cards;
 }
 
+// @doppel:req R43 -- one line for the panel: which sources the expert uses and where they come from (the settings, not a live check)
+/** `knowledge` is the stored settings ({ lessons, knowledge, code }); `teamworkGraph` whether the graph is connected. */
+export function sourceSummary(knowledge = {}, { teamworkGraph = false } = {}) {
+  const spaces = (xs) => (arr(xs).length ? `spaces ${arr(xs).join(', ')}` : 'all spaces');
+  const repo = String(knowledge?.code?.repoUrl ?? '');
+  const HOSTS = { 'github.com': 'GitHub', 'gitlab.com': 'GitLab', 'bitbucket.org': 'Bitbucket' };
+  const m = /^https:\/\/([^/]+)\/(.+)$/.exec(repo);
+  const repoName = m ? `${HOSTS[m[1]] ?? m[1]} ${m[2].split('/').pop()}` : '';
+  return [
+    { source: 'Architecture', from: 'Confluence (approved page)' },
+    { source: 'Lessons learnt', from: `Confluence (${spaces(knowledge?.lessons?.spaces)})${knowledge?.lessons?.jira === false ? '' : ', Jira'}` },
+    { source: 'Code', from: `${repoName ? `${repoName}, ` : 'no repository set, '}Jira development information` },
+    { source: 'Other knowledge', from: `Confluence (${spaces(knowledge?.knowledge?.spaces)})` },
+    { source: 'Teamwork Graph', from: teamworkGraph ? 'connected' : 'not connected' },
+  ];
+}
+
 // @doppel:end block=settings-page

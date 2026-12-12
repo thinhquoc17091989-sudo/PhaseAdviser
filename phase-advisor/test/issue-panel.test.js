@@ -121,7 +121,8 @@ async function loadPanelModule() {
       export default { render() {} };`,
     '@forge/bridge': `export const invoke = async () => ({});
       export const events = { on: async () => ({ unsubscribe() {} }), emit: async () => {} };
-      export const rovo = { isEnabled: async () => true, open: async () => {} };`,
+      export const rovo = { isEnabled: async () => true, open: async () => {} };
+      export const router = { open: async () => {} };`,
   };
   const result = await build({
     entryPoints: [new URL('../src/issue-panel.jsx', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')],
@@ -198,6 +199,39 @@ test('the details of a row without an evidence table show facts with links, code
   assert.ok(find(modal, 'Link').some((l) => /viewpage\.action\?pageId=10/.test(l.props.href)));
   assert.equal(find(modal, 'TextArea').length, 1);
   assert.ok(find(modal, 'Button').some((b) => textOf(b.children) === 'Mark handled'));
+});
+
+// @doppel:req R43 -- with places, the details show where in the code: lines on the repository's site, how sure, the editor links
+test('the details of a row with code places show the lines, how sure, and links to open them', async () => {
+  const { PanelView } = await loadPanelModule();
+  const { resolvers } = setup();
+  const loaded = (await resolvers.getPanel(req('BIKE-4'))).panel;
+  const found = loaded.rows.find((r) => r.state === 'open' && r.files.length > 0);
+  const place = (over) => ({
+    kind: 'part', block: 'billing', req: null, about: 'Billing', file: 'src/billing.js', from: 1, to: 50, lines: 'lines 1–50',
+    label: 'src/billing.js lines 1–50', how: 'marker', note: null, link: 'https://github.com/t/r/blob/abc1234/src/billing.js#L1-L50',
+    dev: 'https://github.dev/t/r/blob/abc1234/src/billing.js', kiro: 'kiro://doppel.doppel/open?repo=x&block=billing', vscode: 'vscode://doppel.doppel/open?repo=x&block=billing', ...over,
+  });
+  const row = {
+    ...found,
+    places: [place({}), place({ kind: 'requirement', req: 'R6', about: '"Charge the card when the ride ends"', from: 40, to: 40, label: 'src/billing.js line 40', how: 'phrase', note: 'best guess from the requirement' })],
+    morePlaces: 3,
+    links: [{ file: 'test/billing.test.js', link: 'https://github.com/t/r/blob/abc1234/test/billing.test.js' }],
+  };
+  const panel = { ...loaded, rows: loaded.rows.map((r) => (r.id === row.id ? row : r)) };
+  const modal = find(expand(PanelView({ panel, openId: row.id })), 'Modal');
+  const text = textOf(modal);
+  assert.match(text, /Where in the code/);
+  assert.match(text, /src\/billing\.js lines 1–50/);
+  assert.match(text, /Does "Charge the card when the ride ends"/);
+  assert.match(text, /best guess from the requirement/);
+  assert.match(text, /and 3 more places/);
+  assert.match(text, /Other files:/);
+  assert.ok(!/Code: .* · Tests: /.test(text), 'the file list gives way to the places');
+  const hrefs = find(modal, 'Link').map((l) => l.props.href);
+  for (const h of [row.places[0].link, row.places[0].dev, row.places[0].kiro, row.places[0].vscode, row.links[0].link]) assert.ok(hrefs.includes(h), h);
+  // the editor links open in the editor, not in a new browser tab
+  assert.ok(!find(modal, 'Link').find((l) => l.props.href === row.places[0].kiro).props.openNewTab);
 });
 
 // @doppel:req R43 -- details: why it matters, one checkbox per check, the evidence table, one architecture link, the rule in small print
@@ -563,6 +597,19 @@ test('the risk details offer Ask Phase Advisor, which opens the agent with the r
   assert.equal(asked.at(-1), null);
   assert.match(askPrompt('BIKE-4', null), /^Explain the risks on BIKE-4 in plain words/);
   assert.equal(find(expand(PanelView({ panel })), 'Button').find((b) => textOf(b.children) === 'Ask Phase Advisor'), undefined);
+  // below the diagram, not above it: the button comes after the Frame
+  const order = [];
+  walk(top, (n) => { if (n.type === 'Frame') order.push('diagram'); if (n.type === 'Button' && textOf(n.children) === 'Ask Phase Advisor') order.push('ask'); });
+  assert.deepEqual(order, ['diagram', 'ask']);
+  // the sources the expert uses, and the button to the settings page
+  const opened = [];
+  const withSources = expand(PanelView({ panel, onAsk: () => {}, onSources: () => opened.push('settings') }));
+  find(withSources, 'Button').find((b) => textOf(b.children) === 'Sources').props.onClick();
+  assert.deepEqual(opened, ['settings']);
+  const line = textOf(withSources);
+  assert.ok(line.includes('Uses Architecture: Confluence (approved page) · Lessons learnt: Confluence (all spaces), Jira · Code: no repository set, Jira development information'), line);
+  assert.ok(line.includes('Teamwork Graph: not connected. Set in Project settings › Apps › Phase Advisor.'));
+  assert.doesNotMatch(line, /Explains any risk in plain words/);
   // a selected risk: the filter line names it
   const selected = textOf(expand(PanelView({ panel, selectedId: row.id })));
   assert.ok(selected.includes('The diagram highlights the parts of the risk you opened: "'), selected);

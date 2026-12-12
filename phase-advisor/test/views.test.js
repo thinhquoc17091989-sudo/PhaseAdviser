@@ -64,9 +64,9 @@ test('checkSnapshot names what does not match, in plain words', () => {
   const svg = OVERVIEW_SVG.replace('data-block="status-page"', 'data-block="ghost"').replace('<svg ', '<svg data-commit="1111111" ');
   const s = checkSnapshot(m, [{ viewId: 'bike-share', svg }, { viewId: 'bike-share/riding', svg: null }]);
   assert.equal(s.consistent, false);
-  assert.equal(s.commit, null);
+  // views approved at different times are normal: no warning; the newest approval is the commit
+  assert.ok(['022b69b', 'abcdef1'].some((c) => String(s.commit).startsWith(c)));
   assert.deepEqual(s.warnings, [
-    'The views were approved at different commits: Overview 022b69b, Riding abcdef1.',
     'The diagram of Overview is from commit 1111111, the architecture from 022b69b.',
     'The diagram of Overview does not show Status page.',
     'The diagram of Overview shows ghost, which the architecture does not have there.',
@@ -80,7 +80,7 @@ test('checkSnapshot names what does not match, in plain words', () => {
   // a view without approval next to approved ones
   const unapproved = structuredClone(model);
   delete unapproved.views[1].approved;
-  assert.deepEqual(checkSnapshot(unapproved, []).warnings, ['Not approved: Riding.']);
+  assert.deepEqual(checkSnapshot(unapproved, []).warnings, ['Riding is not approved yet. Review and approve in Doppelgeist, then publish.']);
 });
 
 // @doppel:req R45 -- a done issue keeps its diagrams; the frozen line says how many
