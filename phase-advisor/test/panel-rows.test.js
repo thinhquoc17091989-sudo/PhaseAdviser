@@ -32,17 +32,19 @@ test('BIKE-1 risks merge into one row per rule with concrete sentences', () => {
   assert.equal(rows.length, 7);
   assert.deepEqual(rows.map((r) => r.severity), ['high', 'high', 'high', 'medium', 'medium', 'medium', 'low']);
   const by = (rule) => rows.find((r) => r.rule === rule);
-  assert.equal(by('SEC-1').title, 'Plain HTTP crosses a trust boundary on 3 links');
+  // Titles say what could go wrong and what to do; the detail line is the evidence.
+  assert.equal(by('SEC-1').title, 'Data on 3 links crosses a trust boundary unencrypted');
   assert.equal(by('SEC-1').detail, 'Dock terminals → HTTP API · Status page → HTTP API · Technician page → HTTP API');
   assert.equal(by('SEC-1').riskIds.length, 3);
-  assert.equal(by('VER-2').title, 'R4 and R11 (named in the CR) have no test on Riding');
-  assert.equal(by('IMP-3').title, 'HTTP API also carries R3, R7 and R9 (not in the CR)');
-  assert.equal(by('INT-1').title, 'The CR changes 2 links');
+  assert.equal(by('VER-2').title, 'R4 and R11 could break unnoticed: no test on Riding');
+  assert.equal(by('IMP-3').title, 'Change to HTTP API could break R3, R7 and R9: not in the CR, retest them');
+  assert.equal(by('INT-1').title, 'Both ends of 2 changed links must agree');
   assert.equal(by('INT-1').detail, 'HTTP API ⇄ Maintenance · HTTP API ⇄ Technician page');
   assert.equal(by('INT-1').chip, 'HTTP API');
-  assert.match(by('SEC-2').title, /^Slot reset and mark repair fixed on HTTP API are reachable by 6 paths; the CR names 2$/);
+  assert.equal(by('SEC-2').title, '4 other paths to slot reset and mark repair fixed may skip the check: the CR names only 2');
   assert.match(by('SEC-2').detail, /^Named: Maintenance, Technician page · Not named: /);
-  assert.equal(by('IMP-1').title, 'Neighbours to retest');
+  assert.equal(by('SEC-3').title, 'No record of who did slot reset or mark repair fixed on HTTP API');
+  assert.equal(by('IMP-1').title, '5 neighbours may be affected: check they still work with the change');
   assert.ok(!/HTTP API|Maintenance|Technician page/.test(by('IMP-1').detail), 'the changed blocks are not their own neighbours');
   // every risk sits in exactly one row
   assert.deepEqual(rows.flatMap((r) => r.riskIds).sort(), risks.map((r) => r.id).sort());
@@ -65,7 +67,7 @@ test('open and handled risks of one rule make separate rows', () => {
   const open = rows.find((r) => r.rule === 'SEC-1' && r.state === 'open');
   const done = rows.find((r) => r.rule === 'SEC-1' && r.state === 'handled');
   assert.equal(open.riskIds.length, 2);
-  assert.equal(open.title, 'Plain HTTP crosses a trust boundary on 2 links');
+  assert.equal(open.title, 'Data on 2 links crosses a trust boundary unencrypted');
   assert.deepEqual(done.riskIds, [sec1[0].id]);
   assert.equal(done.handled.by, 'u1');
 });

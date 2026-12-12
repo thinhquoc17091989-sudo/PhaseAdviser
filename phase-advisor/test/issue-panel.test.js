@@ -247,6 +247,39 @@ test('full screen shows the diagram frame in a wide modal and not in the panel',
   assert.match(textOf(tree), /The diagram is open in full screen/);
 });
 
+// @doppel:req R43 -- a risk opened in full screen shows its details under the diagram, not in a second modal
+test('in full screen a risk opens its details under the diagram with Back and Mark handled', async () => {
+  const { PanelView } = await loadPanelModule();
+  const { resolvers } = setup();
+  const { panel } = await resolvers.getPanel(req('BIKE-4'));
+  const row = panel.rows.find((r) => r.state === 'open' && r.blocks.includes('http-api'));
+  const calls = [];
+  const tree = expand(PanelView({
+    panel, expanded: true, filter: 'http-api', openId: row.id, selectedId: row.id,
+    onClose: () => calls.push('back'), onMark: (r) => calls.push(['mark', r.id]),
+  }));
+  const modals = find(tree, 'Modal');
+  assert.equal(modals.length, 1, 'only the full screen modal');
+  assert.equal(modals[0].props.width, '95%');
+  assert.equal(find(tree, 'Frame').length, 1);
+  const text = textOf(modals);
+  assert.ok(text.includes(row.title));
+  for (const f of row.facts) assert.ok(text.includes(f.text));
+  assert.equal(find(modals, 'TextArea').length, 1);
+  assert.equal(find(modals, 'Pressable').length, 0, 'the list gives way to the details');
+  find(modals, 'Button').find((b) => /Back to the list/.test(textOf(b.children))).props.onClick();
+  find(modals, 'Button').find((b) => textOf(b.children) === 'Mark handled').props.onClick();
+  assert.deepEqual(calls, ['back', ['mark', row.id]]);
+});
+
+// @doppel:req R43 -- row text starts at the left: the row is a button, whose text would be centred
+test('row title and evidence are aligned to the start', async () => {
+  const { RiskRow } = await loadPanelModule();
+  const row = { id: 'open:X', state: 'open', severity: 'high', title: 'T', detail: 'D', chip: 'C' };
+  const texts = find(expand(RiskRow({ row, onOpen: () => {} })), 'Text');
+  assert.deepEqual(texts.map((t) => t.props.align), ['start', 'start']);
+});
+
 // @doppel:req R43 -- the frame gets the image, the direct blocks, the rows and the focus
 test('diagramPayload carries what the frame draws', async () => {
   const { diagramPayload } = await loadPanelModule();

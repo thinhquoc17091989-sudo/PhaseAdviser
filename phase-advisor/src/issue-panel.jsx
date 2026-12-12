@@ -39,17 +39,14 @@ const dateOf = (at) => {
   return Number.isNaN(d.getTime()) ? String(at) : d.toISOString().slice(0, 10);
 };
 
-// @doppel:req R43 -- the details of one row: facts with source links, what to check, files and tests, and Mark handled with a note
-export function RowModal({ row, note, onNote, onMark, onClose, busy = false, error = null }) {
+// @doppel:req R43 -- the details of one row: facts with source links, what to check, files and tests, and the note for Mark handled
+// Shared by the details modal and the full screen view (which shows them under the diagram instead of a second modal).
+export function RowDetails({ row, note, onNote, error = null }) {
   const files = list(row.files);
   const tests = list(row.tests);
   const open = row.state === 'open';
   return (
-    <ModalTransition>
-      <Modal onClose={onClose}>
-        <ModalHeader><ModalTitle>{row.title}</ModalTitle></ModalHeader>
-        <ModalBody>
-          <Stack space="space.150">
+    <Stack space="space.150">
             <Inline space="space.100" alignBlock="center" shouldWrap>
               <Lozenge appearance={SEVERITY_APPEARANCE[row.severity] ?? 'default'}>{row.severity ?? 'risk'}</Lozenge>
               <Text size="small" color="color.text.subtle">{[row.pack, row.rule, row.chip].filter(Boolean).join(' · ')}</Text>
@@ -83,11 +80,19 @@ export function RowModal({ row, note, onNote, onMark, onClose, busy = false, err
             ) : null}
             {open ? <TextArea label="Note" placeholder="What was checked?" value={note} onChange={(e) => onNote(e.target?.value ?? String(e ?? ''))} /> : null}
             {error ? <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage> : null}
-          </Stack>
-        </ModalBody>
+    </Stack>
+  );
+}
+
+export function RowModal({ row, note, onNote, onMark, onClose, busy = false, error = null }) {
+  return (
+    <ModalTransition>
+      <Modal onClose={onClose}>
+        <ModalHeader><ModalTitle>{row.title}</ModalTitle></ModalHeader>
+        <ModalBody><RowDetails row={row} note={note} onNote={onNote} error={error} /></ModalBody>
         <ModalFooter>
           <Button appearance="subtle" onClick={onClose}>Close</Button>
-          {open ? <Button appearance="primary" isDisabled={busy} onClick={() => onMark(row)}>Mark handled</Button> : null}
+          {row.state === 'open' ? <Button appearance="primary" isDisabled={busy} onClick={() => onMark(row)}>Mark handled</Button> : null}
         </ModalFooter>
       </Modal>
     </ModalTransition>
@@ -107,8 +112,9 @@ export function RiskRow({ row, selected = false, onOpen }) {
         <Inline space="space.100" alignBlock="stretch">
           <Box backgroundColor={SEVERITY_BAR[row.severity] ?? SEVERITY_BAR.low} xcss={barStyle} />
           <Stack space="space.025">
-            <Text weight="medium" as={row.state === 'open' ? undefined : 'strike'}>{row.title}</Text>
-            {row.detail ? <Text size="small" color="color.text.subtle">{row.detail}</Text> : null}
+            {/* The row is a button, whose text is centred by default: align to the start. */}
+            <Text align="start" weight="medium" as={row.state === 'open' ? undefined : 'strike'}>{row.title}</Text>
+            {row.detail ? <Text align="start" size="small" color="color.text.subtle">{row.detail}</Text> : null}
           </Stack>
         </Inline>
         <Inline space="space.050" alignBlock="center">
@@ -260,7 +266,11 @@ function FilterLine({ filter, selectedId, blockName, openCount, onShowAll }) {
 }
 
 // @doppel:req R43 -- full screen: the same Frame in a wide modal, with the open rows of the clicked block below it
-export function FullScreen({ panel, rows, filter, selectedId, blockName, onOpen, onShowAll, onExit }) {
+// A risk clicked in full screen shows its details under the diagram (no second modal), with Back to the list.
+export function FullScreen({
+  panel, rows, filter, selectedId, blockName, openRow = null, note = '', busy = false, error = null,
+  onOpen, onBack, onNote, onMark, onShowAll, onExit,
+}) {
   return (
     <ModalTransition>
       <Modal onClose={onExit} width="95%" label="Architecture diagram">
@@ -268,13 +278,26 @@ export function FullScreen({ panel, rows, filter, selectedId, blockName, onOpen,
         <ModalBody>
           <Stack space="space.150">
             <Frame resource={DIAGRAM_FRAME} />
-            <FilterLine filter={filter} selectedId={selectedId} blockName={blockName} openCount={rows.length} onShowAll={onShowAll} />
-            {filter ? <RowGroups rows={rows} selectedId={selectedId} onOpen={onOpen} /> : (
-              <Text size="small" color="color.text.subtle">Click a block to list its open risks.</Text>
+            {openRow ? (
+              <Stack space="space.100">
+                <Inline><Button appearance="subtle" spacing="compact" onClick={onBack}>‹ Back to the list</Button></Inline>
+                <Heading size="small">{openRow.title}</Heading>
+                <RowDetails row={openRow} note={note} onNote={onNote} error={error} />
+              </Stack>
+            ) : (
+              <Stack space="space.150">
+                <FilterLine filter={filter} selectedId={selectedId} blockName={blockName} openCount={rows.length} onShowAll={onShowAll} />
+                {filter ? <RowGroups rows={rows} selectedId={selectedId} onOpen={onOpen} /> : (
+                  <Text size="small" color="color.text.subtle">Click a block to list its open risks.</Text>
+                )}
+              </Stack>
             )}
           </Stack>
         </ModalBody>
-        <ModalFooter><Button appearance="subtle" onClick={onExit}>Close</Button></ModalFooter>
+        <ModalFooter>
+          {openRow?.state === 'open' ? <Button appearance="primary" isDisabled={busy} onClick={() => onMark(openRow)}>Mark handled</Button> : null}
+          <Button appearance="subtle" onClick={onExit}>Close</Button>
+        </ModalFooter>
       </Modal>
     </ModalTransition>
   );
@@ -348,10 +371,13 @@ export function PanelView({
       {ok && expanded && panel.view?.image ? (
         <FullScreen
           panel={panel} rows={openRows} filter={filter} selectedId={selectedId} blockName={blockName}
-          onOpen={onOpen} onShowAll={onShowAll} onExit={() => onExpand(false)}
+          openRow={open} note={note} busy={busy} error={markError}
+          onOpen={onOpen} onBack={onClose} onNote={onNote} onMark={onMark} onShowAll={onShowAll} onExit={() => onExpand(false)}
         />
       ) : null}
-      {open ? <RowModal row={open} note={note} onNote={onNote} onMark={onMark} onClose={onClose} busy={busy} error={markError} /> : null}
+      {open && !(ok && expanded && panel.view?.image) ? (
+        <RowModal row={open} note={note} onNote={onNote} onMark={onMark} onClose={onClose} busy={busy} error={markError} />
+      ) : null}
     </Stack>
   );
 }
@@ -397,6 +423,8 @@ export const IssuePanel = () => {
   const [filter, setFilter] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const [showDone, setShowDone] = useState(false);
+  // Leaving full screen closes details opened there, so they do not pop up again as a modal.
+  const expandTo = useCallback((v) => { setExpanded(v); if (!v) setOpenId(null); }, []);
   const latest = useRef(null);
   latest.current = diagramPayload(state.panel, { selectedId, filter, expanded });
   const sendDiagram = useCallback(() => {
@@ -411,10 +439,10 @@ export const IssuePanel = () => {
         setSelectedId(null);
         setFilter((f) => nextFilter(f, p?.block ?? null));
       }),
-      events.on(EVENTS.expand, async (p) => { if (mine(p)) setExpanded(p?.expanded === true); }),
+      events.on(EVENTS.expand, async (p) => { if (mine(p)) expandTo(p?.expanded === true); }),
     ];
     return () => subs.forEach((s) => s.then((x) => x.unsubscribe()).catch(() => {}));
-  }, [sendDiagram]);
+  }, [sendDiagram, expandTo]);
   useEffect(() => { sendDiagram(); }, [state.panel, selectedId, filter, expanded, sendDiagram]);
 
   const mark = async (row) => {
@@ -466,11 +494,11 @@ export const IssuePanel = () => {
       note={note}
       busy={busy}
       markError={markError}
-      onOpen={(id) => { setExpanded(false); setSelectedId(id); setOpenId(id); setNote(''); setMarkError(null); }}
+      onOpen={(id) => { setSelectedId(id); setOpenId(id); setNote(''); setMarkError(null); }}
       onClose={() => setOpenId(null)}
       onShowAll={() => { setFilter(null); setSelectedId(null); }}
       onToggleDone={() => setShowDone((v) => !v)}
-      onExpand={setExpanded}
+      onExpand={expandTo}
       onNote={setNote}
       onMark={mark}
       form={form}
