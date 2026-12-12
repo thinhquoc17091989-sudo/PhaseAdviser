@@ -33,6 +33,9 @@ test('validateRule accepts a good rule and rejects bad ones', () => {
   assert.match(validateRule(rule({ severity: 'x' })), /severity/);
   assert.match(validateRule(rule({ check: 'nope' })), /unknown check/);
   assert.match(validateRule(rule({ tags: 'S' })), /tags/);
+  assert.equal(validateRule(rule({ why: 'Because {block} breaks.' })), null);
+  assert.match(validateRule(rule({ why: ' ' })), /why/);
+  assert.match(validateRule(rule({ why: 3 })), /why/);
   unregisterCheck('testCheck');
 });
 

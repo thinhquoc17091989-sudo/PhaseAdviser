@@ -12,6 +12,7 @@
       "tags": ["S", "T", "I"],
       "severity": "high",
       "focus": "{block} is reached over plain HTTP from outside the trusted zone.",
+      "why": "Data sent unencrypted from outside can be read or changed on the way, which matters most for logins and personal data.",
       "checks": ["Check that no new sensitive data, such as logins or personal data, reaches {block} unencrypted.", "Check whether this traffic can use HTTPS."]
     },
     {
@@ -24,6 +25,7 @@
       "tags": ["E"],
       "severity": "high",
       "focus": "{block} offers a privileged action that can be reached in more than one way, and the change request mentions only some of them.",
+      "why": "If only the mentioned ways get the new check, the others stay open as a back door.",
       "checks": ["Apply the same permission check on every way into the privileged actions of {block}.", "Test the ways in that the change request does not mention too."]
     },
     {
@@ -36,6 +38,7 @@
       "tags": ["R"],
       "severity": "medium",
       "focus": "{block} offers a privileged action and nothing records who used it.",
+      "why": "Nobody can tell who used the privileged actions of {block}, or spot misuse.",
       "checks": ["Record who used the privileged actions of {block}, and when.", "Check that the record names the person, not only the action."]
     }
   ]

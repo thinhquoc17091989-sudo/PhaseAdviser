@@ -60,6 +60,7 @@ export function validateRule(rule) {
   if (rule.id.includes(':')) return 'id must not contain ":"';
   if (!SEVERITIES.includes(rule.severity)) return `severity must be one of ${SEVERITIES.join(', ')}`;
   if (rule.params !== undefined && !isObj(rule.params)) return 'params must be an object';
+  if (rule.why !== undefined && (!isStr(rule.why) || rule.why.trim() === '')) return 'why must be a non-empty string';
   for (const k of ['needs', 'tags', 'checks']) {
     if (rule[k] !== undefined && !isStrArray(rule[k])) return `${k} must be an array of strings`;
   }
@@ -69,7 +70,7 @@ export function validateRule(rule) {
 
 // ------------------------------------------------------------ custom packs
 
-const RULE_FIELDS = ['id', 'pack', 'title', 'check', 'params', 'needs', 'tags', 'severity', 'focus', 'checks'];
+const RULE_FIELDS = ['id', 'pack', 'title', 'check', 'params', 'needs', 'tags', 'severity', 'focus', 'why', 'checks'];
 
 // @doppel:req R40,R51 -- a custom rule is a built-in rule shape: only known fields, a named check, never code
 function validateCustomRule(rule, packName) {
@@ -470,6 +471,8 @@ function buildRisk(rule, finding, ctx) {
       ...((ctx.changeKinds ?? []).length > 0 ? [{ text: `The user says the change is: ${ctx.changeKinds.join(', ')}`, source: { kind: 'user' } }] : []),
     ],
     focus: fill(rule.focus, name),
+    // @doppel:req R43 -- why the risk matters, in one sentence, when the rule says so
+    ...(rule.why ? { why: fill(rule.why, name) } : {}),
     checks: (rule.checks ?? []).map((c) => fill(c, name)),
   };
 }

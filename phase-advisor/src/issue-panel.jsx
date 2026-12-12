@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ForgeReconciler, {
-  Box, Button, Checkbox, Frame, Heading, Inline, Link, Lozenge, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle,
+  Box, Button, Checkbox, DynamicTable, Frame, Heading, Inline, Link, Lozenge, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle,
   ModalTransition, Pressable, SectionMessage, Stack, Text, TextArea, xcss,
 } from '@forge/react';
 import { events, invoke } from '@forge/bridge';
@@ -18,7 +18,9 @@ const barStyle = xcss({ width: '4px', minHeight: '36px', borderRadius: 'border.r
 // No public URL of the repository is known, so the document is named by its path in the repository, not linked.
 const EXCHANGE_FORMAT_DOC = 'docs/architecture-format.md';
 
-const MARK_APPEARANCE = { new: 'new', 'no longer applies': 'removed', unchanged: 'default' };
+// The resolver accepts notes of up to 2000 characters.
+const MAX_NOTE = 2000;
+const MARK_APPEARANCE ={ new: 'new', 'no longer applies': 'removed', unchanged: 'default' };
 
 const list = (v) => (Array.isArray(v) ? v : []);
 
@@ -39,35 +41,78 @@ const dateOf = (at) => {
   return Number.isNaN(d.getTime()) ? String(at) : d.toISOString().slice(0, 10);
 };
 
-// @doppel:req R43 -- the details of one row: facts with source links, what to check, files and tests, and the note for Mark handled
+/** One evidence cell: text, or { text, source } shown as a link to the CR or the architecture. */
+function EvidenceCell({ cell }) {
+  if (cell && typeof cell === 'object') {
+    const s = sourceLink(cell.source);
+    return s.href ? <Link href={s.href} openNewTab>{cell.text}</Link> : <Text>{cell.text}</Text>;
+  }
+  return <Text>{String(cell ?? '')}</Text>;
+}
+
+// @doppel:req R43 -- the evidence of a row as a small table; rows without one list their facts with source links
+export function Evidence({ row }) {
+  const ev = row.evidence;
+  if (ev && list(ev.rows).length) {
+    return (
+      <DynamicTable
+        head={{ cells: list(ev.columns).map((c, i) => ({ key: `h${i}`, content: c })) }}
+        rows={ev.rows.map((cells, r) => ({ key: `r${r}`, cells: cells.map((c, i) => ({ key: `c${r}-${i}`, content: <EvidenceCell cell={c} /> })) }))}
+      />
+    );
+  }
+  return list(row.facts).map((f, i) => {
+    const s = sourceLink(f.source);
+    return (
+      <Inline key={i} space="space.100" alignBlock="center" shouldWrap>
+        <Text>{f.text}</Text>
+        {s.href ? <Link href={s.href} openNewTab>{s.label}</Link> : <Text size="small" color="color.text.subtle">({s.label})</Text>}
+      </Inline>
+    );
+  });
+}
+
+/** The note stored with Mark handled: the typed note plus the ticked checks. */
+export function noteWithChecks(note, checked) {
+  const ticked = list(checked);
+  const text = String(note ?? '').trim();
+  if (ticked.length === 0) return text.slice(0, MAX_NOTE);
+  return `${text ? `${text}\n` : ''}Checked: ${ticked.join('; ')}`.slice(0, MAX_NOTE);
+}
+
+// @doppel:req R43 -- the details of one row: why it matters, what to check (ticked into the note), the evidence, code and tests
 // Shared by the details modal and the full screen view (which shows them under the diagram instead of a second modal).
-export function RowDetails({ row, note, onNote, error = null }) {
+export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}, error = null }) {
   const files = list(row.files);
   const tests = list(row.tests);
   const open = row.state === 'open';
+  const arch = row.architecture?.pageId ? sourceLink({ kind: 'model', pageId: row.architecture.pageId, version: row.architecture.version }) : null;
   return (
     <Stack space="space.150">
             <Inline space="space.100" alignBlock="center" shouldWrap>
               <Lozenge appearance={SEVERITY_APPEARANCE[row.severity] ?? 'default'}>{row.severity ?? 'risk'}</Lozenge>
-              <Text size="small" color="color.text.subtle">{[row.pack, row.rule, row.chip].filter(Boolean).join(' · ')}</Text>
+              {row.chip ? <Lozenge>{row.chip}</Lozenge> : null}
             </Inline>
-            {row.detail ? <Text>{row.detail}</Text> : null}
-            <Heading size="small">Facts</Heading>
-            {list(row.facts).map((f, i) => {
-              const s = sourceLink(f.source);
-              return (
-                <Inline key={i} space="space.100" alignBlock="center" shouldWrap>
-                  <Text>{f.text}</Text>
-                  {s.href ? <Link href={s.href} openNewTab>{s.label}</Link> : <Text size="small" color="color.text.subtle">({s.label})</Text>}
-                </Inline>
-              );
-            })}
-            <Heading size="small">What to check</Heading>
-            {list(row.checks).length ? list(row.checks).map((c, i) => <Text key={i}>{`- ${c}`}</Text>) : <Text>No checks listed.</Text>}
-            <Heading size="small">Files</Heading>
-            {files.length ? files.map((f) => <Text key={f}>{f}</Text>) : <Text>No files mapped.</Text>}
-            <Heading size="small">Tests</Heading>
-            {tests.length ? tests.map((t) => <Text key={t}>{t}</Text>) : <Text>No tests mapped.</Text>}
+            {row.why ? (
+              <Stack space="space.050">
+                <Heading size="xsmall">Why it matters</Heading>
+                <Text>{row.why}</Text>
+              </Stack>
+            ) : null}
+            <Stack space="space.050">
+              <Heading size="xsmall">What to check</Heading>
+              {list(row.checks).length === 0 ? <Text>No checks listed.</Text>
+                : open ? list(row.checks).map((c) => (
+                  <Checkbox key={c} label={c} isChecked={list(checked).includes(c)} onChange={() => onCheck(c)} />
+                ))
+                  : list(row.checks).map((c) => <Text key={c}>{`- ${c}`}</Text>)}
+            </Stack>
+            <Stack space="space.050">
+              <Heading size="xsmall">Evidence</Heading>
+              <Evidence row={row} />
+              {arch ? <Inline><Link href={arch.href} openNewTab>{`Open the architecture${row.architecture.version != null ? ` (v${row.architecture.version})` : ''}`}</Link></Inline> : null}
+            </Stack>
+            <Text size="small">{`Code: ${files.length ? files.join(', ') : 'not mapped'} · Tests: ${tests.length ? tests.join(', ') : 'not mapped'}`}</Text>
             {row.state === 'closed' ? (
               <SectionMessage appearance="information" title="No longer applies">
                 <Text>The current architecture no longer gives this risk.</Text>
@@ -78,18 +123,19 @@ export function RowDetails({ row, note, onNote, error = null }) {
                 <Text>{`Marked handled${row.handled?.by ? ` by ${row.handled.by}` : ''}${row.handled?.at ? ` on ${dateOf(row.handled.at)}` : ''}.${row.handled?.note ? ` Note: ${row.handled.note}` : ''}`}</Text>
               </SectionMessage>
             ) : null}
-            {open ? <TextArea label="Note" placeholder="What was checked?" value={note} onChange={(e) => onNote(e.target?.value ?? String(e ?? ''))} /> : null}
+            {open ? <TextArea label="Note" placeholder="Anything else that was checked or decided" value={note} onChange={(e) => onNote(e.target?.value ?? String(e ?? ''))} /> : null}
             {error ? <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage> : null}
+            <Text size="small" color="color.text.subtlest">{[row.rule && `Rule ${row.rule}`, row.pack].filter(Boolean).join(' · ')}</Text>
     </Stack>
   );
 }
 
-export function RowModal({ row, note, onNote, onMark, onClose, busy = false, error = null }) {
+export function RowModal({ row, note, onNote, checked = [], onCheck, onMark, onClose, busy = false, error = null }) {
   return (
     <ModalTransition>
-      <Modal onClose={onClose}>
+      <Modal onClose={onClose} width="large">
         <ModalHeader><ModalTitle>{row.title}</ModalTitle></ModalHeader>
-        <ModalBody><RowDetails row={row} note={note} onNote={onNote} error={error} /></ModalBody>
+        <ModalBody><RowDetails row={row} note={note} onNote={onNote} checked={checked} onCheck={onCheck} error={error} /></ModalBody>
         <ModalFooter>
           <Button appearance="subtle" onClick={onClose}>Close</Button>
           {row.state === 'open' ? <Button appearance="primary" isDisabled={busy} onClick={() => onMark(row)}>Mark handled</Button> : null}
@@ -268,8 +314,8 @@ function FilterLine({ filter, selectedId, blockName, openCount, onShowAll }) {
 // @doppel:req R43 -- full screen: the same Frame in a wide modal, with the open rows of the clicked block below it
 // A risk clicked in full screen shows its details under the diagram (no second modal), with Back to the list.
 export function FullScreen({
-  panel, rows, filter, selectedId, blockName, openRow = null, note = '', busy = false, error = null,
-  onOpen, onBack, onNote, onMark, onShowAll, onExit,
+  panel, rows, filter, selectedId, blockName, openRow = null, note = '', checked = [], busy = false, error = null,
+  onOpen, onBack, onNote, onCheck, onMark, onShowAll, onExit,
 }) {
   return (
     <ModalTransition>
@@ -282,7 +328,7 @@ export function FullScreen({
               <Stack space="space.100">
                 <Inline><Button appearance="subtle" spacing="compact" onClick={onBack}>‹ Back to the list</Button></Inline>
                 <Heading size="small">{openRow.title}</Heading>
-                <RowDetails row={openRow} note={note} onNote={onNote} error={error} />
+                <RowDetails row={openRow} note={note} onNote={onNote} checked={checked} onCheck={onCheck} error={error} />
               </Stack>
             ) : (
               <Stack space="space.150">
@@ -305,8 +351,8 @@ export function FullScreen({
 
 export function PanelView({
   panel, openId = null, selectedId = null, filter = null, showDone = false, expanded = false,
-  note = '', busy = false, markError = null, form = null, formError = null,
-  onOpen = () => {}, onClose = () => {}, onNote = () => {}, onMark = () => {}, onShowAll = () => {}, onToggleDone = () => {},
+  note = '', checked = [], busy = false, markError = null, form = null, formError = null,
+  onOpen = () => {}, onClose = () => {}, onNote = () => {}, onCheck = () => {}, onMark = () => {}, onShowAll = () => {}, onToggleDone = () => {},
   onExpand = () => {},
   onToggleBlock, onToggleKind, onDescription, onSave,
 }) {
@@ -371,12 +417,12 @@ export function PanelView({
       {ok && expanded && panel.view?.image ? (
         <FullScreen
           panel={panel} rows={openRows} filter={filter} selectedId={selectedId} blockName={blockName}
-          openRow={open} note={note} busy={busy} error={markError}
-          onOpen={onOpen} onBack={onClose} onNote={onNote} onMark={onMark} onShowAll={onShowAll} onExit={() => onExpand(false)}
+          openRow={open} note={note} checked={checked} busy={busy} error={markError}
+          onOpen={onOpen} onBack={onClose} onNote={onNote} onCheck={onCheck} onMark={onMark} onShowAll={onShowAll} onExit={() => onExpand(false)}
         />
       ) : null}
       {open && !(ok && expanded && panel.view?.image) ? (
-        <RowModal row={open} note={note} onNote={onNote} onMark={onMark} onClose={onClose} busy={busy} error={markError} />
+        <RowModal row={open} note={note} onNote={onNote} checked={checked} onCheck={onCheck} onMark={onMark} onClose={onClose} busy={busy} error={markError} />
       ) : null}
     </Stack>
   );
@@ -400,6 +446,7 @@ export const IssuePanel = () => {
   const [state, setState] = useState({ loading: true, panel: null, error: null });
   const [openId, setOpenId] = useState(null);
   const [note, setNote] = useState('');
+  const [checked, setChecked] = useState([]);
   const [busy, setBusy] = useState(false);
   const [markError, setMarkError] = useState(null);
   const [form, setForm] = useState(null);
@@ -449,10 +496,11 @@ export const IssuePanel = () => {
     setBusy(true);
     setMarkError(null);
     try {
-      const r = await invoke('markHandled', { riskIds: list(row.openIds).length ? row.openIds : row.riskIds, note, evidence: null });
+      const r = await invoke('markHandled', { riskIds: list(row.openIds).length ? row.openIds : row.riskIds, note: noteWithChecks(note, checked), evidence: null });
       if (!r?.ok) { setMarkError(r?.error ?? 'The mark could not be saved.'); return; }
       setOpenId(null);
       setNote('');
+      setChecked([]);
       await load();
     } catch (e) {
       setMarkError(e?.message ?? 'The mark could not be saved.');
@@ -494,12 +542,14 @@ export const IssuePanel = () => {
       note={note}
       busy={busy}
       markError={markError}
-      onOpen={(id) => { setSelectedId(id); setOpenId(id); setNote(''); setMarkError(null); }}
+      onOpen={(id) => { setSelectedId(id); setOpenId(id); setNote(''); setChecked([]); setMarkError(null); }}
       onClose={() => setOpenId(null)}
       onShowAll={() => { setFilter(null); setSelectedId(null); }}
       onToggleDone={() => setShowDone((v) => !v)}
       onExpand={expandTo}
       onNote={setNote}
+      checked={checked}
+      onCheck={(c) => setChecked((xs) => (xs.includes(c) ? xs.filter((x) => x !== c) : [...xs, c]))}
       onMark={mark}
       form={form}
       formError={formError}

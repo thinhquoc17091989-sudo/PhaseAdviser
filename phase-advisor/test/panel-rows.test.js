@@ -52,6 +52,26 @@ test('BIKE-1 risks merge into one row per rule with concrete sentences', () => {
   assert.deepEqual(rows.flatMap((r) => r.riskIds).sort(), risks.map((r) => r.id).sort());
 });
 
+// @doppel:req R43 -- the details: why from the rule, one check per item, the evidence as a table, one architecture page
+test('rows carry why, per-item checks, an evidence table and the architecture page', () => {
+  const { rows } = rowsOf('BIKE-1');
+  const by = (rule) => rows.find((r) => r.rule === rule);
+  for (const r of rows) assert.ok(r.why, `${r.rule} has a why`);
+  assert.deepEqual(by('INT-1').architecture, { pageId: 'p1', version: 1 });
+  const int1 = by('INT-1');
+  assert.deepEqual(int1.evidence.columns, ['Between', 'What they exchange', 'In the CR']);
+  assert.equal(int1.evidence.rows.length, 2);
+  assert.ok(int1.checks.includes('A test runs HTTP API with Maintenance, not each on its own'));
+  // SEC-2: only the ways in the CR does not mention are checks
+  const sec2 = by('SEC-2');
+  assert.equal(sec2.checks.length, 5);
+  assert.ok(!sec2.checks.some((c) => /^(Maintenance|Technician page) /.test(c)));
+  assert.equal(sec2.evidence.rows.filter((r) => r[2] !== 'no').length, 2);
+  // IMP-3 lists one retest per requirement
+  assert.deepEqual(by('IMP-3').checks.map((c) => c.split(':')[0]), ['Retest R3', 'Retest R7', 'Retest R9']);
+  for (const r of rows) for (const c of r.checks) assert.doesNotMatch(c, /\blinks?\b|\bedges?\b|\bblocks?\b|inbound/);
+});
+
 // @doppel:req R43 -- a row's blocks and links are the union of its risks, for the diagram focus
 test('a row carries the blocks and links of all its risks', () => {
   const { rows } = rowsOf('BIKE-1');

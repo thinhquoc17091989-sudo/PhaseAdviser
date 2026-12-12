@@ -211,6 +211,125 @@ const SENTENCES = {
   },
 };
 
+// ------------------------------------------------------------ details: checks per item and the evidence table
+
+/** The change request fact that mentions `what` (text contains every name), as an evidence cell; "no" when there is none. */
+function mention(risks, names) {
+  const f = risks.flatMap((r) => arr(r.facts)).find((x) => x?.source?.kind === 'cr'
+    && /^The change request mentions /.test(x.text ?? '') && names.every((n) => x.text.includes(n)));
+  return f ? { text: 'yes', source: f.source } : 'no';
+}
+
+/** "What X sends Y was … and is now …" facts: the evidence that a message changed since the first analysis. */
+const changedSince = (risks, a, b) => risks.flatMap((r) => arr(r.facts))
+  .some((f) => /^What .+ sends .+ was ".*" at the first analysis/.test(f.text ?? '') && f.text.includes(a) && f.text.includes(b));
+
+const reqTable = (ids, risks, reqText, { mentioned }) => ({
+  columns: ['Requirement', 'What it says', 'In the CR'],
+  rows: ids.map((id) => [id, reqText(id) ?? '', mentioned ? mention(risks, [id]) : 'no']),
+});
+
+/**
+ * Per rule: the checks, one per item (part, pair, requirement or way in), and the evidence as a small table
+ * { columns, rows: [[cell]] }, a cell being text or { text, source } (a source opens the CR or the architecture).
+ * A rule without an entry keeps its rule checks and shows its facts as a list.
+ */
+const DETAILS = {
+  'IMP-1': (risks, { name, direct }) => {
+    const changed = mainBlocks(risks);
+    const edges = risks.flatMap((r) => arr(r.edges));
+    const others = uniq(risks.flatMap((r) => arr(r.blocks))).filter((b) => !changed.includes(b) && !direct.includes(b));
+    const rows = others.map((o) => {
+      const pairs = exchanges(edges.filter((e) => e.from === o || e.to === o));
+      return [name(o), pairs.map((p) => `${name(p.a === o ? p.b : p.a)}: ${quoted(p.messages)}`).join(' · ')];
+    });
+    return {
+      checks: others.map((o) => `${name(o)} still works with the change`),
+      evidence: rows.length ? { columns: ['Part', 'What it exchanges with the changed parts'], rows } : null,
+    };
+  },
+  'IMP-3': (risks, { name, reqText }) => {
+    const ids = reqIdsOf(risks);
+    return {
+      checks: ids.map((id) => `Retest ${id}${reqText(id) ? `: ${short(reqText(id), 60)}` : ''}`),
+      evidence: reqTable(ids, risks, reqText, { mentioned: false }),
+    };
+  },
+  'VER-2': (risks, { name, reqText }) => {
+    const ids = reqIdsOf(risks);
+    const owners = list(mainBlocks(risks).map(name));
+    return {
+      checks: [...ids.map((id) => `Name the test that fails if ${id} breaks in ${owners}`), `List the tests of ${owners} in the architecture`],
+      evidence: reqTable(ids, risks, reqText, { mentioned: true }),
+    };
+  },
+  'INT-1': (risks, { name }) => {
+    const pairs = exchanges(risks.flatMap((r) => arr(r.edges)));
+    return {
+      checks: pairs.flatMap((p) => [
+        `${name(p.a)} and ${name(p.b)} are both updated for ${p.messages.length ? quoted(p.messages) : 'the new messages'}`,
+        `A test runs ${name(p.a)} with ${name(p.b)}, not each on its own`,
+      ]),
+      evidence: {
+        columns: ['Between', 'What they exchange', 'In the CR'],
+        rows: pairs.map((p) => {
+          const m = mention(risks, [name(p.a), name(p.b)]);
+          const cell = m === 'no' && changedSince(risks, name(p.a), name(p.b)) ? 'changed since the first analysis' : m;
+          return [`${name(p.a)} and ${name(p.b)}`, quoted(p.messages), cell];
+        }),
+      },
+    };
+  },
+  'INT-3': (risks, { name, blocks }) => {
+    const pairs = exchanges(risks.flatMap((r) => arr(r.edges)));
+    const ext = uniq(risks.flatMap((r) => arr(r.blocks))).filter((b) => blocks.get(b)?.role === 'external');
+    return {
+      checks: [
+        ...ext.map((x) => `The owner of ${name(x)} agrees to the change and a release date`),
+        ...ext.map((x) => `A test runs against the new version of ${name(x)} before release`),
+      ],
+      evidence: { columns: ['Between', 'What they exchange'], rows: pairs.map((p) => [`${name(p.a)} and ${name(p.b)}`, quoted(p.messages)]) },
+    };
+  },
+  'SEC-1': (risks, { name, blocks }) => {
+    const edges = risks.flatMap((r) => arr(r.edges));
+    const zone = (id) => blocks.get(id)?.trustZone ?? (blocks.get(id)?.role === 'external' ? 'external' : '');
+    return {
+      checks: [
+        ...uniq(edges.map((e) => `${e.from}->${e.to}`)).map((k) => {
+          const [f, t] = k.split('->');
+          return `No login or personal data goes from ${name(f)} to ${name(t)} unencrypted`;
+        }),
+        'This traffic can move to HTTPS',
+      ],
+      evidence: {
+        columns: ['From', 'To', 'Sends', 'Zones'],
+        rows: edges.map((e) => [name(e.from), name(e.to), `"${message(e.verb)}"`, [zone(e.from), zone(e.to)].filter(Boolean).join(' to ')]),
+      },
+    };
+  },
+  'SEC-2': (risks, { name, blocks }) => {
+    const r = risks[0];
+    const b = arr(r.blocks)[0];
+    const senders = uniq(arr(r.edges).filter((e) => e.to === b).map((e) => e.from));
+    const rows = senders.map((s) => [
+      name(s),
+      quoted(uniq(arr(r.edges).filter((e) => e.from === s && e.to === b).map((e) => message(e.verb)))),
+      mention(risks, [name(s)]),
+    ]);
+    const actions = list(arr(blocks.get(b)?.privileged).map(String), 'and') || 'the privileged actions';
+    // The ways the CR mentions get the check through the change itself; the others are what to verify.
+    const unmentioned = senders.filter((s) => mention(risks, [name(s)]) === 'no');
+    return {
+      checks: [
+        ...unmentioned.map((s) => `${name(s)} gets the same permission check for ${actions}`),
+        ...(unmentioned.length ? ['A test tries each of these ways in without permission'] : []),
+      ],
+      evidence: { columns: ['Way in', 'Sends', 'In the CR'], rows },
+    };
+  },
+};
+
 const stateOf = (r) => (r.status === 'closed' ? 'closed' : r.status === 'handled' ? 'handled' : 'open');
 
 export function buildRows(risks, { model, direct = [], ruleTitles = new Map() } = {}) {
@@ -228,6 +347,9 @@ export function buildRows(risks, { model, direct = [], ruleTitles = new Map() } 
     const first = rs[0];
     const make = SENTENCES[first.rule];
     const sentence = make ? make(rs, ctx) : null;
+    const details = DETAILS[first.rule] ? DETAILS[first.rule](rs, ctx) : null;
+    // The architecture page the facts come from: one link instead of one per fact.
+    const page = rs.flatMap((r) => arr(r.facts)).map((f) => f?.source).find((s) => s?.kind === 'model' && s.pageId) ?? null;
     const severity = rs.reduce((s, r) => ((RANK[r.severity] ?? 0) > (RANK[s] ?? 0) ? r.severity : s), first.severity);
     const facts = [];
     for (const f of rs.flatMap((r) => arr(r.facts))) {
@@ -249,7 +371,10 @@ export function buildRows(risks, { model, direct = [], ruleTitles = new Map() } 
       edges: uniq(rs.flatMap((r) => arr(r.edges).map(edgeKey))),
       focus: uniq(rs.map((r) => r.focus).filter(Boolean)),
       facts,
-      checks: uniq(rs.flatMap((r) => arr(r.checks))),
+      why: rs.find((r) => r.why)?.why ?? null,
+      checks: details?.checks?.length ? uniq(details.checks) : uniq(rs.flatMap((r) => arr(r.checks))),
+      evidence: details?.evidence?.rows?.length ? details.evidence : null,
+      architecture: page ? { pageId: page.pageId, version: page.version ?? null } : null,
       files: uniq(rs.flatMap((r) => arr(r.files))),
       tests: uniq(rs.flatMap((r) => arr(r.tests))),
       mark: rs.find((r) => r.mark)?.mark ?? null,

@@ -112,7 +112,7 @@ test('markHandled rejects an unknown risk, a missing user and an oversized note'
 async function loadPanelModule() {
   const stubs = {
     '@forge/react': `
-      ${['Box', 'Button', 'Checkbox', 'Frame', 'Heading', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Pressable', 'SectionMessage', 'Stack', 'Text', 'TextArea'].map((n) => `export const ${n} = '${n}';`).join('\n')}
+      ${['Box', 'Button', 'Checkbox', 'DynamicTable', 'Frame', 'Heading', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Pressable', 'SectionMessage', 'Stack', 'Text', 'TextArea'].map((n) => `export const ${n} = '${n}';`).join('\n')}
       export const xcss = (s) => s;
       export default { render() {} };`,
     '@forge/bridge': `export const invoke = async () => ({});
@@ -170,13 +170,16 @@ test('the BIKE-4 panel renders summary, diagram frame, approval line, unknown la
   assert.equal(find(tree, 'Modal').length, 0);
 });
 
-// @doppel:req R43 -- the details of a row list the facts of all its risks with source links, checks, files, tests and Mark handled with a note
-test('the details of a row show facts with links, checks, files, tests, a note field and Mark handled', async () => {
+// @doppel:req R43 -- a row without an evidence table lists the facts of all its risks with source links
+test('the details of a row without an evidence table show facts with links, code, tests, a note field and Mark handled', async () => {
   const { PanelView } = await loadPanelModule();
   const { resolvers } = setup();
-  const { panel } = await resolvers.getPanel(req('BIKE-4'));
-  const row = panel.rows.find((r) => r.files.length > 0 && r.tests.length > 0 && r.facts.some((f) => f.source?.kind === 'model'));
-  assert.ok(row, 'a row with files, tests and a model fact exists');
+  const loaded = (await resolvers.getPanel(req('BIKE-4'))).panel;
+  const found = loaded.rows.find((r) => r.state === 'open' && r.files.length > 0 && r.facts.some((f) => f.source?.kind === 'model'));
+  assert.ok(found, 'an open row with files and a model fact exists');
+  // Rules of custom packs have no evidence table: the same row without one
+  const row = { ...found, evidence: null };
+  const panel = { ...loaded, rows: loaded.rows.map((r) => (r.id === row.id ? row : r)) };
   const tree = expand(PanelView({ panel, openId: row.id }));
   const modal = find(tree, 'Modal');
   assert.equal(modal.length, 1);
@@ -184,10 +187,49 @@ test('the details of a row show facts with links, checks, files, tests, a note f
   for (const id of row.riskIds) {
     for (const f of panel.risks.find((r) => r.id === id).facts) assert.ok(text.includes(f.text));
   }
+  assert.match(text, /Code: .* · Tests: /);
+  assert.equal(find(modal, 'DynamicTable').length, 0);
   for (const f of [...row.files, ...row.tests]) assert.ok(text.includes(f));
   assert.ok(find(modal, 'Link').some((l) => /viewpage\.action\?pageId=10/.test(l.props.href)));
   assert.equal(find(modal, 'TextArea').length, 1);
   assert.ok(find(modal, 'Button').some((b) => textOf(b.children) === 'Mark handled'));
+});
+
+// @doppel:req R43 -- details: why it matters, one checkbox per check, the evidence table, one architecture link, the rule in small print
+test('the details of a row show why, checkboxes per check, the evidence table and one architecture link', async () => {
+  const { PanelView } = await loadPanelModule();
+  const { resolvers } = setup();
+  const { panel } = await resolvers.getPanel(req('BIKE-1'));
+  const row = panel.rows.find((r) => r.rule === 'INT-1');
+  assert.ok(row.why && row.evidence && row.checks.length > 1 && row.architecture?.pageId);
+  const ticked = [];
+  const modal = find(expand(PanelView({ panel, openId: row.id, checked: [row.checks[0]], onCheck: (c) => ticked.push(c) })), 'Modal');
+  const text = textOf(modal);
+  assert.ok(text.includes('Why it matters') && text.includes(row.why));
+  const boxes = find(modal, 'Checkbox');
+  assert.deepEqual(boxes.map((b) => b.props.label), row.checks);
+  assert.equal(boxes[0].props.isChecked, true);
+  assert.equal(boxes[1].props.isChecked, false);
+  boxes[1].props.onChange();
+  assert.deepEqual(ticked, [row.checks[1]]);
+  const [table] = find(modal, 'DynamicTable');
+  assert.deepEqual(table.props.head.cells.map((c) => c.content), ['Between', 'What they exchange', 'In the CR']);
+  assert.equal(table.props.rows.length, row.evidence.rows.length);
+  // a cell with a source links to the change request
+  const cells = table.props.rows.flatMap((r) => r.cells.flatMap((c) => expand(c.content)));
+  assert.ok(cells.some((c) => c.type === 'Link' && /\/browse\/BIKE-1/.test(c.props.href)));
+  const arch = find(modal, 'Link').filter((l) => /^Open the architecture/.test(textOf(l.children)));
+  assert.equal(arch.length, 1);
+  assert.match(text, /Rule INT-1 · interfaces/);
+});
+
+// @doppel:req R43,R44 -- the ticked checks go into the note stored with Mark handled
+test('noteWithChecks appends the ticked checks to the note, within the note limit', async () => {
+  const { noteWithChecks } = await loadPanelModule();
+  assert.equal(noteWithChecks('looked at it', ['A', 'B']), 'looked at it\nChecked: A; B');
+  assert.equal(noteWithChecks('  ', ['A']), 'Checked: A');
+  assert.equal(noteWithChecks('only note', []), 'only note');
+  assert.ok(noteWithChecks('', ['x'.repeat(3000)]).length <= 2000);
 });
 
 // @doppel:req R43,R44 -- Mark handled on a row marks all its risks; the row moves to the handled list and shows who and when
@@ -264,7 +306,7 @@ test('in full screen a risk opens its details under the diagram with Back and Ma
   assert.equal(find(tree, 'Frame').length, 1);
   const text = textOf(modals);
   assert.ok(text.includes(row.title));
-  for (const f of row.facts) assert.ok(text.includes(f.text));
+  assert.deepEqual(find(modals, 'Checkbox').map((c) => c.props.label), row.checks);
   assert.equal(find(modals, 'TextArea').length, 1);
   assert.equal(find(modals, 'Pressable').length, 0, 'the list gives way to the details');
   find(modals, 'Button').find((b) => /Back to the list/.test(textOf(b.children))).props.onClick();

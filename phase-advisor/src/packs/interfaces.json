@@ -12,6 +12,7 @@
       "tags": [],
       "severity": "medium",
       "focus": "What {block} exchanges with another part changes, so both sides must be updated together.",
+      "why": "If one side ships with the new messages and the other does not, the calls between them fail.",
       "checks": ["Check that {block} and the part it exchanges data with are both updated for the new messages.", "Test {block} together with that part, not only on its own."]
     },
     {
@@ -24,6 +25,7 @@
       "tags": [],
       "severity": "medium",
       "focus": "Several parts read the data that {block} sends or receives.",
+      "why": "Usually one reader is updated; the others break quietly.",
       "checks": ["Check that every part reading the data of {block} accepts the change.", "Test those parts against the new data."]
     },
     {
@@ -36,6 +38,7 @@
       "tags": [],
       "severity": "high",
       "focus": "{block} exchanges data with an external system that has to change too.",
+      "why": "The release cannot go out until the other owner has changed their side.",
       "checks": ["Agree the change and its release date with the owner of the external system.", "Test {block} against the new version of the external system before release."]
     }
   ]
