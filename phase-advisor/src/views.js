@@ -5,6 +5,8 @@
  *   touchedViews(model, { direct, indirect, risks })  the views the change touches, most relevant first
  *   viewOfRow(row, views, currentId)                  the view to show for a row
  *   checkSnapshot(model, pages)                       one approved commit, and each SVG matching its view
+ *   pickOutline(model)                                the views the part picker walks (no SVG)
+ *   fileNameHints(model, files, already)              parts the file names of unread attachments hint at
  * The risks are always evaluated on the whole model; the views only decide which diagrams to show.
  */
 
@@ -70,6 +72,56 @@ export function viewOfRow(row, views, currentId = null) {
   // Prefer a view that has the part as its own block over one that shows it as context.
   return arr(views).find((v) => arr(v.own).some((b) => blocks.includes(b)))?.id
     ?? arr(views).find(draws)?.id ?? currentId ?? arr(views)[0]?.id ?? null;
+}
+
+/**
+ * What the part picker walks, without any SVG: the view to start in (the top one), and per view its title,
+ * parent, own parts, and the parts that open into another view.
+ *   -> { start, views: [{ id, title, parent, own: [id], opens: [{ block, view }] }] }
+ */
+export function pickOutline(model) {
+  const views = arr(model?.views);
+  const blocks = arr(model?.blocks);
+  const known = new Set(views.map((v) => v.id));
+  return {
+    start: (views.find((v) => !v.parent) ?? views[0])?.id ?? null,
+    views: views.map((v) => {
+      const own = blocks.filter((b) => b.view === v.id);
+      return {
+        id: v.id, title: viewTitle(v), parent: v.parent ?? null,
+        own: own.map((b) => b.id),
+        opens: own.filter((b) => b.detail && b.detail !== v.id && known.has(b.detail)).map((b) => ({ block: b.id, view: b.detail })),
+      };
+    }),
+  };
+}
+
+// File names say little: these words never point at a part on their own.
+const FILE_WORDS_IGNORED = new Set(['image', 'images', 'screen', 'screenshot', 'screenshots', 'photo', 'picture', 'scan', 'copy', 'final', 'draft', 'file', 'export', 'from', 'with', 'error', 'issue', 'report', 'output']);
+const wordsOf = (s) => String(s ?? '').toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length >= 4);
+const singular = (w) => (w.length > 4 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
+
+/**
+ * Parts that the file names of unread attachments hint at ("BIKE-5-terminal-screen.png" -> Dock terminals).
+ * A hint only: returned as suggestions, never mapped. Parts already suggested are left out; at most `max`.
+ *   -> [{ id, name, quote, why: 'file name' }]
+ */
+export function fileNameHints(model, files = [], already = [], max = 3) {
+  const taken = new Set(arr(already).map((s) => s.id));
+  const scored = [];
+  for (const b of arr(model?.blocks)) {
+    if (taken.has(b.id)) continue;
+    const nameWords = wordsOf(b.name).map(singular).filter((w) => !FILE_WORDS_IGNORED.has(w));
+    if (!nameWords.length) continue;
+    for (const f of arr(files)) {
+      // the issue key in a file name ("BIKE-5-…") is not about a part
+      const base = String(f?.filename ?? '').replace(/\.[a-z0-9]+$/i, '').replace(/\b[A-Z][A-Z0-9_]+-\d+\b/g, ' ');
+      const fileWords = new Set(wordsOf(base).map(singular).filter((w) => !FILE_WORDS_IGNORED.has(w)));
+      const hits = nameWords.filter((w) => fileWords.has(w)).length;
+      if (hits) { scored.push({ id: b.id, name: b.name ?? b.id, quote: f.filename, why: 'file name', hits }); break; }
+    }
+  }
+  return scored.sort((a, b) => b.hits - a.hits).slice(0, max).map(({ hits, ...s }) => s);
 }
 
 const attr = (svg, name) => new RegExp(`<svg\\b[^>]*\\s${name}="([^"]*)"`).exec(String(svg ?? ''))?.[1] ?? null;

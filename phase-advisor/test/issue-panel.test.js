@@ -116,11 +116,12 @@ test('markHandled rejects an unknown risk, a missing user and an oversized note'
 async function loadPanelModule() {
   const stubs = {
     '@forge/react': `
-      ${['Box', 'Button', 'Checkbox', 'DynamicTable', 'Frame', 'Heading', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Pressable', 'SectionMessage', 'Stack', 'Text', 'TextArea'].map((n) => `export const ${n} = '${n}';`).join('\n')}
+      ${['Box', 'Button', 'Checkbox', 'DynamicTable', 'Frame', 'Heading', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Pressable', 'SectionMessage', 'Select', 'Stack', 'Text', 'TextArea'].map((n) => `export const ${n} = '${n}';`).join('\n')}
       export const xcss = (s) => s;
       export default { render() {} };`,
     '@forge/bridge': `export const invoke = async () => ({});
-      export const events = { on: async () => ({ unsubscribe() {} }), emit: async () => {} };`,
+      export const events = { on: async () => ({ unsubscribe() {} }), emit: async () => {} };
+      export const rovo = { isEnabled: async () => true, open: async () => {} };`,
   };
   const result = await build({
     entryPoints: [new URL('../src/issue-panel.jsx', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')],
@@ -361,47 +362,99 @@ test('sourceLink builds page and issue links and falls back to text', async () =
   assert.equal(sourceLink({ kind: 'model', element: 'x' }).href, null);
 });
 
-// @doppel:req R43,R53 -- insufficient input: "Not enough to judge impact", depth, what is missing, the block checklist, the four kinds, notRead list and a Save button
-test('an insufficient panel renders the message, depth, missing, checklist with names, kinds, notRead list, description and Save', async () => {
-  const { PanelView } = await loadPanelModule();
-  const panel = {
-    status: 'insufficient', message: 'Not enough to judge impact', depth: 'Generic',
-    missing: ['blocks of the published architecture the change touches', 'kind of change (behaviour, data, interface or UI)'],
-    suggestions: [{ id: 'billing', name: 'Billing', quote: 'money handling' }],
-    checklist: [{ id: 'billing', name: 'Billing' }, { id: 'http-api', name: 'HTTP API' }],
-    changeKinds: ['data'], description: 'saved text',
-    notRead: [{ id: '1', filename: 'spec.pdf', reason: 'unsupported type' }], risks: [],
-  };
-  const tree = expand(PanelView({ panel }));
+// A picker outline as context.js builds it: the overview, and Riding opening from the overview.
+const PICK = {
+  start: 'bike-share',
+  views: [
+    { id: 'bike-share', title: 'Overview', parent: null, own: ['http-api', 'riding'], opens: [{ block: 'riding', view: 'bike-share/riding' }] },
+    { id: 'bike-share/riding', title: 'riding', parent: 'bike-share', own: ['billing'], opens: [] },
+  ],
+};
+const PICK_PANEL = {
+  status: 'insufficient', issueKey: 'BIKE-5', message: 'Not enough to judge impact', depth: 'Generic',
+  missing: ['blocks of the published architecture the change touches', 'kind of change (behaviour, data, interface or UI)'],
+  suggestions: [{ id: 'billing', name: 'Billing', quote: 'money handling' }, { id: 'http-api', name: 'HTTP API', quote: 'API-error.png', why: 'file name' }],
+  checklist: [{ id: 'billing', name: 'Billing', view: 'bike-share/riding' }, { id: 'http-api', name: 'HTTP API', view: 'bike-share' }, { id: 'riding', name: 'Riding', view: 'bike-share' }],
+  pick: PICK, changeKinds: ['data'], description: 'saved text',
+  notRead: [{ id: '1', filename: 'spec.pdf', reason: 'file type not read' }, { id: '2', filename: 'BIKE-5-terminal-screen.png', reason: 'picture, not read', picture: true }],
+  risks: [],
+};
+
+// @doppel:req R43,R53 -- insufficient input: the message, what is missing, the likely parts, the diagram picker, the kinds, the not-read list and Save
+test('an insufficient panel shows the likely parts, the diagram to pick on, the picked parts, kinds, not-read list and Save', async () => {
+  const { PanelView, DIAGRAM_FRAME } = await loadPanelModule();
+  const tree = expand(PanelView({ panel: PICK_PANEL, form: { blocks: ['billing'], changeKinds: ['data'], description: 'saved text' }, pick: { viewId: 'bike-share', image: '<svg/>' } }));
   const text = textOf(tree);
   assert.equal(find(tree, 'SectionMessage')[0].props.title, 'Not enough to judge impact');
   assert.match(text, /Depth: Generic/);
-  assert.match(text, /Missing: blocks of the published architecture the change touches/);
   assert.match(text, /Missing: kind of change/);
-  assert.match(text, /Possible block \(low confidence\): Billing.*money handling/);
-  assert.match(text, /spec\.pdf: unsupported type/);
-  const labels = find(tree, 'Checkbox').map((c) => c.props.label);
-  assert.deepEqual(labels, ['Billing (billing)', 'HTTP API (http-api)', 'behaviour', 'data', 'interface', 'UI']);
-  assert.equal(find(tree, 'Checkbox').find((c) => c.props.label === 'data').props.isChecked, true);
-  assert.equal(find(tree, 'Checkbox').find((c) => c.props.label === 'behaviour').props.isChecked, false);
+  assert.match(text, /Which parts does the change affect\?/);
+  // likely parts: a button each, ticked when picked, with the reason in plain words
+  assert.match(text, /✓ Billing \| "money handling"/);
+  assert.match(text, /\+ HTTP API \| the file name API-error\.png/);
+  // pictures apart, with what to do; other files with their reason
+  assert.match(text, /A picture is not read: BIKE-5-terminal-screen\.png\. If it shows something the change depends on, write what it shows/);
+  assert.match(text, /spec\.pdf: file type not read/);
+  assert.equal(find(tree, 'SectionMessage').find((s) => s.props.title === 'Not read') !== undefined, true);
+  // the diagram of the view, and a button into the part that opens
+  assert.deepEqual(find(tree, 'Frame').map((f) => f.props.resource), [DIAGRAM_FRAME]);
+  assert.ok(find(tree, 'Button').some((b) => textOf(b.children) === 'Open Riding ›'));
+  // no id in any label; the picked parts are a searchable multi-select
+  const select = find(tree, 'Select')[0];
+  assert.equal(select.props.isMulti, true);
+  assert.equal(select.props.isSearchable, true);
+  assert.deepEqual(select.props.value, [{ label: 'Billing · riding', value: 'billing' }]);
+  assert.deepEqual(select.props.options.map((o) => o.label), ['HTTP API · Overview', 'Riding · Overview', 'Billing · riding']);
+  assert.deepEqual(find(tree, 'Checkbox').map((c) => c.props.label), ['behaviour', 'data', 'interface', 'UI']);
   assert.equal(find(tree, 'TextArea')[0].props.value, 'saved text');
-  const save = find(tree, 'Button').filter((b) => /Save/.test(textOf(b.children)));
-  assert.equal(save.length, 1);
-  assert.equal(save[0].props.isDisabled, false);
-  assert.equal(find(tree, 'Frame').length, 0);
-  assert.equal(find(tree, 'Modal').length, 0);
+  assert.equal(find(tree, 'Button').find((b) => /Save/.test(textOf(b.children))).props.isDisabled, false);
 });
 
-// @doppel:req R53 -- Save stays disabled until a block or a kind is picked; ticking calls the handlers
-test('the insufficient form disables Save with nothing picked and passes toggles to its handlers', async () => {
+// @doppel:req R53 -- inside a sub view: the trail back up; while loading or on error no frame, the search stays
+test('the picker shows the trail inside a sub view and no frame while the diagram loads or fails', async () => {
   const { PanelView } = await loadPanelModule();
   const calls = [];
-  const panel = { status: 'insufficient', checklist: [{ id: 'billing', name: 'Billing' }], changeKinds: [], risks: [] };
-  const tree = expand(PanelView({ panel, onToggleBlock: (id) => calls.push(['block', id]), onToggleKind: (k) => calls.push(['kind', k]), onSave: () => calls.push(['save']) }));
+  const inside = expand(PanelView({ panel: PICK_PANEL, form: { blocks: [] }, pick: { viewId: 'bike-share/riding', image: '<svg/>' }, onPickView: (id) => calls.push(id) }));
+  const up = find(inside, 'Button').find((b) => textOf(b.children) === 'Overview ›');
+  up.props.onClick();
+  assert.deepEqual(calls, ['bike-share']);
+  assert.match(textOf(inside), /Overview › \| riding/);
+  const loading = expand(PanelView({ panel: PICK_PANEL, form: { blocks: [] }, pick: { viewId: 'bike-share', loading: true } }));
+  assert.equal(find(loading, 'Frame').length, 0);
+  assert.match(textOf(loading), /Loading the diagram/);
+  const failed = expand(PanelView({ panel: PICK_PANEL, form: { blocks: [] }, pick: { viewId: 'bike-share', error: 'status 404' } }));
+  assert.equal(find(failed, 'Frame').length, 0);
+  assert.match(textOf(failed), /could not be shown: status 404\. Find the parts by name below/);
+  assert.equal(find(failed, 'Select').length, 1);
+});
+
+// @doppel:req R53 -- Save stays disabled until a part or a kind is picked; the buttons and the search call their handlers
+test('the insufficient form disables Save with nothing picked and passes picks to its handlers', async () => {
+  const { PanelView } = await loadPanelModule();
+  const calls = [];
+  const tree = expand(PanelView({
+    panel: { ...PICK_PANEL, changeKinds: [] }, form: { blocks: [], changeKinds: [] }, pick: { viewId: 'bike-share', image: '<svg/>' },
+    onTogglePart: (id) => calls.push(['part', id]), onSetParts: (ids) => calls.push(['set', ids]), onPickView: (id) => calls.push(['view', id]),
+    onToggleKind: (k) => calls.push(['kind', k]), onSave: () => calls.push(['save']),
+  }));
   assert.equal(find(tree, 'Button').find((b) => /Save/.test(textOf(b.children))).props.isDisabled, true);
-  find(tree, 'Checkbox')[0].props.onChange();
+  find(tree, 'Button').find((b) => textOf(b.children) === '+ Billing').props.onClick();
+  find(tree, 'Button').find((b) => textOf(b.children) === 'Open Riding ›').props.onClick();
+  find(tree, 'Select')[0].props.onChange([{ label: 'HTTP API · Overview', value: 'http-api' }]);
+  find(tree, 'Select')[0].props.onChange(null);
   find(tree, 'Checkbox').find((c) => c.props.label === 'UI').props.onChange();
-  assert.deepEqual(calls, [['block', 'billing'], ['kind', 'UI']]);
+  assert.deepEqual(calls, [['part', 'billing'], ['view', 'bike-share/riding'], ['set', ['http-api']], ['set', []], ['kind', 'UI']]);
+});
+
+// @doppel:req R53 -- the frame gets pick mode: the view's image, the picked parts and the parts that open
+test('pickPayload and pickPath give the frame and the trail what they need', async () => {
+  const { pickPayload, pickPath } = await loadPanelModule();
+  assert.deepEqual(pickPayload(PICK_PANEL, { images: { 'bike-share': '<svg/>' }, picked: ['riding'] }), {
+    mode: 'pick', issueKey: 'BIKE-5', viewId: 'bike-share', image: '<svg/>', picked: ['riding'], opens: ['riding'],
+  });
+  assert.equal(pickPayload(PICK_PANEL, { viewId: 'bike-share/riding' }).image, null);
+  assert.deepEqual(pickPath(PICK, 'bike-share/riding').map((v) => v.id), ['bike-share', 'bike-share/riding']);
+  assert.deepEqual(pickPath(PICK, 'nope'), []);
 });
 
 // ---------------------------------------------------------------- stages and AI suggestions
@@ -485,6 +538,75 @@ test('a snapshot warning is shown above the risks', async () => {
   const w = sections.find((s) => s.props.title === 'The diagrams may not match the approved architecture');
   assert.ok(w);
   assert.match(textOf(w.children), /The diagram of Riding was not found/);
+});
+
+// @doppel:req R2,R43 -- the risk details offer "Ask Phase Advisor" when Rovo is on; it opens the agent with the risk's title
+test('the risk details offer Ask Phase Advisor, which opens the agent with the risk in the question', async () => {
+  const { PanelView, askPrompt, ROVO_AGENT } = await loadPanelModule();
+  const { resolvers } = setup();
+  const { panel } = await resolvers.getPanel(req('BIKE-4'));
+  const row = panel.rows.find((r) => r.state === 'open');
+  const asked = [];
+  const askButton = (tree) => find(tree, 'Button').find((b) => textOf(b.children) === 'Ask Phase Advisor about this risk');
+  const withAsk = expand(PanelView({ panel, openId: row.id, onAsk: (r) => asked.push(r.id) }));
+  askButton(withAsk).props.onClick();
+  assert.deepEqual(asked, [row.id]);
+  // without Rovo there is no button
+  assert.equal(askButton(expand(PanelView({ panel, openId: row.id }))), undefined);
+  const prompt = askPrompt('BIKE-4', { title: `  ${row.title}\n` });
+  assert.ok(prompt.startsWith(`Explain the risk "${row.title}" on BIKE-4:`));
+  assert.match(prompt, /what we learnt before/);
+  assert.deepEqual({ ...ROVO_AGENT }, { type: 'forge', agentKey: 'phase-advisor-agent', agentName: 'Phase Advisor' });
+});
+
+// @doppel:req R43 -- with the project's repository set, the files of a risk open at the approved commit
+test('the risk details link the files to the repository at the approved commit', async () => {
+  const { PanelView } = await loadPanelModule();
+  const { createKnowledgeStore } = await import('../src/knowledge.js');
+  const kvs = fakeKvs();
+  const knowledgeStore = createKnowledgeStore({ kvs });
+  await knowledgeStore.saveKnowledge('BIKE', { code: { repoUrl: 'https://github.com/team/repo' } });
+  const reviewState = createReviewState({ kvs });
+  const settingsStore = createSettingsStore({ kvs });
+  const resolvers = createIssuePanelResolvers({
+    client: stubClient(), reviewState, now: () => 777,
+    getCrRisks: (key, deps) => getCrRisks(key, { ...deps, settingsStore, knowledgeStore }),
+  });
+  const { panel } = await resolvers.getPanel(req('BIKE-4'));
+  const row = panel.rows.find((r) => r.state === 'open' && r.files.length > 0);
+  assert.ok(row.links.length > 0);
+  assert.match(row.links[0].link, /^https:\/\/github\.com\/team\/repo\/blob\/[0-9a-f]{7,40}\//);
+  const links = find(expand(PanelView({ panel, openId: row.id })), 'Link').map((l) => l.props.href);
+  assert.ok(links.includes(row.links[0].link));
+  // without a repository: names only
+  const plain = (await setup().resolvers.getPanel(req('BIKE-4'))).panel.rows.find((r) => r.id === row.id);
+  assert.deepEqual(plain.links, []);
+});
+
+// @doppel:req R43,R45 -- the code linked in Jira is one line; code newer than the approval gives a warning above it
+test('the panel shows the code linked in Jira and warns when it moved on after the approved architecture', async () => {
+  const { PanelView } = await loadPanelModule();
+  const kvs = fakeKvs();
+  const settingsStore = createSettingsStore({ kvs });
+  const summary = {
+    commits: { count: 1, lastUpdated: '2099-01-02T08:00:00.000Z' }, branches: { count: 1, lastUpdated: null },
+    pullRequests: { count: 1, state: 'OPEN', open: true, lastUpdated: null }, builds: { count: 1, failed: 1, passed: 0, lastUpdated: null },
+    deployments: { count: 0, lastUpdated: null },
+  };
+  const resolvers = createIssuePanelResolvers({
+    client: stubClient(), reviewState: createReviewState({ kvs }), now: () => 777,
+    getCrRisks: (key, deps) => getCrRisks(key, { ...deps, settingsStore, readDevSummary: async () => summary }),
+  });
+  const { panel } = await resolvers.getPanel(req('BIKE-4'));
+  assert.deepEqual(panel.code.lines, ['Commits in 1 repository, last on 2 Jan 2099.', '1 pull request, open.', 'Last builds: 1 failing of 1.']);
+  assert.match(panel.code.stale, /after the architecture was approved/);
+  const tree = expand(PanelView({ panel }));
+  const warn = find(tree, 'SectionMessage').find((s) => s.props.title === 'The code moved on after the approved architecture');
+  assert.ok(warn);
+  assert.match(textOf(tree), /Code in Jira: Commits in 1 repository/);
+  // no code app on the site: nothing is shown
+  const quiet = expand(PanelView({ panel: { ...panel, code: { lines: [], stale: null, none: true } } }));
+  assert.doesNotMatch(textOf(quiet), /Code in Jira/);
 });
 
 // @doppel:end block=issue-panel

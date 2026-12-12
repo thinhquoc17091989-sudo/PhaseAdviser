@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { inferPhase } from './phase.js';
-import { adfToText } from './adf.js';
+import { adfPictures, adfToText } from './adf.js';
 import { createModelReader, ModelReaderError } from './model-reader.js';
 import { mapImpactWithFallback } from './impact-mapper.js';
 import { colourBlocks, loadCorePackRules, loadSecurityPackRules, runRules, stageOf } from './rule-engine.js';
@@ -8,9 +8,11 @@ import { overlayDiagram } from './diagram-overlay.js';
 import { reasonRisks } from './risk-reasoner.js';
 import { createReviewState } from './review-state.js';
 import { createSettingsStore } from './settings.js';
+import { createKnowledgeStore, repoFileLink } from './knowledge.js';
+import { codeFacts, readDevSummary } from './dev-info.js';
 import { buildRecord, decideHistory, isFrozen } from './analysis-history.js';
 import { approvalLine, buildRows, notRunLines, summarise } from './panel-rows.js';
-import { blocksOfView, checkSnapshot, touchedViews, viewTitle } from './views.js';
+import { blocksOfView, checkSnapshot, fileNameHints, pickOutline, touchedViews, viewTitle } from './views.js';
 
 // @doppel:begin block=context-actions req=R1,R2,R3,R4,R5,R6,R8,R13,R20,R35,R45,R47,R54 design=codegeist-phase-advisor/evidence
 
@@ -316,8 +318,11 @@ export function wantedNamesFor(model, phase) {
 const CR_FIELDS = 'summary,description,labels,components,project,attachment,status';
 const CR_DESCRIPTION_LIMIT = 20000;
 
-// @doppel:req R54 -- .txt, .eml and .md attachments are read as the viewing user (size-limited, untrusted text); every other attachment is returned as notRead
-const READABLE_ATTACHMENT = /\.(txt|eml|md)$/i;
+// @doppel:req R54 -- text attachments (.txt, .eml, .md, .log, .csv, .json) are read as the viewing user (size-limited, untrusted text); every other attachment is returned as notRead
+const READABLE_ATTACHMENT = /\.(txt|eml|md|log|csv|json)$/i;
+// Pictures are never read: the Forge LLM takes text only. They are listed so the person can say in words what one shows.
+const PICTURE = /\.(png|jpe?g|gif|bmp|webp|svg|heic|tiff?)$/i;
+export const PICTURE_REASON = 'picture, not read';
 export const ATTACHMENT_FILE_LIMIT = 100 * 1024;
 export const ATTACHMENT_TOTAL_LIMIT = 200 * 1024;
 export const MAX_ATTACHMENTS_READ = 10;
@@ -339,6 +344,7 @@ export async function readTextAttachments(client, attachments) {
     const filename = String(att?.filename ?? '');
     const id = String(att?.id ?? '');
     if (!id) continue;
+    if (PICTURE.test(filename)) { notRead.push({ id, filename, reason: PICTURE_REASON, picture: true }); continue; }
     if (!READABLE_ATTACHMENT.test(filename)) { notRead.push({ id, filename, reason: 'file type not read' }); continue; }
     if (Number.isFinite(att.size) && att.size > ATTACHMENT_FILE_LIMIT) { notRead.push({ id, filename, reason: 'too large' }); continue; }
     if (text.length >= MAX_ATTACHMENTS_READ || budget <= 0) { notRead.push({ id, filename, reason: 'size limit reached' }); continue; }
@@ -359,6 +365,17 @@ export async function readTextAttachments(client, attachments) {
     }
   }
   return { text, notRead };
+}
+
+/**
+ * Pictures in the description. Jira Cloud keeps a pasted picture as an attachment too, so they are listed
+ * only when no picture attachment is listed already: each picture once, never twice.
+ */
+export function descriptionPictures(description, notRead = []) {
+  if (notRead.some((a) => a.picture)) return [];
+  return adfPictures(description).map((p, i) => ({
+    id: `description-picture-${i + 1}`, filename: p.alt ?? `picture ${i + 1} in the description`, reason: PICTURE_REASON, picture: true,
+  }));
 }
 
 /** The attachment texts as one block of extra CR text, each under its file name; empty when none was read. */
@@ -388,7 +405,7 @@ export async function readChangeRequest(issueKey, { client } = {}) {
     description: adfToText(f.description, CR_DESCRIPTION_LIMIT),
     attachmentText: attachmentText(attachments.text),
     attachmentsRead: attachments.text.map((a) => ({ id: a.id, filename: a.filename, truncated: a.truncated })),
-    notRead: attachments.notRead,
+    notRead: [...attachments.notRead, ...descriptionPictures(f.description, attachments.notRead)],
     labels: (Array.isArray(f.labels) ? f.labels : []).filter((l) => typeof l === 'string'),
     components: (Array.isArray(f.components) ? f.components : []).map((c) => c?.name).filter((n) => typeof n === 'string' && n !== ''),
   };
@@ -510,9 +527,12 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
       message: 'Not enough to judge impact',
       depth: impact.depth,
       missing: impact.missing,
-      suggestions: impact.suggestions,
+      // @doppel:req R53 -- words of a picture's file name are a hint, never a match: shown as a suggestion only
+      suggestions: [...impact.suggestions, ...fileNameHints(current.model, cr.notRead, impact.suggestions)],
       unknownLabels: impact.unknownLabels,
-      checklist: (current.model.blocks ?? []).map((b) => ({ id: b.id, name: b.name ?? b.id })),
+      checklist: (current.model.blocks ?? []).map((b) => ({ id: b.id, name: b.name ?? b.id, view: b.view ?? null })),
+      // @doppel:req R53 -- what the part picker walks: the views and the parts that open into another view (no SVG here)
+      pick: pickOutline(current.model),
       changeKinds: Array.isArray(confirmed?.changeKinds) ? confirmed.changeKinds : [],
       description: typeof confirmed?.description === 'string' ? confirmed.description : '',
       notRead: cr.notRead,
@@ -707,6 +727,16 @@ export async function buildPanel(analysis, deps = {}) {
 
   // @doppel:req R43 -- the panel reads rows: the risks of one rule merged, with a concrete sentence, high first
   const rows = buildRows(risks, { model, direct: directIds, ruleTitles: ruleTitles() });
+  // @doppel:req R43 -- the files of a row open in the repository at the approved commit, when the project names its repository
+  const knowledgeStore = deps.knowledgeStore ?? createKnowledgeStore();
+  const repoUrl = (await knowledgeStore.getKnowledge(analysis.projectKey).catch(() => null))?.code?.repoUrl || null;
+  const commit = current?.approved?.commit ?? null;
+  for (const row of rows) {
+    row.links = [...row.files, ...row.tests].map((file) => ({ file, link: repoFileLink(repoUrl, commit, file) })).filter((l) => l.link);
+  }
+  // @doppel:req R43,R45 -- the code linked to the change in Jira, and a warning when it moved on after the approved architecture
+  const dev = client ? await (deps.readDevSummary ?? readDevSummary)(client, analysis.issueKey).catch(() => null) : null;
+  const code = codeFacts(dev, { approvedAt: current?.approved?.at ?? null, approvedCommit: commit });
 
   const openRows = rows.filter((r) => r.state === 'open');
   const panelViews = shownViews.map((v) => {
@@ -751,6 +781,7 @@ export async function buildPanel(analysis, deps = {}) {
     colours,
     packs: analysis.packs ?? [],
     notRead: analysis.notRead ?? [],
+    code,
   };
 }
 

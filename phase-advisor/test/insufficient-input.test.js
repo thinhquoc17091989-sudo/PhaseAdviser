@@ -147,8 +147,12 @@ test('analyzeChangeRequest with no block runs no rule, computes no risk and stor
   assert.deepEqual(a.risks, []);
   assert.equal(packReads(), 0, 'the packs are never read, so no rule can run');
   assert.ok(!(await reviewState.getAnalysis('BIKE-50')));
-  assert.deepEqual(a.checklist.find((b) => b.id === 'billing'), { id: 'billing', name: 'Billing' });
+  assert.deepEqual(a.checklist.find((b) => b.id === 'billing'), { id: 'billing', name: 'Billing', view: MODEL.blocks.find((b) => b.id === 'billing').view });
   assert.equal(a.checklist.length, MODEL.blocks.length);
+  // the picker outline: every view, the start view on top, no SVG in the result
+  assert.equal(a.pick.views.length, MODEL.views.length);
+  assert.equal(a.pick.start, MODEL.views.find((v) => !v.parent).id);
+  assert.ok(!JSON.stringify(a.pick).includes('<svg'));
   assert.deepEqual(a.changeKinds, []);
   assert.equal(a.description, '');
 });
@@ -169,6 +173,19 @@ test('get-cr-risks and analyze_change_request return the same insufficient statu
   assert.equal(direct.headline, 'Not enough to judge impact');
   assert.deepEqual(mcp, direct);
   assert.deepEqual(panel.panel, direct);
+});
+
+// @doppel:req R53 -- the picker reads one view's diagram on request; an unknown view or a bad id is refused
+test('getPickView returns the sanitized diagram of a known view and refuses others', async () => {
+  const { resolvers } = setup({ llm: llmStub([]) });
+  const top = MODEL.views.find((v) => !v.parent).id;
+  const r = await resolvers.getPickView(req('BIKE-50', { viewId: top }));
+  assert.equal(r.ok, true);
+  assert.equal(r.view.id, top);
+  assert.match(r.view.image, /^<svg/);
+  assert.match((await resolvers.getPickView(req('BIKE-50', { viewId: 'nope' }))).error, /not in the published architecture/);
+  assert.match((await resolvers.getPickView(req('BIKE-50', { viewId: 5 }))).error, /view id is required/);
+  assert.match((await resolvers.getPickView({ context: {}, payload: { viewId: top } })).error, /No valid Jira issue/);
 });
 
 // ---------------------------------------------------------------- saveConfirmed

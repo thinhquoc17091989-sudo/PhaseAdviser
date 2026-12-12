@@ -18,6 +18,10 @@ const MCP_TOOLS = [
   'get-panel-report',
   'get-cr-risks',
   'analyze_change_request',
+  'explain-risk',
+  'get-architecture-part',
+  'find-lessons',
+  'get-knowledge-sources',
 ];
 
 const ALLOWED_SCOPES = [
@@ -99,6 +103,16 @@ test('rovo:mcp exposes only read-only actions, including analyze_change_request'
   const actionKeys = mods.action.map((a) => a.key);
   for (const t of mods['rovo:mcp'][0].tools) assert.ok(actionKeys.includes(t), `no action ${t}`);
   for (const a of mods.action) assert.equal(a.actionVerb, 'GET');
+});
+
+// The panel's "Ask Phase Advisor" opens this agent by key; the skill can call the expert actions.
+test('the Rovo agent key matches the panel and its skill has the expert actions', async () => {
+  assert.equal(mods['rovo:agent'][0].key, 'phase-advisor-agent');
+  assert.equal(mods['rovo:agent'][0].name, 'Phase Advisor');
+  const tools = mods['rovo:skill'][0].dependencies.tools;
+  for (const t of ['explain-risk', 'get-architecture-part', 'find-lessons', 'get-knowledge-sources']) assert.ok(tools.includes(t), `skill misses ${t}`);
+  const skill = readFileSync(here('../skills/phase-advice/SKILL.md'), 'utf8');
+  for (const t of tools) assert.match(skill, new RegExp(`allowed-tools:.*\\b${t}\\b`));
 });
 
 test('app.rovo has tag phaseadv and short description and keywords', () => {

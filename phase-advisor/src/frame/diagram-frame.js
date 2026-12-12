@@ -50,7 +50,32 @@ function draw() {
   });
 }
 
+// Pick mode: the change request named no part, so the person picks them on the diagram.
+function paintPick() {
+  expand.hidden = true;
+  if (!svg) return;
+  const picked = new Set(state.picked ?? []);
+  const opens = new Set(state.opens ?? []);
+  svg.classList.remove('focus');
+  svg.classList.add('pick');
+  svg.querySelectorAll('g[data-block]').forEach((g) => {
+    const id = g.dataset.block;
+    g.classList.remove('direct', 'hit');
+    g.classList.toggle('picked', picked.has(id));
+    let tip = g.querySelector(':scope > title');
+    if (!tip) {
+      tip = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+      g.prepend(tip);
+    }
+    const inside = opens.has(id) ? ' To pick a part inside it, open it with the button below the diagram.' : '';
+    tip.textContent = `${nameOf(g)}: ${picked.has(id) ? 'picked. Click to remove it.' : 'click to pick it.'}${inside}`;
+  });
+  svg.querySelectorAll('[data-edge]').forEach((el) => el.classList.remove('hit'));
+}
+
 function paint() {
+  if (state.mode === 'pick') { paintPick(); return; }
+  svg?.classList.remove('pick');
   expand.hidden = !svg;
   expand.textContent = state.expanded ? '⤡' : '⤢';
   expand.title = state.expanded ? 'Exit full screen' : 'Full screen';

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mapImpact } from '../src/impact-mapper.js';
 import { runRules, loadCorePackRules, loadSecurityPackRules } from '../src/rule-engine.js';
-import { buildRows, summarise, approvalLine, notRunLines } from '../src/panel-rows.js';
+import { buildRows, summarise, approvalLine, notRunLines, clip, TITLE_MAX, DETAIL_MAX } from '../src/panel-rows.js';
 
 // @doppel:begin block=issue-panel req=R43,R47 design=codegeist-phase-advisor/evidence/analysis
 
@@ -187,6 +187,25 @@ test('BIKE-6 names no requirement: the row asks which ones the CR changes', () =
   assert.equal(imp3.title, 'Check which requirements of Billing and Reservations the CR changes, and keep the others working: it names none');
   assert.equal(rowsOf('BIKE-6', 'verify').rows.find((r) => r.rule === 'IMP-3').title,
     'Retest the requirements of Billing and Reservations: the CR does not say which ones it changes');
+});
+
+// @doppel:req R43 -- the row is short: a few names then "and N more", cut at a word with "…"; the full text stays for the details
+test('long rows are shortened with "and N more" and "…", and keep the full text', () => {
+  assert.equal(clip('short text', 20), 'short text');
+  assert.equal(clip('one two three four five six', 15), 'one two three…');
+  assert.equal(clip('alpha, beta, gamma delta', 14), 'alpha, beta…');
+  // many pairs without a common part, as BIKE-4 gives on a big architecture
+  const ids = model.blocks.map((b) => b.id);
+  const edges = [];
+  for (let i = 0; i + 1 < ids.length; i += 2) edges.push({ from: ids[i], to: ids[i + 1], verb: 'a message with several words in it' });
+  const risk = { id: 'r1', rule: 'INT-1', pack: 'interfaces', severity: 'medium', blocks: ids, edges, facts: [], checks: [], status: 'open', stage: 'build' };
+  const [row] = buildRows([risk], { model, direct: [], ruleTitles: titles });
+  assert.ok(edges.length > 4);
+  assert.ok(row.fullTitle.endsWith(` and ${edges.length - 2} more`), row.fullTitle);
+  assert.ok(row.title.length <= TITLE_MAX, row.title);
+  assert.ok(row.detail.length <= DETAIL_MAX, row.detail);
+  assert.ok(row.detail.endsWith('…'));
+  assert.equal(row.fullDetail.split(' · ').length, edges.length);
 });
 
 // @doppel:end block=issue-panel

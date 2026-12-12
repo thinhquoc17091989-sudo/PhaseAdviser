@@ -177,7 +177,7 @@ export const analysisConsumer = (event) => real().coordinator.handle(event?.body
 const Resolver = typeof resolverModule.default === 'function' ? resolverModule.default : resolverModule.default.default;
 const resolver = new Resolver();
 const settings = () => createSettingsResolvers({ client: real().client });
-for (const name of ['getSettings', 'saveSettings', 'getPackSettings', 'savePackSettings', 'getSetupView', 'saveSetup']) {
+for (const name of ['getSettings', 'saveSettings', 'getPackSettings', 'savePackSettings', 'getSetupView', 'saveSetup', 'getKnowledge', 'saveKnowledge', 'checkKnowledge']) {
   resolver.define(name, (req) => settings()[name](req));
 }
 export const settingsResolver = resolver.getDefinitions();
@@ -191,7 +191,7 @@ export const changeFlagResolver = flagResolver.getDefinitions();
 // ---------------------------------------------------------------- issue panel resolver
 
 const panelResolver = new Resolver();
-for (const name of ['getPanel', 'markHandled', 'saveConfirmed']) {
+for (const name of ['getPanel', 'markHandled', 'saveConfirmed', 'getPickView']) {
   panelResolver.define(name, (req) => createIssuePanelResolvers()[name](req));
 }
 export const issuePanelResolver = panelResolver.getDefinitions();

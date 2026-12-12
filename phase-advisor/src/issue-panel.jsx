@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ForgeReconciler, {
   Box, Button, Checkbox, DynamicTable, Frame, Heading, Inline, Link, Lozenge, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle,
-  ModalTransition, Pressable, SectionMessage, Stack, Text, TextArea, xcss,
+  ModalTransition, Pressable, SectionMessage, Select, Stack, Text, TextArea, xcss,
 } from '@forge/react';
-import { events, invoke } from '@forge/bridge';
+import { events, invoke, rovo } from '@forge/bridge';
 import { EVENTS, nextFilter, rowsOfBlock } from './diagram-focus.js';
 import { viewOfRow } from './views.js';
 
@@ -26,6 +26,14 @@ export const STAGE_LABEL = { build: 'while building', verify: 'when testing and 
 const MARK_APPEARANCE = { new: 'new', 'no longer applies': 'removed', unchanged: 'default' };
 
 const list = (v) => (Array.isArray(v) ? v : []);
+
+// @doppel:req R2,R43 -- "Ask Phase Advisor": the Rovo agent opens with a question about the risk the user is reading
+export const ROVO_AGENT = Object.freeze({ type: 'forge', agentKey: 'phase-advisor-agent', agentName: 'Phase Advisor' });
+/** The question the Rovo chat opens with: the risk by its title, so the agent's explain-risk finds it. */
+export function askPrompt(issueKey, row) {
+  const title = String(row?.fullTitle ?? row?.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  return `Explain the risk "${title}" on ${issueKey ?? 'this issue'}: what it means, why it applies to this change, which parts and files it is about, what we learnt before on these parts, and what I should check.`;
+}
 
 /** A link for a fact source: model facts open the architecture page, change request facts the issue. */
 export function sourceLink(source) {
@@ -85,7 +93,7 @@ export function noteWithChecks(note, checked) {
 
 // @doppel:req R43 -- the details of one row: why it matters, what to check (ticked into the note), the evidence, code and tests
 // Shared by the details modal and the full screen view (which shows them under the diagram instead of a second modal).
-export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}, error = null }) {
+export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}, error = null, onAsk = null }) {
   const files = list(row.files);
   const tests = list(row.tests);
   const open = row.state === 'open';
@@ -95,7 +103,15 @@ export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}
             <Inline space="space.100" alignBlock="center" shouldWrap>
               <Lozenge appearance={SEVERITY_APPEARANCE[row.severity] ?? 'default'}>{row.severity ?? 'risk'}</Lozenge>
               {row.chip ? <Lozenge>{row.chip}</Lozenge> : null}
+              {onAsk ? <Button appearance="subtle" spacing="compact" onClick={() => onAsk(row)}>Ask Phase Advisor about this risk</Button> : null}
             </Inline>
+            {row.fullDetail && row.fullDetail !== row.detail ? (
+              // @doppel:req R43 -- the row shows the description cut short; the details show all of it, one item per line
+              <Stack space="space.050">
+                <Heading size="xsmall">What it is about</Heading>
+                {String(row.fullDetail).split(' · ').map((item) => <Text key={item}>{`- ${item}`}</Text>)}
+              </Stack>
+            ) : null}
             {row.why ? (
               <Stack space="space.050">
                 <Heading size="xsmall">Why it matters</Heading>
@@ -116,6 +132,12 @@ export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}
               {arch ? <Inline><Link href={arch.href} openNewTab>{`Open the architecture${row.architecture.version != null ? ` (v${row.architecture.version})` : ''}`}</Link></Inline> : null}
             </Stack>
             <Text size="small">{`Code: ${files.length ? files.join(', ') : 'not mapped'} · Tests: ${tests.length ? tests.join(', ') : 'not mapped'}`}</Text>
+            {list(row.links).length ? (
+              // @doppel:req R43 -- the files in the repository at the approved commit
+              <Inline space="space.150" shouldWrap>
+                {list(row.links).map((l) => <Link key={l.link} href={l.link} openNewTab>{l.file}</Link>)}
+              </Inline>
+            ) : null}
             {row.state === 'closed' ? (
               <SectionMessage appearance="information" title="No longer applies">
                 <Text>The current architecture no longer gives this risk.</Text>
@@ -133,12 +155,12 @@ export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}
   );
 }
 
-export function RowModal({ row, note, onNote, checked = [], onCheck, onMark, onClose, busy = false, error = null }) {
+export function RowModal({ row, note, onNote, checked = [], onCheck, onMark, onClose, busy = false, error = null, onAsk = null }) {
   return (
     <ModalTransition>
       <Modal onClose={onClose} width="large">
-        <ModalHeader><ModalTitle>{row.title}</ModalTitle></ModalHeader>
-        <ModalBody><RowDetails row={row} note={note} onNote={onNote} checked={checked} onCheck={onCheck} error={error} /></ModalBody>
+        <ModalHeader><ModalTitle>{row.fullTitle ?? row.title}</ModalTitle></ModalHeader>
+        <ModalBody><RowDetails row={row} note={note} onNote={onNote} checked={checked} onCheck={onCheck} error={error} onAsk={onAsk} /></ModalBody>
         <ModalFooter>
           <Button appearance="subtle" onClick={onClose}>Close</Button>
           {row.state === 'open' ? <Button appearance="primary" isDisabled={busy} onClick={() => onMark(row)}>Mark handled</Button> : null}
@@ -239,22 +261,129 @@ export function ApprovalLine({ panel }) {
     </Inline>
   );
 }
+// @doppel:req R43,R45 -- the code linked to the change in Jira; a warning when it moved on after the approved architecture
+export function CodeLine({ panel }) {
+  const code = panel?.code;
+  if (!code || (code.none && !code.stale && list(code.lines).length === 0)) return null;
+  return (
+    <Stack space="space.050">
+      {code.stale ? (
+        <SectionMessage appearance="warning" title="The code moved on after the approved architecture">
+          <Text>{code.stale}</Text>
+        </SectionMessage>
+      ) : null}
+      <Text size="small" color="color.text.subtle">{`Code in Jira: ${list(code.lines).join(' ')}`}</Text>
+    </Stack>
+  );
+}
+
 export const CHANGE_KINDS = ['behaviour', 'data', 'interface', 'UI'];
 const MAX_DESCRIPTION = 2000;
 
-// @doppel:req R44,R53 -- attachments that were not read, with the reason, so the user can paste what matters into the description
+// @doppel:req R44,R53 -- attachments that were not read, with the reason; pictures apart, with what to do about them
 export function NotReadList({ notRead }) {
   const items = list(notRead);
   if (items.length === 0) return null;
+  const pictures = items.filter((a) => a.picture);
+  const others = items.filter((a) => !a.picture);
   return (
-    <SectionMessage appearance="information" title="Attachments not read">
-      {items.map((a, i) => <Text key={a.id ?? i}>{`${a.filename ?? 'attachment'}: ${a.reason ?? 'not read'}`}</Text>)}
+    <SectionMessage appearance="information" title="Not read">
+      {pictures.length ? (
+        <Text>{`${pictures.length === 1 ? 'A picture is' : 'Pictures are'} not read: ${pictures.map((a) => a.filename ?? 'picture').join(', ')}. If ${pictures.length === 1 ? 'it shows' : 'one shows'} something the change depends on, write what it shows in one sentence in the description.`}</Text>
+      ) : null}
+      {others.map((a, i) => <Text key={a.id ?? i}>{`${a.filename ?? 'attachment'}: ${a.reason ?? 'not read'}`}</Text>)}
     </SectionMessage>
   );
 }
 
-// @doppel:req R43,R44,R53 -- "Not enough to judge impact": depth, what is missing, the block checklist, the kinds of change and a short description
-export function InsufficientForm({ panel, form, busy = false, error = null, onToggleBlock = () => {}, onToggleKind = () => {}, onDescription = () => {}, onSave = () => {} }) {
+/** The views from the top one down to `viewId` in the picker outline. */
+export function pickPath(outline, viewId) {
+  const views = list(outline?.views);
+  const out = [];
+  for (let v = views.find((x) => x.id === viewId), guard = 0; v && guard < 20; guard++) {
+    out.unshift(v);
+    v = v.parent ? views.find((x) => x.id === v.parent) : null;
+  }
+  return out;
+}
+
+/** What the frame needs in pick mode: the view's image, the picked parts, and the parts that open into a view. */
+export function pickPayload(panel, { viewId = null, images = {}, picked = [] } = {}) {
+  const outline = panel?.pick ?? {};
+  const id = viewId ?? outline.start ?? null;
+  const view = list(outline.views).find((v) => v.id === id) ?? null;
+  return {
+    mode: 'pick',
+    issueKey: panel?.issueKey ?? null,
+    viewId: id,
+    image: images?.[id] ?? null,
+    picked: list(picked),
+    opens: list(view?.opens).map((o) => o.block),
+  };
+}
+
+const SUGGESTION_WHY = { 'file name': (s) => `the file name ${s.quote}` };
+const suggestionReason = (s) => (SUGGESTION_WHY[s.why]?.(s) ?? (s.quote ? `"${s.quote}"` : 'possible'));
+
+// @doppel:req R43,R53 -- the part picker: likely parts first, then the diagram, one view at a time, with search as a fallback
+export function PartPicker({ panel, picked = [], viewId = null, image = null, loading = false, error = null, onTogglePart = () => {}, onSetParts = () => {}, onPickView = () => {} }) {
+  const outline = panel?.pick ?? {};
+  const id = viewId ?? outline.start ?? null;
+  const path = pickPath(outline, id);
+  const view = path[path.length - 1] ?? null;
+  const names = new Map(list(panel?.checklist).map((b) => [b.id, b.name ?? b.id]));
+  const titles = new Map(list(outline.views).map((v) => [v.id, v.title ?? v.id]));
+  const option = (b) => ({ label: `${b.name ?? b.id}${b.view && titles.has(b.view) ? ` · ${titles.get(b.view)}` : ''}`, value: b.id });
+  const options = [...list(panel?.checklist)].sort((a, b) => String(titles.get(a.view) ?? '').localeCompare(String(titles.get(b.view) ?? '')) || String(a.name).localeCompare(String(b.name))).map(option);
+  const likely = list(panel?.suggestions).filter((s) => names.has(s.id));
+  if (names.size === 0) return <Text>The published architecture has no parts.</Text>;
+  return (
+    <Stack space="space.100">
+      <Heading size="small">Which parts does the change affect?</Heading>
+      {likely.length ? (
+        <Stack space="space.050">
+          <Text size="small" color="color.text.subtle">Likely, not confirmed:</Text>
+          {likely.map((s) => (
+            <Inline key={s.id} space="space.100" alignBlock="center">
+              <Button spacing="compact" appearance={picked.includes(s.id) ? 'primary' : 'default'} onClick={() => onTogglePart(s.id)}>
+                {`${picked.includes(s.id) ? '✓' : '+'} ${s.name ?? names.get(s.id)}`}
+              </Button>
+              <Text size="small" color="color.text.subtle">{suggestionReason(s)}</Text>
+            </Inline>
+          ))}
+        </Stack>
+      ) : null}
+      <Text size="small" color="color.text.subtle">Click the parts in the diagram. A part with its own diagram opens with the button below.</Text>
+      {path.length > 1 ? (
+        <Inline space="space.050" alignBlock="center" shouldWrap>
+          {path.map((v, i) => (i < path.length - 1
+            ? <Button key={v.id} appearance="subtle" spacing="compact" onClick={() => onPickView(v.id)}>{`${v.title} ›`}</Button>
+            : <Text key={v.id} weight="bold">{v.title}</Text>))}
+        </Inline>
+      ) : null}
+      {error ? <SectionMessage appearance="warning"><Text>{`The diagram could not be shown: ${error}. Find the parts by name below.`}</Text></SectionMessage>
+        : loading || !image ? <Text size="small" color="color.text.subtle">{loading ? 'Loading the diagram…' : 'This view has no diagram. Find the parts by name below.'}</Text>
+          : <Frame resource={DIAGRAM_FRAME} />}
+      {list(view?.opens).length ? (
+        <Inline space="space.050" alignBlock="center" shouldWrap>
+          {view.opens.map((o) => (
+            <Button key={o.view} spacing="compact" onClick={() => onPickView(o.view)}>{`Open ${names.get(o.block) ?? titles.get(o.view) ?? o.view} ›`}</Button>
+          ))}
+        </Inline>
+      ) : null}
+      <Select
+        label="Picked parts" name="picked-parts" isMulti isSearchable isClearable
+        placeholder="Type to find a part by name"
+        options={options}
+        value={options.filter((o) => picked.includes(o.value))}
+        onChange={(v) => onSetParts(list(Array.isArray(v) ? v : v ? [v] : []).map((o) => o?.value).filter(Boolean))}
+      />
+    </Stack>
+  );
+}
+
+// @doppel:req R43,R44,R53 -- "Not enough to judge impact": depth, what is missing, the part picker, the kinds of change and a short description
+export function InsufficientForm({ panel, form, busy = false, error = null, pick = {}, onTogglePart = () => {}, onSetParts = () => {}, onPickView = () => {}, onToggleKind = () => {}, onDescription = () => {}, onSave = () => {} }) {
   const selectedBlocks = list(form?.blocks);
   const selectedKinds = list(form?.changeKinds);
   return (
@@ -262,15 +391,12 @@ export function InsufficientForm({ panel, form, busy = false, error = null, onTo
       <SectionMessage appearance="warning" title={panel?.message ?? 'Not enough to judge impact'}>
         <Text>{`Depth: ${panel?.depth ?? 'Generic'}`}</Text>
         {list(panel?.missing).map((m, i) => <Text key={i}>{`Missing: ${m}`}</Text>)}
-        {list(panel?.suggestions).map((s, i) => <Text key={`s${i}`}>{`Possible block (low confidence): ${s.name ?? s.id}${s.quote ? ` - "${s.quote}"` : ''}`}</Text>)}
       </SectionMessage>
       <NotReadList notRead={panel?.notRead} />
-      <Heading size="small">Blocks the change touches</Heading>
-      {list(panel?.checklist).length === 0
-        ? <Text>The published architecture has no blocks.</Text>
-        : list(panel.checklist).map((b) => (
-          <Checkbox key={b.id} label={`${b.name} (${b.id})`} isChecked={selectedBlocks.includes(b.id)} onChange={() => onToggleBlock(b.id)} />
-        ))}
+      <PartPicker
+        panel={panel} picked={selectedBlocks} viewId={pick.viewId ?? null} image={pick.image ?? null} loading={!!pick.loading} error={pick.error ?? null}
+        onTogglePart={onTogglePart} onSetParts={onSetParts} onPickView={onPickView}
+      />
       <Heading size="small">Kind of change</Heading>
       <Inline space="space.200">
         {CHANGE_KINDS.map((k) => <Checkbox key={k} label={k} isChecked={selectedKinds.includes(k)} onChange={() => onToggleKind(k)} />)}
@@ -356,7 +482,7 @@ export function SnapshotLine({ panel }) {
 // A risk clicked in full screen shows its details under the diagram (no second modal), with Back to the list.
 export function FullScreen({
   panel, rows, filter, selectedId, blockName, openRow = null, note = '', checked = [], busy = false, error = null, viewId = null, inside = null,
-  onOpen, onBack, onNote, onCheck, onMark, onShowAll, onExit, onView = () => {},
+  onOpen, onBack, onNote, onCheck, onMark, onShowAll, onExit, onView = () => {}, onAsk = null,
 }) {
   return (
     <ModalTransition>
@@ -369,8 +495,8 @@ export function FullScreen({
             {openRow ? (
               <Stack space="space.100">
                 <Inline><Button appearance="subtle" spacing="compact" onClick={onBack}>‹ Back to the list</Button></Inline>
-                <Heading size="small">{openRow.title}</Heading>
-                <RowDetails row={openRow} note={note} onNote={onNote} checked={checked} onCheck={onCheck} error={error} />
+                <Heading size="small">{openRow.fullTitle ?? openRow.title}</Heading>
+                <RowDetails row={openRow} note={note} onNote={onNote} checked={checked} onCheck={onCheck} error={error} onAsk={onAsk} />
               </Stack>
             ) : (
               <Stack space="space.150">
@@ -395,15 +521,16 @@ export function PanelView({
   panel, openId = null, selectedId = null, filter = null, showDone = false, showLater = false, expanded = false, viewId = null,
   note = '', checked = [], busy = false, markError = null, form = null, formError = null,
   onOpen = () => {}, onClose = () => {}, onNote = () => {}, onCheck = () => {}, onMark = () => {}, onShowAll = () => {}, onToggleDone = () => {}, onToggleLater = () => {},
-  onExpand = () => {}, onView = () => {},
-  onToggleBlock, onToggleKind, onDescription, onSave,
+  onExpand = () => {}, onView = () => {}, onAsk = null,
+  pick = {}, onTogglePart, onSetParts, onPickView, onToggleKind, onDescription, onSave,
 }) {
   if (panel?.status === 'insufficient') {
     return (
       <InsufficientForm
         panel={panel} form={form ?? { blocks: [], changeKinds: panel.changeKinds, description: panel.description }}
-        busy={busy} error={formError}
-        onToggleBlock={onToggleBlock} onToggleKind={onToggleKind} onDescription={onDescription} onSave={onSave}
+        busy={busy} error={formError} pick={pick}
+        onTogglePart={onTogglePart} onSetParts={onSetParts} onPickView={onPickView}
+        onToggleKind={onToggleKind} onDescription={onDescription} onSave={onSave}
       />
     );
   }
@@ -439,6 +566,7 @@ export function PanelView({
           ) : <Frame resource={DIAGRAM_FRAME} />
       ) : null}
       {ok ? <ApprovalLine panel={panel} /> : null}
+      {ok ? <CodeLine panel={panel} /> : null}
       {ok ? <SnapshotLine panel={panel} /> : null}
       {ok ? <HistoryBlock history={panel.history} /> : null}
       {list(panel?.unknownLabels).map((l, i) => (
@@ -495,11 +623,11 @@ export function PanelView({
         <FullScreen
           panel={panel} rows={openRows} filter={filter} selectedId={selectedId} blockName={blockName}
           openRow={open} note={note} checked={checked} busy={busy} error={markError} viewId={view?.id} inside={inside} onView={onView}
-          onOpen={onOpen} onBack={onClose} onNote={onNote} onCheck={onCheck} onMark={onMark} onShowAll={onShowAll} onExit={() => onExpand(false)}
+          onOpen={onOpen} onBack={onClose} onNote={onNote} onCheck={onCheck} onMark={onMark} onShowAll={onShowAll} onExit={() => onExpand(false)} onAsk={onAsk}
         />
       ) : null}
       {open && !(ok && expanded && view?.image) ? (
-        <RowModal row={open} note={note} onNote={onNote} checked={checked} onCheck={onCheck} onMark={onMark} onClose={onClose} busy={busy} error={markError} />
+        <RowModal row={open} note={note} onNote={onNote} checked={checked} onCheck={onCheck} onMark={onMark} onClose={onClose} busy={busy} error={markError} onAsk={onAsk} />
       ) : null}
     </Stack>
   );
@@ -555,8 +683,37 @@ export const IssuePanel = () => {
   const showView = useCallback((id) => { setViewId(id); setFilter(null); }, []);
   // Leaving full screen closes details opened there, so they do not pop up again as a modal.
   const expandTo = useCallback((v) => { setExpanded(v); if (!v) setOpenId(null); }, []);
+  // @doppel:req R53 -- the part picker: one view at a time, its diagram read when it is first opened
+  const insufficient = state.panel?.status === 'insufficient';
+  const [pickViewId, setPickViewId] = useState(null);
+  const [pickImages, setPickImages] = useState({});
+  const [pickLoading, setPickLoading] = useState(false);
+  const [pickError, setPickError] = useState(null);
+  const pickId = pickViewId ?? state.panel?.pick?.start ?? null;
+  useEffect(() => {
+    if (!insufficient || !pickId || pickId in pickImages) return undefined;
+    let gone = false;
+    setPickLoading(true);
+    setPickError(null);
+    invoke('getPickView', { viewId: pickId })
+      .then((r) => {
+        if (gone) return;
+        if (r?.ok) setPickImages((m) => ({ ...m, [pickId]: r.view?.image ?? null }));
+        else setPickError(r?.error ?? 'the view was not found');
+      })
+      .catch((e) => { if (!gone) setPickError(e?.message ?? 'the read failed'); })
+      .finally(() => { if (!gone) setPickLoading(false); });
+    return () => { gone = true; };
+  }, [insufficient, pickId, pickImages]);
+  const togglePart = useCallback((id) => setForm((f) => {
+    const cur = list(f?.blocks);
+    return { ...f, blocks: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] };
+  }), []);
+
   const latest = useRef(null);
-  latest.current = diagramPayload(state.panel, { selectedId, filter, expanded, viewId });
+  latest.current = insufficient
+    ? pickPayload(state.panel, { viewId: pickId, images: pickImages, picked: form?.blocks })
+    : diagramPayload(state.panel, { selectedId, filter, expanded, viewId });
   const sendDiagram = useCallback(() => {
     if (latest.current?.image) events.emit(EVENTS.diagram, latest.current).catch(() => {});
   }, []);
@@ -566,14 +723,28 @@ export const IssuePanel = () => {
       events.on(EVENTS.ready, async () => sendDiagram()),
       events.on(EVENTS.block, async (p) => {
         if (!mine(p)) return;
+        // pick mode: a click picks or removes the part; a click outside the parts does nothing
+        if (latest.current?.mode === 'pick') { if (p?.block) togglePart(p.block); return; }
         setSelectedId(null);
         setFilter((f) => nextFilter(f, p?.block ?? null));
       }),
       events.on(EVENTS.expand, async (p) => { if (mine(p)) expandTo(p?.expanded === true); }),
     ];
     return () => subs.forEach((s) => s.then((x) => x.unsubscribe()).catch(() => {}));
-  }, [sendDiagram, expandTo]);
-  useEffect(() => { sendDiagram(); }, [state.panel, selectedId, filter, expanded, viewId, sendDiagram]);
+  }, [sendDiagram, expandTo, togglePart]);
+  useEffect(() => { sendDiagram(); }, [state.panel, selectedId, filter, expanded, viewId, pickId, pickImages, form, sendDiagram]);
+
+  // @doppel:req R2 -- the ask button shows only where Rovo is on for the site
+  const [canAsk, setCanAsk] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    Promise.resolve(rovo?.isEnabled?.()).then((v) => { if (!gone) setCanAsk(v === true); }).catch(() => {});
+    return () => { gone = true; };
+  }, []);
+  const ask = useCallback((row) => {
+    Promise.resolve(rovo.open({ ...ROVO_AGENT, prompt: askPrompt(state.panel?.issueKey, row) }))
+      .catch((e) => setMarkError(`Rovo could not be opened: ${e?.message ?? 'unknown error'}`));
+  }, [state.panel]);
 
   const mark = async (row) => {
     setBusy(true);
@@ -643,9 +814,13 @@ export const IssuePanel = () => {
       checked={checked}
       onCheck={(c) => setChecked((xs) => (xs.includes(c) ? xs.filter((x) => x !== c) : [...xs, c]))}
       onMark={mark}
+      onAsk={canAsk ? ask : null}
       form={form}
       formError={formError}
-      onToggleBlock={toggle('blocks')}
+      pick={{ viewId: pickId, image: pickImages[pickId] ?? null, loading: pickLoading, error: pickError }}
+      onTogglePart={togglePart}
+      onSetParts={(ids) => setForm((f) => ({ ...f, blocks: [...new Set(ids)] }))}
+      onPickView={(id) => { setPickError(null); setPickViewId(id); }}
       onToggleKind={toggle('changeKinds')}
       onDescription={(d) => setForm((f) => ({ ...f, description: d }))}
       onSave={save}

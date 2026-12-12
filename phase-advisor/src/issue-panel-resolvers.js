@@ -35,6 +35,25 @@ async function defaultReadChecklist(issueKey, { client, reviewState }) {
   return (current?.model?.blocks ?? []).map((b) => b.id);
 }
 
+/** The project key of an issue, read as the viewing user (only the project field). */
+async function projectKeyOf(issueKey, client) {
+  const r = await client.jira(`/rest/api/3/issue/${encodeURIComponent(issueKey)}?fields=project`, { headers: { Accept: 'application/json' } });
+  if (!r?.ok) throw new Error(`The issue could not be read (status ${Number.isInteger(r?.status) ? r.status : 0}).`);
+  const key = (await r.json())?.fields?.project?.key;
+  return typeof key === 'string' && key ? key.toUpperCase() : issueKey.split('-')[0];
+}
+
+/** One view of the published architecture with its SVG (sanitized by the reader), for the part picker. */
+async function defaultReadPickView(issueKey, viewId, { client, reviewState }) {
+  const projectKey = await projectKeyOf(issueKey, client);
+  const reader = createModelReader({ client, cache: reviewState.cache });
+  const current = await reader.readModel(projectKey);
+  const def = (current?.model?.views ?? []).find((v) => v.id === viewId);
+  if (!def) return null;
+  const page = await reader.readViewSvg(projectKey, def);
+  return { id: def.id, image: page?.svg ?? null };
+}
+
 /**
  * Resolver functions behind the issue panel. Content is read as the viewing user (`client`);
  * the only write is the handled mark in Forge storage.
@@ -44,6 +63,7 @@ export function createIssuePanelResolvers({
   reviewState = createReviewState(),
   getCrRisks = defaultGetCrRisks,
   readChecklist = defaultReadChecklist,
+  readPickView = defaultReadPickView,
   llm,
   reasonerEnabled = false,
   now = () => Date.now(),
@@ -85,6 +105,21 @@ export function createIssuePanelResolvers({
         return { ok: true, issueKey, riskId: ids[0], riskIds: [...new Set(ids)], mark };
       } catch (e) {
         return fail(e?.message ?? 'The mark could not be saved.');
+      }
+    },
+
+    // @doppel:req R53 -- the part picker opens one view at a time: its diagram is read only when it is opened
+    async getPickView(req) {
+      const issueKey = issueKeyOf(req);
+      if (!issueKey) return fail('No valid Jira issue in this context.');
+      const viewId = req?.payload?.viewId;
+      if (typeof viewId !== 'string' || !viewId || viewId.length > 200) return fail('A view id is required.');
+      try {
+        const view = await readPickView(issueKey, viewId, { client, reviewState });
+        if (!view) return fail('This view is not in the published architecture.');
+        return { ok: true, issueKey, view };
+      } catch (e) {
+        return fail(e?.message ?? 'The diagram could not be read.');
       }
     },
 

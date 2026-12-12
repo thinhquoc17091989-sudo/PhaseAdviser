@@ -54,12 +54,14 @@ export function buildSimilarIssuesJql({ issueKey, components = [], labels = [], 
   return `statusCategory = Done${exclude} AND (${clauses.join(' OR ')}) ORDER BY updated DESC`;
 }
 
-/** Builds a CQL query for Confluence pages that mention any of the given terms. */
-export function buildKnowledgeCql(terms) {
+/** Builds a CQL query for Confluence pages that mention any of the given terms, in the given spaces (all when none). */
+export function buildKnowledgeCql(terms, spaces = []) {
   const clean = terms.map(sanitizeTerm).filter(Boolean).slice(0, MAX_KEYWORDS);
   if (!clean.length) return null;
   const matches = clean.map((term) => `(title ~ "${term}" OR text ~ "${term}")`);
-  return `type = page AND (${matches.join(' OR ')}) ORDER BY lastmodified DESC`;
+  const keys = (Array.isArray(spaces) ? spaces : []).filter((k) => /^~?[A-Za-z0-9][A-Za-z0-9_-]{0,254}$/.test(k)).slice(0, MAX_LIST_ITEMS);
+  const inSpaces = keys.length ? ` AND space in (${keys.map((k) => `"${k}"`).join(', ')})` : '';
+  return `type = page${inSpaces} AND (${matches.join(' OR ')}) ORDER BY lastmodified DESC`;
 }
 
 // @doppel:req R2,R8 -- topic JQL: similar-issue query plus the topic's terms and link types, all escaped

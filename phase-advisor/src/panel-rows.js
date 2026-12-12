@@ -30,6 +30,19 @@ const uniq = (xs) => [...new Set(xs)];
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const list = (xs, last = 'and') => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${last} ${xs[xs.length - 1]}`);
 const short = (s, n = 40) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+/** The first `max` names, then "and N more", so a sentence stays one line long. */
+const some = (xs, max = 3) => (xs.length <= max + 1 ? list(xs) : `${xs.slice(0, max).join(', ')} and ${xs.length - max} more`);
+// @doppel:req R43 -- the row shows a short title and description, cut at a word with "…"; the full text is in the details
+export const TITLE_MAX = 130;
+export const DETAIL_MAX = 160;
+/** Cuts at the last word that fits and adds "…"; a text that fits is unchanged. */
+export function clip(s, n) {
+  const text = String(s ?? '').replace(/\s+/g, ' ').trim();
+  if (text.length <= n) return text;
+  const cut = text.slice(0, n - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > n * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:·/–-]+$/, '')}…`;
+}
 const edgeKey = (e) => `${e.from}->${e.to}`;
 
 function namer(model) {
@@ -162,8 +175,8 @@ const SENTENCES = {
     const hub = hubOf(pairs);
     // "HTTP API" with "Maintenance and Technician page"; without a common part, each pair on its own
     const [one, others] = hub
-      ? [name(hub), list(pairs.map((p) => name(p.a === hub ? p.b : p.a)))]
-      : pairs.length === 1 ? [name(pairs[0].a), name(pairs[0].b)] : [null, list(pairs.map((p) => `${name(p.a)} with ${name(p.b)}`))];
+      ? [name(hub), some(pairs.map((p) => name(p.a === hub ? p.b : p.a)), 3)]
+      : pairs.length === 1 ? [name(pairs[0].a), name(pairs[0].b)] : [null, some(pairs.map((p) => `${name(p.a)} with ${name(p.b)}`), 2)];
     // Changed in the approved architecture since the first analysis: a fact. Only named in the CR: a likely change.
     const changed = risks.some((r) => arr(r.facts).some((f) => /at the first analysis and is now/.test(f.text ?? '')));
     const title = one
@@ -187,7 +200,7 @@ const SENTENCES = {
   }),
   'INT-3': (risks, { name, blocks, stage }) => {
     const ext = uniq(risks.flatMap((r) => arr(r.blocks))).filter((b) => blocks.get(b)?.role === 'external');
-    const who = ext.length ? list(ext.map(name)) : 'An external system';
+    const who = ext.length ? some(ext.map(name), 3) : 'An external system';
     const its = ext.length === 1 ? 'its' : 'their';
     return {
       title: {
@@ -427,15 +440,19 @@ export function buildRows(risks, { model, direct = [], ruleTitles = new Map() } 
       if (!facts.some((x) => x.text === f.text)) facts.push(f);
     }
     const handledMark = rs.find((r) => r.handled)?.handled ?? null;
+    const fullTitle = sentence?.title ?? (first.suggestion ? first.focus : null) ?? ruleTitles.get(first.rule) ?? first.focus ?? first.rule ?? first.id;
+    const fullDetail = sentence?.detail ?? (first.suggestion ? uniq(facts.map((f) => f.text)).slice(0, 2).join(' · ')
+      : (rs.length > 1 || !first.focus ? mainBlocks(rs).map(name).join(' · ') : first.focus));
     rows.push({
       id: key,
       state: stateOf(first),
       severity,
       rule: first.rule ?? null,
       pack: first.pack ?? null,
-      title: sentence?.title ?? (first.suggestion ? first.focus : null) ?? ruleTitles.get(first.rule) ?? first.focus ?? first.rule ?? first.id,
-      detail: sentence?.detail ?? (first.suggestion ? uniq(facts.map((f) => f.text)).slice(0, 2).join(' · ')
-        : (rs.length > 1 || !first.focus ? mainBlocks(rs).map(name).join(' · ') : first.focus)),
+      title: clip(fullTitle, TITLE_MAX),
+      detail: fullDetail ? clip(fullDetail, DETAIL_MAX) : fullDetail,
+      fullTitle,
+      fullDetail: fullDetail ?? null,
       chip: first.suggestion ? 'AI suggestion' : (sentence?.chip ?? chipOf(rs, name)),
       stage: first.stage ?? 'build',
       later: first.later === true,

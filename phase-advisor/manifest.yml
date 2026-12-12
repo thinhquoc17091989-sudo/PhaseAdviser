@@ -47,13 +47,15 @@ modules:
   rovo:agent:
     - key: phase-advisor-agent
       name: Phase Advisor
-      description: Gives phase-aware advice on a Jira issue, grounded in similar past
-        issues, Confluence pages and the automated specialist panel.
+      description: Explains the risks of a change in plain words, from the approved
+        architecture, the code and tests mapped to it, and lessons learnt.
       prompt: resource:agent-resource;agent-prompt.md
       conversationStarters:
+        - I don't understand a risk on this issue. Explain it.
+        - What does this change touch in the architecture?
+        - What did we learn before about the parts this change touches?
+        - What knowledge are you connected to for this project?
         - What should I watch out for on this issue?
-        - What went wrong on similar issues before?
-        - What did the specialist panel find on this issue?
       skills:
         - phase-advice
 
@@ -69,6 +71,10 @@ modules:
           - get-process-profile
           - get-panel-report
           - get-cr-risks
+          - explain-risk
+          - get-architecture-part
+          - find-lessons
+          - get-knowledge-sources
 
   # ---- MCP server (McpModule): read-only actions only
   rovo:mcp:
@@ -82,6 +88,10 @@ modules:
         - get-panel-report
         - get-cr-risks
         - analyze_change_request
+        - explain-risk
+        - get-architecture-part
+        - find-lessons
+        - get-knowledge-sources
 
   # ---- Actions (all read-only; they run as the invoking user)
   action:
@@ -204,6 +214,91 @@ modules:
           required: false
           description: The Jira issue key of the change request, for example PROJ-123.
 
+    # ---- Expert actions: explain one risk, one part of the architecture, lessons learnt
+    - key: explain-risk
+      name: Explain a risk
+      function: explain-risk-fn
+      actionVerb: GET
+      description: Explains one risk of a change request - why it applies, its facts
+        and checks, and the architecture parts it is about (what they must do, what
+        they exchange, where they run, their code and tests). Read-only.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key of the change request. Omit it when asking
+            about the current issue.
+        risk:
+          title: Risk
+          type: string
+          required: false
+          description: The risk the user asks about - its title or words from it, for
+            example "Status page low battery column". Omit it to get the list of risks.
+
+    - key: get-architecture-part
+      name: Get an architecture part
+      function: get-architecture-part-fn
+      actionVerb: GET
+      description: Describes one part of the project's approved architecture - what
+        it must do, what it sends and receives, where it runs, its inside view, code
+        and tests. Read-only.
+      inputs:
+        part:
+          title: Part
+          type: string
+          required: true
+          description: The part's name, for example Dock network.
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: An issue key whose project's architecture is used.
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key, used when no issue key is given.
+
+    - key: find-lessons
+      name: Find lessons learnt
+      function: find-lessons-fn
+      actionVerb: GET
+      description: Finds lessons learnt about the given parts - Confluence pages and
+        resolved Jira issues labelled lessons-learnt, post-mortem or retrospective.
+        Read-only.
+      inputs:
+        terms:
+          title: Parts or topics
+          type: string
+          required: false
+          description: Comma-separated part names or topics, for example "Dock network,
+            Ride service".
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: Used to take the issue's components when no terms are given.
+
+    - key: get-knowledge-sources
+      name: Get knowledge sources
+      function: get-knowledge-sources-fn
+      actionVerb: GET
+      description: Lists what the Phase Advisor expert is connected to for a project -
+        the architecture page, lessons-learnt spaces and labels, the code repository,
+        other knowledge spaces - and what it finds there now. Read-only.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: An issue key whose project is checked.
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key, used when no issue key is given.
+
   # ---- Functions
   function:
     - key: on-issue-updated-fn
@@ -228,6 +323,14 @@ modules:
       handler: index.analyzeChangeRequest
     - key: analyze-cr-fn
       handler: index.analyzeChangeRequest
+    - key: explain-risk-fn
+      handler: expert.explainRisk
+    - key: get-architecture-part-fn
+      handler: expert.getArchitecturePart
+    - key: find-lessons-fn
+      handler: expert.findLessons
+    - key: get-knowledge-sources-fn
+      handler: expert.getKnowledgeSources
 
 resources:
   - key: settings-page

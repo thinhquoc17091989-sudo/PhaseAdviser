@@ -3,6 +3,10 @@ import { createSettingsStore, validatePackSettings } from './settings.js';
 import { CORE_PACKS } from './rule-engine.js';
 import { createProfileStore } from './profile-store.js';
 import { getSetupView as buildSetupView } from './profile.js';
+import { checkSources, createKnowledgeStore, listSpaces, validateKnowledge } from './knowledge.js';
+import { createModelReader } from './model-reader.js';
+import { createViewerClient } from './issue-panel-resolvers.js';
+import { createReviewState } from './review-state.js';
 
 // @doppel:begin block=settings-page req=R15,R23,R25,R51 design=codegeist-phase-advisor/evidence
 
@@ -105,8 +109,47 @@ export function createSettingsResolvers({
   client,
   kvs,
   now = () => Date.now(),
+  knowledgeStore = createKnowledgeStore({ kvs }),
+  // the knowledge check reads as the person on the page, so it shows what they can see
+  viewerClient = null,
+  readModel = null,
 } = {}) {
+  const viewer = () => viewerClient ?? createViewerClient();
+  const modelOf = (projectKey) => (readModel
+    ? readModel(projectKey)
+    : createModelReader({ client: viewer(), cache: createReviewState({ kvs }).cache }).readModel(projectKey));
   return {
+    // @doppel:req R43 -- the expert's knowledge settings and the spaces the person can pick from
+    async getKnowledge(req) {
+      const projectKey = projectKeyOf(req);
+      if (!projectKey) return fail('No valid Jira project in this context.');
+      let spaces = [];
+      let spacesError = null;
+      try { spaces = await listSpaces(viewer()); } catch (e) { spacesError = e?.message ?? 'The spaces could not be listed.'; }
+      return { ok: true, projectKey, knowledge: await knowledgeStore.getKnowledge(projectKey), spaces, spacesError };
+    },
+
+    // @doppel:req R43 -- save the expert's sources: lesson spaces and labels, knowledge spaces, the repository
+    async saveKnowledge(req) {
+      const projectKey = projectKeyOf(req);
+      if (!projectKey) return fail('No valid Jira project in this context.');
+      const v = validateKnowledge(req?.payload?.knowledge);
+      if (v.error) return fail(v.error);
+      try {
+        return { ok: true, projectKey, knowledge: await knowledgeStore.saveKnowledge(projectKey, v.value) };
+      } catch (e) {
+        return fail(e?.message ?? 'The knowledge settings could not be saved.');
+      }
+    },
+
+    // @doppel:req R43,R45 -- what the expert is connected to now, read-only
+    async checkKnowledge(req) {
+      const projectKey = projectKeyOf(req);
+      if (!projectKey) return fail('No valid Jira project in this context.');
+      const knowledge = await knowledgeStore.getKnowledge(projectKey);
+      return { ok: true, sources: await checkSources(projectKey, { client: viewer(), readModel: modelOf, knowledge }) };
+    },
+
     // @doppel:req R15,R25 -- current settings for the project (defaults when none are stored)
     async getSettings(req) {
       const projectKey = projectKeyOf(req);

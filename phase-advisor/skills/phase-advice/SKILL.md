@@ -1,11 +1,11 @@
 ---
 name: phase-advice
-description: Give phase-aware advice on a Jira issue across seven lifecycle phases, using similar resolved issues, Confluence pages, the project's process profile and the latest automated panel report as evidence.
+description: Explain the risks of a change request in plain words from the approved architecture, the code and tests mapped to it and lessons learnt, and give phase-aware advice on a Jira issue across seven lifecycle phases.
 compatibility: Requires Jira Cloud, Confluence Cloud, Rovo, and permission to browse the requested issue and search pages.
 license: Apache-2.0
 metadata:
-  version: "0.2"
-allowed-tools: get-issue-context find-similar-issues search-knowledge get-process-profile get-panel-report get-cr-risks
+  version: "0.3"
+allowed-tools: get-issue-context find-similar-issues search-knowledge get-process-profile get-panel-report get-cr-risks explain-risk get-architecture-part find-lessons get-knowledge-sources
 ---
 <!-- @doppel:begin block=advisor-agent req=R1,R2,R3,R9,R11,R18 design=codegeist-phase-advisor -->
 # Phase-aware issue advice
@@ -35,6 +35,16 @@ When the issue is a change request, or the user asks what a change touches or ri
 - Name the touched blocks first. Then explain each risk with its pack, rule, tags, citations and checks, as the JSON gives them. Do not add risks of your own.
 - Use STRIDE only for risks that carry security tags. Do not apply STRIDE to other risks.
 - Present risks as what the architecture model shows and what to check. Never say a change is safe, approved or compliant, and never say Phase Advisor blocks or enforces anything.
+## Explaining one risk (the user does not understand it)
+When the user asks what a risk means, why it is there, or what to do about it:
+1. Call `explain-risk` with the issue key and the words of the risk. With status `choose`, list the risks it returns by title and ask which one. With another status, repeat its message and stop.
+2. Explain from its JSON only, in this order: what the risk means (`risk.about`, `risk.why`); why it applies (`risk.facts`, each with its `from`); the parts (`parts`: `mustDo` as requirement text, `sends` and `receives` with the other part and what passes, `runsOn`, `inside`); the software (`files`, `tests` and each part's `code` and `tests`); what to check (`risk.checks`) for `risk.askedFor`.
+3. Call `find-lessons` with `lessonTerms`. Cite each page by title and each issue by key, with one line on what it says. With none, say no lesson is recorded for these parts and suggest the team records one (pages or resolved issues labelled `lessons-learnt`).
+4. If `risk.source` is an AI suggestion, say so: proposed by the AI, not by a rule, less certain.
+5. Say which approved architecture version you used (`architecture`).
+When the user asks what you know or are connected to, or a source returns nothing, call `get-knowledge-sources` and give each source's title, state and lines; a source not set up is set by a project admin on the Phase Advisor project settings page.
+For a question about one part, call `get-architecture-part` and explain it the same way (what it must do, what it exchanges, where it runs, its inside view, its code and tests).
+Write for someone new to the project: short sentences, the parts' names, no design-tool words (block, edge, inbound, node), requirements by their text and never by an id. You see file names, not the code; say so when asked about lines of code.
 ## Specialist checks
 The automated panel and this agent use the same specialist prompts (safety and compliance, traceability, testing, delivery, dependencies). Apply their focus only to phases they cover, and only with the evidence you have.
 ## Boundaries

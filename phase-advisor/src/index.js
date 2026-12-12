@@ -2,6 +2,7 @@ import api, { assumeTrustedRoute } from '@forge/api';
 
 import { adfToText } from './adf.js';
 import { formatOperationError, getCrRisks, shapeKnowledgePages } from './context.js';
+import { createKnowledgeStore } from './knowledge.js';
 import { inferPhase } from './phase.js';
 import { createProfileStore } from './profile-store.js';
 import { getSetupView } from './profile.js';
@@ -99,7 +100,15 @@ export function createHandlers(client, deps = {}) {
       terms = [...source.components, ...extractKeywords(source.summary, 3)];
     }
 
-    const cql = buildKnowledgeCql(terms);
+    // @doppel:req R43 -- the project's knowledge spaces narrow the search; none set means every space
+    let spaces = [];
+    let projectKey = null;
+    try { projectKey = resolveProjectKey(payload); } catch { projectKey = null; }
+    if (projectKey) {
+      const store = deps.knowledgeStore ?? createKnowledgeStore({ kvs: deps.kvs });
+      spaces = (await store.getKnowledge(projectKey).catch(() => null))?.knowledge?.spaces ?? [];
+    }
+    const cql = buildKnowledgeCql(terms, spaces);
     if (!cql) {
       return { terms, pages: [], note: 'No terms to search for. Ask the user for a component or topic.' };
     }
@@ -113,6 +122,7 @@ export function createHandlers(client, deps = {}) {
 
     return {
       terms,
+      spaces: spaces.length ? spaces : 'all spaces',
       pages,
       note: pages.length ? undefined : 'No Confluence pages matched. Say so; do not invent documentation.',
     };
