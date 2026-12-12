@@ -165,7 +165,7 @@ test('the BIKE-4 panel renders summary, diagram frame, approval line, unknown la
   assert.equal(frames.length, 1);
   assert.equal(frames[0].props.resource, DIAGRAM_FRAME);
   assert.ok(text.includes(panel.freshness));
-  assert.match(text, /terminal-auth.*not in the published architecture/);
+  assert.match(text, /terminal-auth" names a part that is not in the approved architecture/);
   const open = panel.rows.filter((r) => r.state === 'open');
   assert.ok(open.length > 0 && open.length < panel.risks.length, 'rows merge the risks of one rule');
   assert.equal(find(tree, 'Pressable').length, open.length);
@@ -402,6 +402,31 @@ test('the insufficient form disables Save with nothing picked and passes toggles
   find(tree, 'Checkbox')[0].props.onChange();
   find(tree, 'Checkbox').find((c) => c.props.label === 'UI').props.onChange();
   assert.deepEqual(calls, [['block', 'billing'], ['kind', 'UI']]);
+});
+
+// ---------------------------------------------------------------- stages and AI suggestions
+
+// @doppel:req R43 -- the rows for now are listed; rows for a later stage sit behind "Show N for later"; AI suggestions apart
+test('the panel lists the rows for now, keeps later rows collapsed and AI suggestions apart', async () => {
+  const { PanelView } = await loadPanelModule();
+  const { resolvers } = setup();
+  const { panel } = await resolvers.getPanel(req('BIKE-1'));
+  assert.equal(panel.stage, 'build');
+  const [first, second] = panel.rows.filter((r) => r.state === 'open');
+  const later = { ...first, id: 'open:later:X', later: true, stage: 'verify', title: 'Later row' };
+  const ai = { ...second, id: 'open:AI-1', suggestion: true, chip: 'AI suggestion', title: 'AI row' };
+  const p = { ...panel, statusName: 'In Progress', rows: [...panel.rows, later, ai] };
+  const text = textOf(expand(PanelView({ panel: p })));
+  assert.ok(text.includes('What to look at while building (In Progress):'));
+  assert.ok(text.includes('AI SUGGESTIONS | AI row'));
+  assert.ok(text.indexOf('AI SUGGESTIONS') > text.indexOf(first.title), 'suggestions come after the rule rows');
+  assert.match(text, /Show 1 for later/);
+  assert.ok(!text.includes('Later row'));
+  let toggled = false;
+  const open = expand(PanelView({ panel: p, showLater: true, onToggleLater: () => { toggled = true; } }));
+  assert.ok(textOf(open).includes('WHEN TESTING AND REVIEWING | Later row'));
+  find(open, 'Button').find((b) => /for later/.test(textOf(b.children))).props.onClick();
+  assert.equal(toggled, true);
 });
 
 // ---------------------------------------------------------------- views of the snapshot

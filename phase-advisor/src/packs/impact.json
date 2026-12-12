@@ -7,39 +7,74 @@
       "pack": "impact",
       "title": "Neighbours of a changed block",
       "check": "neighbours",
-      "params": { "scope": "direct" },
-      "needs": ["edges"],
+      "params": {
+        "scope": "direct"
+      },
+      "needs": [
+        "edges"
+      ],
       "tags": [],
       "severity": "low",
+      "phases": {
+        "build": "low",
+        "verify": "medium"
+      },
       "focus": "{block} changes, and other parts work with it.",
       "why": "A part that relies on the changed behaviour can fail even though nobody touched it.",
-      "checks": ["Check that each part that works with {block} still behaves correctly after the change.", "Check that what {block} sends and expects is still what the other parts use."]
+      "checks": [
+        "Check that each part that works with {block} still behaves correctly after the change.",
+        "Check that what {block} sends and expects is still what the other parts use."
+      ]
     },
     {
       "id": "IMP-2",
       "pack": "impact",
       "title": "Data shared with other blocks",
       "check": "sharedData",
-      "params": { "scope": "direct" },
-      "needs": ["edges", "block.type or edge.data"],
+      "params": {
+        "scope": "direct"
+      },
+      "needs": [
+        "edges",
+        "block.type or edge.data"
+      ],
       "tags": [],
       "severity": "medium",
+      "phases": {
+        "build": "medium",
+        "verify": "medium",
+        "release": "low"
+      },
       "focus": "{block} changes, and other parts use the data it holds or passes on.",
       "why": "Parts that read this data may get values they do not expect.",
-      "checks": ["Check that the parts using the data of {block} still get what they expect.", "Check whether the change alters a stored or passed-on value that other parts read."]
+      "checks": [
+        "Check that the parts using the data of {block} still get what they expect.",
+        "Check whether the change alters a stored or passed-on value that other parts read."
+      ]
     },
     {
       "id": "IMP-3",
       "pack": "impact",
       "title": "Requirements the changed block carries",
       "check": "carriedRequirements",
-      "params": { "scope": "direct" },
-      "needs": ["block.requirements"],
+      "params": {
+        "scope": "direct"
+      },
+      "needs": [
+        "block.requirements"
+      ],
       "tags": [],
-      "severity": "medium",
+      "severity": "low",
+      "phases": {
+        "build": "low",
+        "verify": "medium"
+      },
       "focus": "{block} also serves requirements that the change request does not mention.",
       "why": "Requirements the change request does not mention are easy to break by accident, and nobody plans to retest them.",
-      "checks": ["Check that the change keeps the other requirements of {block} working.", "Retest the requirements of {block} that the change request does not mention."]
+      "checks": [
+        "Check that the change keeps the other requirements of {block} working.",
+        "Retest the requirements of {block} that the change request does not mention."
+      ]
     }
   ]
 }

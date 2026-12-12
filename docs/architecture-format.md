@@ -54,7 +54,9 @@ the freshness line).
 **PlatformBox**: `id`, `name`, `kind` (`client`, `runtime`, `store`, `queue`, `external`,
 `host`), `tech`, `runs` (ids of blocks or views it holds).
 
-**Constraint**: `id`, `text`, `applies` (block ids).
+**Constraint**: `id`, `text`, optional `applies` (block ids; without it the rule holds for the whole
+system, as Doppelgeist exports the rules of `architecture/platform.md`). A building rule such as "plain
+Node.js, no framework" belongs here, not among the requirements: requirements are behaviour to test.
 
 ## Optional version 2 fields
 

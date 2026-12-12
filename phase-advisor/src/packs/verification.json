@@ -5,28 +5,49 @@
     {
       "id": "VER-1",
       "pack": "verification",
-      "title": "Changed block without a test file",
+      "title": "Changed part without listed tests",
       "check": "blockWithoutTests",
-      "params": { "scope": "direct" },
-      "needs": ["block.tests"],
+      "params": {
+        "scope": "direct"
+      },
+      "needs": [
+        "block.tests"
+      ],
       "tags": [],
-      "severity": "medium",
-      "focus": "{block} changes and has no tests.",
+      "severity": "low",
+      "phases": {
+        "build": "low",
+        "verify": "high"
+      },
+      "focus": "{block} changes and the architecture lists no tests for it.",
       "why": "A regression in {block} would only show up in production.",
-      "checks": ["Add or name a test that covers the change in {block}.", "List the tests of {block} in the architecture so they show up here."]
+      "checks": [
+        "Add or name a test that covers the change in {block}.",
+        "List the tests of {block} in the architecture so they show up here."
+      ]
     },
     {
       "id": "VER-2",
       "pack": "verification",
-      "title": "Change request requirement without a mapped test",
+      "title": "Named requirement on a part without listed tests",
       "check": "requirementWithoutTest",
       "params": {},
-      "needs": ["block.requirements", "block.tests"],
+      "needs": [
+        "block.requirements",
+        "block.tests"
+      ],
       "tags": [],
-      "severity": "high",
-      "focus": "A requirement the change request mentions is served by {block}, which has no tests.",
-      "why": "Nothing fails if this requirement breaks, so a regression goes unnoticed.",
-      "checks": ["Name the test that would fail if this requirement broke in {block}.", "List the tests of {block} in the architecture so they show up here."]
+      "severity": "medium",
+      "phases": {
+        "build": "medium",
+        "verify": "high"
+      },
+      "focus": "A requirement the change request names is carried by {block}, which lists no tests.",
+      "why": "Without a test for the changed requirement, nothing fails when it breaks.",
+      "checks": [
+        "Write or update a test that fails if this requirement breaks in {block}.",
+        "List the tests of {block} in the architecture so they show up here."
+      ]
     }
   ]
 }

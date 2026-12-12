@@ -8,12 +8,26 @@
       "title": "Plain link across a boundary",
       "check": "plainAcrossBoundary",
       "params": {},
-      "needs": ["edge.protocol or verb", "block.trustZone or role"],
-      "tags": ["S", "T", "I"],
+      "needs": [
+        "edge.protocol or verb",
+        "block.trustZone or role"
+      ],
+      "tags": [
+        "S",
+        "T",
+        "I"
+      ],
       "severity": "high",
+      "phases": {
+        "build": "high",
+        "verify": "medium"
+      },
       "focus": "{block} is reached over plain HTTP from outside the trusted zone.",
       "why": "Data sent unencrypted from outside can be read or changed on the way, which matters most for logins and personal data.",
-      "checks": ["Check that no new sensitive data, such as logins or personal data, reaches {block} unencrypted.", "Check whether this traffic can use HTTPS."]
+      "checks": [
+        "Check that no new sensitive data, such as logins or personal data, reaches {block} unencrypted.",
+        "Check whether this traffic can use HTTPS."
+      ]
     },
     {
       "id": "SEC-2",
@@ -21,12 +35,23 @@
       "title": "Second entry path to a privileged action",
       "check": "secondEntryPath",
       "params": {},
-      "needs": ["block.privileged"],
-      "tags": ["E"],
+      "needs": [
+        "block.privileged"
+      ],
+      "tags": [
+        "E"
+      ],
       "severity": "high",
+      "phases": {
+        "build": "high",
+        "verify": "high"
+      },
       "focus": "{block} offers a privileged action that can be reached in more than one way, and the change request mentions only some of them.",
       "why": "If only the mentioned ways get the new check, the others stay open as a back door.",
-      "checks": ["Apply the same permission check on every way into the privileged actions of {block}.", "Test the ways in that the change request does not mention too."]
+      "checks": [
+        "Apply the same permission check on every way into the privileged actions of {block}.",
+        "Test the ways in that the change request does not mention too."
+      ]
     },
     {
       "id": "SEC-3",
@@ -34,12 +59,23 @@
       "title": "Privileged action without an audit record",
       "check": "noAudit",
       "params": {},
-      "needs": ["block.privileged"],
-      "tags": ["R"],
+      "needs": [
+        "block.privileged"
+      ],
+      "tags": [
+        "R"
+      ],
       "severity": "medium",
+      "phases": {
+        "build": "medium",
+        "verify": "medium"
+      },
       "focus": "{block} offers a privileged action and nothing records who used it.",
       "why": "Nobody can tell who used the privileged actions of {block}, or spot misuse.",
-      "checks": ["Record who used the privileged actions of {block}, and when.", "Check that the record names the person, not only the action."]
+      "checks": [
+        "Record who used the privileged actions of {block}, and when.",
+        "Check that the record names the person, not only the action."
+      ]
     }
   ]
 }

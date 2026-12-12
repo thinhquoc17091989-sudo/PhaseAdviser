@@ -21,7 +21,9 @@ const EXCHANGE_FORMAT_DOC = 'docs/architecture-format.md';
 
 // The resolver accepts notes of up to 2000 characters.
 const MAX_NOTE = 2000;
-const MARK_APPEARANCE ={ new: 'new', 'no longer applies': 'removed', unchanged: 'default' };
+// @doppel:req R43 -- the stage of the work, in words: what the rows ask for now, and what waits for later
+export const STAGE_LABEL = { build: 'while building', verify: 'when testing and reviewing', release: 'before release' };
+const MARK_APPEARANCE = { new: 'new', 'no longer applies': 'removed', unchanged: 'default' };
 
 const list = (v) => (Array.isArray(v) ? v : []);
 
@@ -390,9 +392,9 @@ export function FullScreen({
 }
 
 export function PanelView({
-  panel, openId = null, selectedId = null, filter = null, showDone = false, expanded = false, viewId = null,
+  panel, openId = null, selectedId = null, filter = null, showDone = false, showLater = false, expanded = false, viewId = null,
   note = '', checked = [], busy = false, markError = null, form = null, formError = null,
-  onOpen = () => {}, onClose = () => {}, onNote = () => {}, onCheck = () => {}, onMark = () => {}, onShowAll = () => {}, onToggleDone = () => {},
+  onOpen = () => {}, onClose = () => {}, onNote = () => {}, onCheck = () => {}, onMark = () => {}, onShowAll = () => {}, onToggleDone = () => {}, onToggleLater = () => {},
   onExpand = () => {}, onView = () => {},
   onToggleBlock, onToggleKind, onDescription, onSave,
 }) {
@@ -410,8 +412,12 @@ export function PanelView({
   const rows = list(panel?.rows);
   const open = rows.find((r) => r.id === openId) ?? null;
   const shown = filter ? rowsOfBlock(rows, filter, { all: true }) : rows;
-  const openRows = shown.filter((r) => r.state === 'open');
+  // now: the rule rows for the current stage; AI suggestions apart, below them; later stages collapsed
+  const openRows = shown.filter((r) => r.state === 'open' && !r.later && !r.suggestion);
+  const suggestionRows = shown.filter((r) => r.state === 'open' && !r.later && r.suggestion);
+  const laterRows = shown.filter((r) => r.state === 'open' && r.later);
   const doneRows = shown.filter((r) => r.state !== 'open');
+  const stage = panel?.stage ?? 'build';
   const blockName = filter ? (panel?.blockNames?.[filter] ?? filter) : null;
   const notRun = list(panel?.notRun);
   const view = currentView(panel, viewId);
@@ -436,14 +442,40 @@ export function PanelView({
       {ok ? <SnapshotLine panel={panel} /> : null}
       {ok ? <HistoryBlock history={panel.history} /> : null}
       {list(panel?.unknownLabels).map((l, i) => (
-        <SectionMessage key={i} appearance="warning"><Text>{`Label ${typeof l === 'string' ? l : (l.label ?? l.block ?? JSON.stringify(l))}: block not in the published architecture.`}</Text></SectionMessage>
+        <SectionMessage key={i} appearance="warning"><Text>{`The CR label "${typeof l === 'string' ? l : (l.label ?? l.block ?? JSON.stringify(l))}" names a part that is not in the approved architecture. If it is a new part, the architecture needs an update and a review first.`}</Text></SectionMessage>
       ))}
       {ok && list(panel.impacted).length === 0 ? (
         <SectionMessage appearance="information"><Text>No block was matched. Add block:&lt;block id&gt; labels to the change request.</Text></SectionMessage>
       ) : null}
       <FilterLine filter={filter} selectedId={selectedId} blockName={blockName} openCount={openRows.length} inside={inside} onShowAll={onShowAll} onView={onView} />
+      {ok && rows.length > 0 ? <Text size="small" color="color.text.subtle">{`What to look at ${STAGE_LABEL[stage] ?? STAGE_LABEL.build}${panel?.statusName ? ` (${panel.statusName})` : ''}:`}</Text> : null}
       <RowGroups rows={openRows} selectedId={selectedId} onOpen={onOpen} />
-      {ok && rows.length > 0 && openRows.length === 0 ? <Text>{filter ? 'No open risk on this block.' : 'No open risk.'}</Text> : null}
+      {ok && rows.length > 0 && openRows.length === 0 ? <Text>{filter ? 'Nothing open on this part for now.' : 'Nothing open for now.'}</Text> : null}
+      {suggestionRows.length ? (
+        <Stack space="space.050">
+          <Text size="small" weight="bold" color="color.text.subtlest">AI SUGGESTIONS</Text>
+          {suggestionRows.map((r) => <RiskRow key={r.id} row={r} selected={r.id === selectedId} onOpen={onOpen} />)}
+        </Stack>
+      ) : null}
+      {laterRows.length ? (
+        <Stack space="space.050">
+          <Inline>
+            <Button appearance="subtle" spacing="compact" onClick={onToggleLater}>
+              {`${showLater ? 'Hide' : 'Show'} ${laterRows.length} for later`}
+            </Button>
+          </Inline>
+          {showLater ? ['verify', 'release'].map((st) => {
+            const rs = laterRows.filter((r) => r.stage === st);
+            if (rs.length === 0) return null;
+            return (
+              <Stack key={st} space="space.050">
+                <Text size="small" weight="bold" color="color.text.subtlest">{(STAGE_LABEL[st] ?? st).toUpperCase()}</Text>
+                {rs.map((r) => <RiskRow key={r.id} row={r} selected={r.id === selectedId} onOpen={onOpen} />)}
+              </Stack>
+            );
+          }) : null}
+        </Stack>
+      ) : null}
       {doneRows.length ? (
         <Stack space="space.050">
           <Inline>
@@ -517,6 +549,7 @@ export const IssuePanel = () => {
   const [filter, setFilter] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const [showDone, setShowDone] = useState(false);
+  const [showLater, setShowLater] = useState(false);
   const [viewId, setViewId] = useState(null);
   // Another view: the filter was a block of the old view, so it goes.
   const showView = useCallback((id) => { setViewId(id); setFilter(null); }, []);
@@ -589,6 +622,8 @@ export const IssuePanel = () => {
       filter={filter}
       expanded={expanded}
       showDone={showDone}
+      showLater={showLater}
+      onToggleLater={() => setShowLater((v) => !v)}
       note={note}
       busy={busy}
       markError={markError}

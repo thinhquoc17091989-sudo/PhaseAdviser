@@ -932,6 +932,104 @@
           }
         ]
       }
+    },
+    {
+      "key": "BIKE-5",
+      "summary": "status page shows wrong bike count at some docks",
+      "status": "To Do",
+      "labels": [
+        "bug"
+      ],
+      "description": {
+        "type": "doc",
+        "version": 1,
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "hi, got a call from a customer at Central Station, the status page said 3 bikes free but only 1 was there. Tom saw the same at Harbour dock yesterday afternoon."
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Could be the numbers are not refreshed after a return?? not sure."
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Also maybe related: technician said the broken list still showed slot 4 after he marked it fixed."
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "pls have a look, its annoying for customers"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "BIKE-6",
+      "summary": "make reservation time configurable",
+      "status": "In Progress",
+      "labels": [],
+      "description": {
+        "type": "doc",
+        "version": 1,
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "From the ops sync on Tuesday: Kim wants the reservation time adjustable per dock (station docks maybe 15 min, the rest stays 10)."
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Ideally ops can change it themselves without a deploy."
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Billing should not charge for the reserved minutes - Pete to confirm."
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "No rush, before summer season."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

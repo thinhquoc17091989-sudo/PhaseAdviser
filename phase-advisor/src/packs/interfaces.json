@@ -8,25 +8,46 @@
       "title": "Changed edge label",
       "check": "changedEdge",
       "params": {},
-      "needs": ["edges"],
+      "needs": [
+        "edges"
+      ],
       "tags": [],
       "severity": "medium",
+      "phases": {
+        "build": "medium",
+        "verify": "medium",
+        "release": "high"
+      },
       "focus": "What {block} exchanges with another part changes, so both sides must be updated together.",
       "why": "If one side ships with the new messages and the other does not, the calls between them fail.",
-      "checks": ["Check that {block} and the part it exchanges data with are both updated for the new messages.", "Test {block} together with that part, not only on its own."]
+      "checks": [
+        "Check that {block} and the part it exchanges data with are both updated for the new messages.",
+        "Test {block} together with that part, not only on its own."
+      ]
     },
     {
       "id": "INT-2",
       "pack": "interfaces",
       "title": "Data read by more than one consumer",
       "check": "multiConsumer",
-      "params": { "scope": "direct" },
-      "needs": ["edge.consumers or edge.data"],
+      "params": {
+        "scope": "direct"
+      },
+      "needs": [
+        "edge.consumers or edge.data"
+      ],
       "tags": [],
       "severity": "medium",
+      "phases": {
+        "build": "medium",
+        "verify": "medium"
+      },
       "focus": "Several parts read the data that {block} sends or receives.",
       "why": "Usually one reader is updated; the others break quietly.",
-      "checks": ["Check that every part reading the data of {block} accepts the change.", "Test those parts against the new data."]
+      "checks": [
+        "Check that every part reading the data of {block} accepts the change.",
+        "Test those parts against the new data."
+      ]
     },
     {
       "id": "INT-3",
@@ -34,12 +55,22 @@
       "title": "External system must change",
       "check": "externalCounterpart",
       "params": {},
-      "needs": ["block.role"],
+      "needs": [
+        "block.role"
+      ],
       "tags": [],
       "severity": "high",
+      "phases": {
+        "build": "high",
+        "verify": "medium",
+        "release": "high"
+      },
       "focus": "{block} exchanges data with an external system that has to change too.",
       "why": "The release cannot go out until the other owner has changed their side.",
-      "checks": ["Agree the change and its release date with the owner of the external system.", "Test {block} against the new version of the external system before release."]
+      "checks": [
+        "Agree the change and its release date with the owner of the external system.",
+        "Test {block} against the new version of the external system before release."
+      ]
     }
   ]
 }

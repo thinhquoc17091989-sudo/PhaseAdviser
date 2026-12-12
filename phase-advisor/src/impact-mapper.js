@@ -39,6 +39,18 @@ const containsWord = (text, word) => {
   return new RegExp(`(?<!${ALNUM})${escapeRegExp(word)}(?!${ALNUM})`, 'iu').test(text);
 };
 
+// @doppel:req R39 -- people write "reservation" for the part "Reservations": the last word counts in singular and plural
+export function nameForms(name) {
+  const n = String(name ?? '').trim();
+  const m = /^(.*?)(\p{L}+)$/u.exec(n);
+  if (!m) return n ? [n] : [];
+  const [, head, last] = m;
+  // short words, acronyms (API), words ending in ss (Access) and activities without a plural (Billing) stay as written
+  if (last.length < 4 || last === last.toUpperCase() || /(ss|ing)$/i.test(last)) return [n];
+  const other = /s$/i.test(last) ? last.slice(0, -1) : `${last}s`;
+  return [n, `${head}${other}`];
+}
+
 const containsRequirement = (text, id) => (
   new RegExp(`(?<!${ALNUM})${escapeRegExp(id)}(?!${ALNUM})`, 'u').test(text)
 );
@@ -91,7 +103,7 @@ export function mapImpact({ model, labels = [], components = [], summary = '', d
     const fields = [['summary', String(summary ?? '')], ['description', plainText(description)]];
     for (const b of blocks) {
       for (const [field, text] of fields) {
-        if (typeof b.name === 'string' && containsWord(text, b.name)) add(b.id, { kind: 'name', name: b.name, field });
+        if (typeof b.name === 'string' && nameForms(b.name).some((f) => containsWord(text, f))) add(b.id, { kind: 'name', name: b.name, field });
       }
     }
     for (const b of blocks) {

@@ -23,13 +23,21 @@ import { adfToText } from './adf.js';
  *
  * ctx also carries `firstModel` (the first-analysis model, or null) and `cr` = { summary, description (ADF or text) }.
  *
- * runRules({ model, firstModel, impact, packs, rules, issueKey, pageId, version, handled, cr })
+ * runRules({ model, firstModel, impact, packs, rules, issueKey, pageId, version, handled, cr, stage })
+ *   stage   build (default), verify or release: which severity a risk gets, and whether it shows now or later
  *   -> { risks, skipped: [{ rule, missing: [field] }], invalid: [{ rule, error }], colours: { [blockId]: 'red'|'amber' } }
  */
 
 export const CORE_PACKS = ['impact', 'verification', 'interfaces'];
 export const SEVERITIES = ['high', 'medium', 'low'];
 export const MAX_RED_PER_VIEW = 2;
+
+// @doppel:req R43 -- a risk is asked differently per stage of the work: while building, while verifying (test and
+// review), and before release. A rule says its severity per stage; a stage it leaves out does not show it.
+export const STAGES = ['build', 'verify', 'release'];
+const PHASE_STAGE = { requirements: 'build', design: 'build', implementation: 'build', test: 'verify', review: 'verify', deliver: 'release', done: 'verify' };
+/** The stage of a lifecycle phase; an unknown phase counts as building. */
+export const stageOf = (phase) => PHASE_STAGE[phase] ?? 'build';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isStr = (v) => typeof v === 'string';
@@ -61,6 +69,13 @@ export function validateRule(rule) {
   if (!SEVERITIES.includes(rule.severity)) return `severity must be one of ${SEVERITIES.join(', ')}`;
   if (rule.params !== undefined && !isObj(rule.params)) return 'params must be an object';
   if (rule.why !== undefined && (!isStr(rule.why) || rule.why.trim() === '')) return 'why must be a non-empty string';
+  if (rule.phases !== undefined) {
+    if (!isObj(rule.phases) || Object.keys(rule.phases).length === 0) return 'phases must be an object with at least one stage';
+    for (const [k, v] of Object.entries(rule.phases)) {
+      if (!STAGES.includes(k)) return `phases: unknown stage "${k}" (${STAGES.join(', ')})`;
+      if (!SEVERITIES.includes(v)) return `phases.${k} must be one of ${SEVERITIES.join(', ')}`;
+    }
+  }
   for (const k of ['needs', 'tags', 'checks']) {
     if (rule[k] !== undefined && !isStrArray(rule[k])) return `${k} must be an array of strings`;
   }
@@ -70,7 +85,7 @@ export function validateRule(rule) {
 
 // ------------------------------------------------------------ custom packs
 
-const RULE_FIELDS = ['id', 'pack', 'title', 'check', 'params', 'needs', 'tags', 'severity', 'focus', 'why', 'checks'];
+const RULE_FIELDS = ['id', 'pack', 'title', 'check', 'params', 'needs', 'tags', 'severity', 'phases', 'focus', 'why', 'checks'];
 
 // @doppel:req R40,R51 -- a custom rule is a built-in rule shape: only known fields, a named check, never code
 function validateCustomRule(rule, packName) {
@@ -180,12 +195,19 @@ const edgeFact = (ctx, e, text) => ({
 
 const touches = (e, ids) => ids.includes(e.from) || ids.includes(e.to);
 
+/** The blocks drawn inside a block's own view (its `detail`): Riding holds Ride service, Billing, … */
+const insideOf = (ctx, b) => (b?.detail ? [...ctx.blocks.values()].filter((x) => x.view === b.detail) : []);
+/** Tests listed for a block, or for the parts inside it: a container is tested through its parts. */
+const testsOf = (ctx, b) => [...new Set([...arr(b?.tests), ...insideOf(ctx, b).flatMap((x) => arr(x.tests))])];
+
 // IMP-1: one finding per changed block that has one-edge neighbours
 function neighbours(ctx) {
   const out = [];
   for (const id of scopeIds(ctx)) {
     const edges = modelEdges(ctx).filter((e) => (e.from === id || e.to === id) && e.from !== e.to);
-    const near = [...new Set(edges.map((e) => (e.from === id ? e.to : e.from)))].filter((n) => ctx.blocks.has(n));
+    const all = [...new Set(edges.map((e) => (e.from === id ? e.to : e.from)))].filter((n) => ctx.blocks.has(n));
+    // a container next to one of its own inside parts is the same place named twice: keep the inside part
+    const near = all.filter((n) => !insideOf(ctx, ctx.blocks.get(n)).some((x) => all.includes(x.id)));
     if (near.length === 0) continue;
     out.push({
       block: id,
@@ -229,6 +251,9 @@ function sharedData(ctx) {
   return out;
 }
 
+/** True when the change request names any requirement id of the model. */
+const anyReqNamed = (ctx) => [...ctx.blocks.values()].some((b) => arr(b.requirements).some((r) => r?.id && crField(ctx, (t) => mentionsReq(ctx, t, r.id))));
+
 // IMP-3: requirements of a changed block beyond those the change request names
 function carriedRequirements(ctx) {
   const named = new Set(arr(ctx.impact?.requirements));
@@ -240,6 +265,8 @@ function carriedRequirements(ctx) {
     out.push({
       block: id,
       facts: extra.map((r) => ({ text: `${b.name ?? id} serves ${r.id}${r.text ? `: ${r.text}` : ''}`, source: { kind: 'model', element: r.id } })),
+      // a CR that names no requirement id at all cannot say which ones it leaves alone
+      ...(named.size === 0 && !anyReqNamed(ctx) ? { hint: 'cr-names-no-requirement' } : {}),
     });
   }
   return out;
@@ -249,24 +276,27 @@ function carriedRequirements(ctx) {
 function blockWithoutTests(ctx) {
   return scopeIds(ctx)
     .map((id) => ctx.blocks.get(id))
-    .filter((b) => b.role !== 'external' && arr(b.tests).length === 0)
-    .map((b) => ({ block: b.id, facts: [{ text: `${b.name ?? b.id} has no tests`, source: { kind: 'model', element: b.id } }] }));
+    .filter((b) => b.role !== 'external' && testsOf(ctx, b).length === 0)
+    .map((b) => ({ block: b.id, facts: [{ text: `The architecture lists no tests for ${b.name ?? b.id}`, source: { kind: 'model', element: b.id } }] }));
 }
 
-// VER-2: a requirement of the change request whose carrying block has no tests
+// VER-2: a requirement the change request names, carried by a part it changes that lists no tests (counting the
+// tests of the parts inside it). While building this asks for the test; when verifying, to show it.
 function requirementWithoutTest(ctx) {
   const named = new Set(arr(ctx.impact?.requirements));
   const out = [];
-  for (const b of ctx.blocks.values()) {
-    if (b.role === 'external' || arr(b.tests).length > 0) continue;
+  for (const id of scopeIds(ctx)) {
+    const b = ctx.blocks.get(id);
+    if (b.role === 'external' || testsOf(ctx, b).length > 0) continue;
     const hit = arr(b.requirements).filter((r) => r && (named.has(r.id) || crField(ctx, (t) => mentionsReq(ctx, t, r.id))));
     if (hit.length === 0) continue;
     const facts = [];
     for (const r of hit) {
-      facts.push({ text: `${r.id} is served by ${b.name ?? b.id}, which has no tests`, source: { kind: 'model', element: r.id } });
+      facts.push({ text: `${b.name ?? b.id} carries ${r.id}${r.text ? `: ${r.text}` : ''}`, source: { kind: 'model', element: r.id } });
       const field = crField(ctx, (t) => mentionsReq(ctx, t, r.id));
       if (field) facts.push({ text: `The change request mentions ${r.id}`, source: { kind: 'cr', field } });
     }
+    facts.push({ text: `The architecture lists no tests for ${b.name ?? b.id}`, source: { kind: 'model', element: b.id } });
     out.push({ block: b.id, facts });
   }
   return out;
@@ -367,7 +397,8 @@ const hasPrivileged = (b) => arr(b?.privileged).length > 0;
 // SEC-1: a plain HTTP link between trust zones, or from an external or ui block to an internal one
 function plainAcrossBoundary(ctx) {
   const out = [];
-  for (const e of modelEdges(ctx)) {
+  // only connections of the parts the change request changes
+  for (const e of modelEdges(ctx).filter((x) => ctx.direct.has(x.from) || ctx.direct.has(x.to))) {
     if (!isPlainHttp(e)) continue;
     const from = ctx.blocks.get(e.from);
     const to = ctx.blocks.get(e.to);
@@ -393,7 +424,7 @@ function plainAcrossBoundary(ctx) {
 function secondEntryPath(ctx) {
   const out = [];
   for (const b of ctx.blocks.values()) {
-    if (!hasPrivileged(b)) continue;
+    if (!hasPrivileged(b) || !ctx.direct.has(b.id)) continue;
     const inbound = modelEdges(ctx).filter((e) => e.to === b.id && e.from !== b.id);
     const senders = [...new Set(inbound.map((e) => e.from))];
     if (senders.length < 2) continue;
@@ -416,7 +447,7 @@ function noAudit(ctx) {
   const out = [];
   const auditLike = (x) => /audit|log/i.test(`${x?.name ?? ''} ${x?.stereotype ?? ''}`);
   for (const b of ctx.blocks.values()) {
-    if (!hasPrivileged(b)) continue;
+    if (!hasPrivileged(b) || !ctx.direct.has(b.id)) continue;
     const recorded = modelEdges(ctx).some((e) => e.from === b.id && auditLike(ctx.blocks.get(e.to)));
     if (recorded) continue;
     out.push({
@@ -450,6 +481,16 @@ function sourceOf(src, ctx) {
   return { kind: 'model', pageId: ctx.pageId ?? null, version: ctx.version ?? null, element: isObj(src) ? (src.element ?? null) : null };
 }
 
+/** Severity per stage: the rule's own, else its one severity for every stage. */
+const phasesOf = (rule) => rule.phases ?? Object.fromEntries(STAGES.map((s) => [s, rule.severity]));
+
+/** The stage a risk shows in: the current one, else the next one the rule names (later), else none. */
+export function stageFor(phases, stage) {
+  if (phases?.[stage]) return { stage, later: false };
+  const next = STAGES.slice(STAGES.indexOf(stage) + 1).find((s) => phases?.[s]);
+  return next ? { stage: next, later: true } : null;
+}
+
 function buildRisk(rule, finding, ctx) {
   const blocks = [...new Set([...(finding.block ? [finding.block] : []), ...(finding.blocks ?? [])])];
   const edges = (finding.edges ?? []).map((e) => ({ from: e.from, to: e.to, verb: e.verb }));
@@ -462,7 +503,11 @@ function buildRisk(rule, finding, ctx) {
     pack: rule.pack,
     rule: rule.id,
     tags: [...(rule.tags ?? [])],
-    severity: rule.severity,
+    // @doppel:req R43 -- the severity of the stage the risk shows in; a later stage's risk is marked later
+    severity: phasesOf(rule)[ctx.shown.stage],
+    phases: phasesOf(rule),
+    stage: ctx.shown.stage,
+    ...(ctx.shown.later ? { later: true } : {}),
     blocks,
     edges,
     facts: [
@@ -473,6 +518,7 @@ function buildRisk(rule, finding, ctx) {
     focus: fill(rule.focus, name),
     // @doppel:req R43 -- why the risk matters, in one sentence, when the rule says so
     ...(rule.why ? { why: fill(rule.why, name) } : {}),
+    ...(finding.hint ? { hint: finding.hint } : {}),
     checks: (rule.checks ?? []).map((c) => fill(c, name)),
   };
 }
@@ -487,7 +533,7 @@ export function colourBlocks(model, risks, impact, handled) {
   const open = new Map();
   const colours = {};
   for (const r of risks) {
-    if (r.severity !== 'high') continue;
+    if (r.severity !== 'high' || r.later) continue;
     const isOpen = !(handled && handled.has(r.id));
     for (const b of r.blocks) {
       if (!viewOf.has(b)) continue;
@@ -512,8 +558,9 @@ export function colourBlocks(model, risks, impact, handled) {
 
 // @doppel:req R40,R51 -- validate, skip on missing needs (listed), run the named check, build risks
 export function runRules({
-  model, firstModel = null, impact = {}, packs = [], rules = [], custom = [], issueKey = null, pageId = null, version = null, handled = null, cr = {}, changeKinds = [],
+  model, firstModel = null, impact = {}, packs = [], rules = [], custom = [], issueKey = null, pageId = null, version = null, handled = null, cr = {}, changeKinds = [], stage = 'build',
 } = {}) {
+  const now = STAGES.includes(stage) ? stage : 'build';
   const enabled = new Set([...CORE_PACKS, ...packs]);
   const invalid = [];
   const customRules = [];
@@ -552,6 +599,9 @@ export function runRules({
     if (!enabled.has(rule.pack)) continue;
     const missing = missingFields(model, rule.needs ?? []);
     if (missing.length > 0) { skipped.push({ rule: rule.id, missing }); continue; }
+    // a rule with nothing to ask in this stage or a later one does not run
+    const shown = stageFor(phasesOf(rule), now);
+    if (!shown) continue;
     let findings;
     try {
       findings = registry.get(rule.check)({ ...common, rule, params: rule.params ?? {} }) ?? [];
@@ -560,7 +610,7 @@ export function runRules({
       continue;
     }
     for (const finding of findings) {
-      const risk = buildRisk(rule, finding, ctxBase);
+      const risk = buildRisk(rule, finding, { ...ctxBase, shown });
       if (!risk || seen.has(risk.id)) continue;
       seen.add(risk.id);
       risks.push(risk);

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { mapImpact, mapImpactWithFallback } from '../src/impact-mapper.js';
+import { mapImpact, mapImpactWithFallback, nameForms } from '../src/impact-mapper.js';
 import { createReviewState } from '../src/review-state.js';
 
 // @doppel:begin block=impact-mapper req=R39 design=codegeist-phase-advisor/evidence/analysis
@@ -149,6 +149,31 @@ test('a second identical CR is answered from the ReviewState hash cache', async 
   assert.equal(llm.calls.length, 1);
   assert.deepEqual(ids(second.direct), ['billing']);
   assert.deepEqual(second.direct, first.direct);
+});
+
+// @doppel:req R39 -- a part name counts in singular and plural of its last word; acronyms and short words stay as written
+test('nameForms gives the singular or plural of the last word', () => {
+  assert.deepEqual(nameForms('Reservations'), ['Reservations', 'Reservation']);
+  assert.deepEqual(nameForms('Dock terminals'), ['Dock terminals', 'Dock terminal']);
+  assert.deepEqual(nameForms('Status page'), ['Status page', 'Status pages']);
+  assert.deepEqual(nameForms('HTTP API'), ['HTTP API']);
+  assert.deepEqual(nameForms('Access'), ['Access']);
+  assert.deepEqual(nameForms('Billing'), ['Billing']);
+  assert.deepEqual(nameForms(''), []);
+});
+
+// @doppel:req R39 -- CRs as people write them: no block labels, no requirement ids, side remarks
+test('the unstructured BIKE-5 and BIKE-6 map by the names people use', () => {
+  const crs = JSON.parse(readFileSync(new URL('./fixtures/bike-share/crs.json', import.meta.url), 'utf8')).issues;
+  const model = JSON.parse(readFileSync(new URL('./fixtures/bike-share/model.json', import.meta.url), 'utf8'));
+  const run = (key) => {
+    const i = crs.find((c) => c.key === key);
+    return mapImpact({ model, labels: i.labels, summary: i.summary, description: i.description });
+  };
+  assert.deepEqual(run('BIKE-5').direct.map((d) => d.id), ['status-page']);
+  // "reservation time" names Reservations; "Billing should not charge" names Billing
+  assert.deepEqual(run('BIKE-6').direct.map((d) => d.id).sort(), ['billing', 'reservations']);
+  assert.deepEqual(run('BIKE-6').requirements, []);
 });
 
 // @doppel:end block=impact-mapper

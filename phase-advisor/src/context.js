@@ -3,7 +3,7 @@ import { inferPhase } from './phase.js';
 import { adfToText } from './adf.js';
 import { createModelReader, ModelReaderError } from './model-reader.js';
 import { mapImpactWithFallback } from './impact-mapper.js';
-import { colourBlocks, loadCorePackRules, loadSecurityPackRules, runRules } from './rule-engine.js';
+import { colourBlocks, loadCorePackRules, loadSecurityPackRules, runRules, stageOf } from './rule-engine.js';
 import { overlayDiagram } from './diagram-overlay.js';
 import { reasonRisks } from './risk-reasoner.js';
 import { createReviewState } from './review-state.js';
@@ -383,6 +383,7 @@ export async function readChangeRequest(issueKey, { client } = {}) {
     issueKey: key,
     projectKey: String(f.project?.key ?? key.split('-')[0]).toUpperCase(),
     statusCategory: statusCategory(f.status) ?? null,
+    statusName: String(f.status?.name ?? ''),
     summary: String(f.summary ?? ''),
     description: adfToText(f.description, CR_DESCRIPTION_LIMIT),
     attachmentText: attachmentText(attachments.text),
@@ -394,7 +395,7 @@ export async function readChangeRequest(issueKey, { client } = {}) {
 }
 
 const inputHashOf = (cr, model) => createHash('sha256')
-  .update(JSON.stringify([cr.summary, cr.description, cr.labels, cr.components, model.pageId, model.version]))
+  .update(JSON.stringify([cr.summary, cr.description, cr.labels, cr.components, model.pageId, model.version, cr.statusName ?? '']))
   .digest('hex');
 
 // @doppel:req R35,R47 -- the pipeline for one CR: ModelReader, ImpactMapper, RuleEngine with the project's packs, RiskReasoner, ReviewState
@@ -520,6 +521,9 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
   }
 
   const packSettings = await settingsStore.getPackSettings(cr.projectKey);
+  // @doppel:req R43 -- the phase of the issue decides what each risk asks: build, verify (test and review) or release
+  const { phase } = inferPhase({ statusName: cr.statusName, statusCategoryKey: cr.statusCategory ?? '' });
+  const stage = stageOf(phase);
   const packs = packSettings.security ? ['security'] : [];
   const rules = [...loadCorePackRules(), ...(packSettings.security ? loadSecurityPackRules() : [])];
   const crText = { summary: cr.summary, description: fullText };
@@ -527,10 +531,11 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
     model: current.model, firstModel, impact, packs, rules, custom: packSettings.custom,
     issueKey: cr.issueKey, pageId: current.pageId, version: current.version, cr: crText,
     changeKinds: confirmed?.changeKinds ?? [],
+    stage,
   });
 
   const risks = await reasonRisks(
-    { model: current.model, risks: ran.risks, cr: crText, enabled: reasonerEnabled === true, issueKey: cr.issueKey, pageId: current.pageId, version: current.version },
+    { model: current.model, risks: ran.risks, cr: crText, enabled: reasonerEnabled === true, issueKey: cr.issueKey, pageId: current.pageId, version: current.version, stage, rules },
     { llm },
   );
 
@@ -549,6 +554,9 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
     modelPageVersion: current.version,
     approved: current.approved,
     blocks: impactedIds,
+    phase,
+    stage,
+    statusName: cr.statusName ?? null,
     views,
     snapshot,
     analysedAt: now(),
@@ -721,6 +729,9 @@ export async function buildPanel(analysis, deps = {}) {
     issueKey: analysis.issueKey,
     headline,
     summary: summarise(rows, { model, direct: directIds, indirect: indirectIds }),
+    phase: analysis.phase ?? null,
+    stage: analysis.stage ?? 'build',
+    statusName: analysis.statusName ?? null,
     rows,
     directBlocks: directIds,
     blockNames: Object.fromEntries(names),

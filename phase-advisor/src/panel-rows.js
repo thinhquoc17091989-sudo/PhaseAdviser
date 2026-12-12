@@ -111,65 +111,111 @@ function chipOf(risks, name) {
 // architecture, and what to do. The detail line is the evidence. Every other rule (custom packs, the reasoner) uses
 // its title.
 const SENTENCES = {
-  'IMP-1': (risks, { name, direct }) => {
+  'IMP-1': (risks, { name, direct, stage }) => {
     const changed = mainBlocks(risks);
     const others = uniq(risks.flatMap((r) => arr(r.blocks))).filter((b) => !changed.includes(b) && !direct.includes(b));
+    const they = others.length === 1 ? 'it' : 'them';
     return {
       title: others.length
-        ? `${plural(others.length, 'other part')} may be affected: check ${others.length === 1 ? 'it still works' : 'they still work'} with the change`
-        : 'The changed parts work with each other: test them together',
+        ? stage === 'build'
+          ? `${plural(others.length, 'other part')} work${others.length === 1 ? 's' : ''} with the changed parts: keep what they exchange working, or change ${they} in this CR too`
+          : `${plural(others.length, 'other part')} may be affected: check ${others.length === 1 ? 'it still works' : 'they still work'} with the change`
+        : stage === 'build' ? 'The changed parts work with each other: change them together' : 'The changed parts work with each other: test them together',
       detail: others.length ? others.map(name).join(' · ') : list(changed.map(name)),
       chip: changed.length === 1 ? name(changed[0]) : `${changed.length} parts changed`,
     };
   },
-  'IMP-2': (risks, { name }) => ({
-    title: `Parts that use the data of ${list(mainBlocks(risks).map(name))} may get values they do not expect`,
+  'IMP-2': (risks, { name, stage }) => ({
+    title: {
+      build: `Parts that use the data of ${list(mainBlocks(risks).map(name))} expect it as it is today: keep it compatible, or migrate it`,
+      verify: `Parts that use the data of ${list(mainBlocks(risks).map(name))} may get values they do not expect: test them with the new data`,
+      release: `Data of ${list(mainBlocks(risks).map(name))} stored in the old form must be migrated before release`,
+    }[stage] ?? `Parts that use the data of ${list(mainBlocks(risks).map(name))} may get values they do not expect`,
     detail: uniq(risks.flatMap((r) => arr(r.facts).map((f) => f.text))).slice(0, 3).join(' · '),
   }),
-  'IMP-3': (risks, { name, reqText }) => {
+  'IMP-3': (risks, { name, reqText, stage }) => {
     const ids = reqIdsOf(risks, reqText);
     const owners = mainBlocks(risks).map(name);
+    const build = stage === 'build';
+    // the CR names no requirement at all: it cannot be read as leaving these alone
+    if (risks.some((r) => r.hint === 'cr-names-no-requirement')) {
+      return {
+        title: build
+          ? `Check which requirements of ${list(owners)} the CR changes, and keep the others working: it names none`
+          : `Retest the requirements of ${list(owners)}: the CR does not say which ones it changes`,
+        detail: reqsDetail(ids, reqText),
+      };
+    }
     return {
       title: ids.length === 1
-        ? `Change to ${list(owners)} could break ${reqWords(ids[0], reqText)}: not in the CR, retest it`
-        : `Change to ${list(owners)} could break ${ids.length} requirements the CR does not mention: retest them`,
+        ? build
+          ? `Keep ${reqWords(ids[0], reqText)} working: ${list(owners)} also carries it and the CR does not change it`
+          : `Change to ${list(owners)} could break ${reqWords(ids[0], reqText)}: not in the CR, retest it`
+        : build
+          ? `Keep ${ids.length} other requirements of ${list(owners)} working: the CR does not change them`
+          : `Change to ${list(owners)} could break ${ids.length} requirements the CR does not mention: retest them`,
       detail: reqsDetail(ids, reqText),
     };
   },
-  'INT-1': (risks, { name }) => {
+  'INT-1': (risks, { name, stage }) => {
     const pairs = exchanges(risks.flatMap((r) => arr(r.edges)));
     const hub = hubOf(pairs);
-    const title = hub
-      ? `${name(hub)} must be updated and tested together with ${list(pairs.map((p) => name(p.a === hub ? p.b : p.a)))}`
-      : pairs.length === 1
-        ? `${name(pairs[0].a)} and ${name(pairs[0].b)} must be updated and tested together`
-        : `${list(pairs.map((p) => `${name(p.a)} with ${name(p.b)}`))} must be updated and tested together`;
+    // "HTTP API" with "Maintenance and Technician page"; without a common part, each pair on its own
+    const [one, others] = hub
+      ? [name(hub), list(pairs.map((p) => name(p.a === hub ? p.b : p.a)))]
+      : pairs.length === 1 ? [name(pairs[0].a), name(pairs[0].b)] : [null, list(pairs.map((p) => `${name(p.a)} with ${name(p.b)}`))];
+    // Changed in the approved architecture since the first analysis: a fact. Only named in the CR: a likely change.
+    const changed = risks.some((r) => arr(r.facts).some((f) => /at the first analysis and is now/.test(f.text ?? '')));
+    const title = one
+      ? {
+        build: changed ? `What ${one} exchanges with ${others} changes: update both sides in this CR` : `If what ${one} exchanges with ${others} changes, update both sides in this CR`,
+        verify: `Test ${one} together with ${others}, not each on its own`,
+        release: `Release ${one} together with ${others}: one without the other breaks the calls between them`,
+      }[stage]
+      : {
+        build: `If what these parts exchange changes, update both sides in this CR: ${others}`,
+        verify: `Test these parts together, not each on its own: ${others}`,
+        release: `Release these parts together: ${others}`,
+      }[stage];
     return { title, detail: exchangeDetail(pairs, name) };
   },
-  'INT-2': (risks, { name }) => ({
-    title: `Every part that reads the data of ${list(mainBlocks(risks).map(name))} must accept the change`,
+  'INT-2': (risks, { name, stage }) => ({
+    title: stage === 'build'
+      ? `Every part that reads the data of ${list(mainBlocks(risks).map(name))} must accept the change`
+      : `Test every part that reads the data of ${list(mainBlocks(risks).map(name))} with the new data`,
     detail: exchangeDetail(exchanges(risks.flatMap((r) => arr(r.edges))), name),
   }),
-  'INT-3': (risks, { name, blocks }) => {
+  'INT-3': (risks, { name, blocks, stage }) => {
     const ext = uniq(risks.flatMap((r) => arr(r.blocks))).filter((b) => blocks.get(b)?.role === 'external');
+    const who = ext.length ? list(ext.map(name)) : 'An external system';
+    const its = ext.length === 1 ? 'its' : 'their';
     return {
-      title: `${ext.length ? list(ext.map(name)) : 'An external system'} must change too: agree the release with ${ext.length === 1 ? 'its' : 'their'} owner`,
+      title: {
+        build: `${who} must change too: agree the change with ${its} owner now, it takes the longest`,
+        verify: `Test against the new version of ${who}, not the old one`,
+        release: `The new version of ${who} must be live before this release: agree the date with ${its} owner`,
+      }[stage] ?? `${who} must change too: agree the release with ${its} owner`,
       detail: exchangeDetail(exchanges(risks.flatMap((r) => arr(r.edges))), name),
     };
   },
-  'VER-1': (risks, { name }) => ({
-    title: `A change to ${list(mainBlocks(risks).map(name))} could break unnoticed: it has no tests`,
-    detail: 'No test is listed for it in the architecture',
+  'VER-1': (risks, { name, stage }) => ({
+    title: stage === 'build'
+      ? `Write tests for ${list(mainBlocks(risks).map(name))} with the change`
+      : `${list(mainBlocks(risks).map(name))} changed and no tests are listed: name the tests that cover the change`,
+    detail: 'The architecture lists no tests for it',
   }),
-  'VER-2': (risks, { name, reqText }) => {
+  'VER-2': (risks, { name, reqText, stage }) => {
     const ids = reqIdsOf(risks, reqText);
-    const owners = mainBlocks(risks).map(name);
+    const owners = list(mainBlocks(risks).map(name));
+    const one = ids.length === 1;
     return {
-      title: `${ids.length === 1 ? reqWords(ids[0], reqText) : plural(ids.length, 'requirement')} could break unnoticed: no test on ${list(owners)}`,
+      title: stage === 'build'
+        ? (one ? `Write a test that fails if ${reqWords(ids[0], reqText)} breaks: none is listed for ${owners}` : `Write tests for the ${ids.length} requirements the CR names: none are listed for ${owners}`)
+        : (one ? `No test is listed for ${owners}: show the test that covers ${reqWords(ids[0], reqText)}` : `No test is listed for ${owners}: show the tests that cover the ${ids.length} requirements the CR names`),
       detail: reqsDetail(ids, reqText),
     };
   },
-  'SEC-1': (risks, { name, blocks }) => {
+  'SEC-1': (risks, { name, blocks, stage }) => {
     const edges = risks.flatMap((r) => arr(r.edges));
     const targets = uniq(edges.map((e) => e.to));
     const senders = uniq(edges.map((e) => e.from));
@@ -181,16 +227,17 @@ const SENTENCES = {
       if (!zones.has(z)) zones.set(z, []);
       zones.get(z).push(name(id));
     }
+    const where = targets.length === 1 ? `from ${list(senders.map(name))} to ${name(targets[0])}` : `to ${list(targets.map(name))} from outside`;
     return {
-      title: targets.length === 1
-        ? `${name(targets[0])} is reached over plain HTTP from ${list(senders.map(name))}: keep new data such as logins protected`
-        : `${list(targets.map(name))} are reached over plain HTTP from outside: keep new data such as logins protected`,
+      title: stage === 'build'
+        ? `Do not send new logins or personal data ${where}: it goes over plain HTTP`
+        : `Check what goes ${where} unencrypted: it goes over plain HTTP`,
       detail: zones.size
         ? [...zones].map(([z, names]) => `${z[0].toUpperCase()}${z.slice(1)}: ${names.join(', ')}`).join(' · ')
         : 'From outside the trusted zone',
     };
   },
-  'SEC-2': (risks, { name, blocks }) => {
+  'SEC-2': (risks, { name, blocks, stage }) => {
     const parts = risks.map((r) => {
       const b = arr(r.blocks)[0];
       const senders = uniq(arr(r.edges).filter((e) => e.to === b).map((e) => e.from));
@@ -203,21 +250,27 @@ const SENTENCES = {
     const p = parts[0];
     const notNamed = p.senders.map(name).filter((n) => !p.named.includes(n));
     const what = list(p.actions, 'and') || `the privileged actions of ${name(p.b)}`;
+    const verify = stage !== 'build';
     return {
       title: parts.length > 1
-        ? `Ways in that the CR does not mention may skip the permission check on ${list(parts.map((x) => name(x.b)))}`
-        : p.named.length
-          ? `${plural(notNamed.length, 'other way')} into ${what} may skip the new check: the CR mentions only ${p.named.length}`
-          : `${plural(p.senders.length, 'way')} into ${what} may lack a check: the CR mentions none`,
+        ? (verify ? `Try every way into ${list(parts.map((x) => name(x.b)))} without permission` : `Ways in that the CR does not mention may skip the permission check on ${list(parts.map((x) => name(x.b)))}`)
+        : verify
+          ? `Try all ${p.senders.length} ways into ${what} without permission, not only the ${p.named.length || 'ones'} the CR mentions`
+          : p.named.length
+            ? `Put the new check on all ${p.senders.length} ways into ${what}: the CR mentions only ${p.named.length}`
+            : `${plural(p.senders.length, 'way')} into ${what} may lack a check: the CR mentions none`,
       detail: [p.named.length ? `Mentioned: ${p.named.join(', ')}` : null, notNamed.length ? `Not mentioned: ${notNamed.join(', ')}` : null]
         .filter(Boolean).join(' · '),
     };
   },
-  'SEC-3': (risks, { name, blocks }) => {
+  'SEC-3': (risks, { name, blocks, stage }) => {
     const owners = mainBlocks(risks);
     const actions = uniq(owners.flatMap((b) => arr(blocks.get(b)?.privileged).map(String)));
+    const what = list(actions, 'or') || 'the privileged actions';
     return {
-      title: `No record of who did ${list(actions, 'or') || 'the privileged actions'} on ${list(owners.map(name))}`,
+      title: stage === 'build'
+        ? `Record who did ${what} on ${list(owners.map(name))}, and when: nothing does today`
+        : `Check that ${what} on ${list(owners.map(name))} records who did it`,
       detail: 'Nothing logs who used them, or when',
     };
   },
@@ -306,7 +359,7 @@ const DETAILS = {
       evidence: { columns: ['Between', 'What they exchange'], rows: pairs.map((p) => [`${name(p.a)} and ${name(p.b)}`, quoted(p.messages)]) },
     };
   },
-  'SEC-1': (risks, { name, blocks }) => {
+  'SEC-1': (risks, { name, blocks, stage }) => {
     const edges = risks.flatMap((r) => arr(r.edges));
     const zone = (id) => blocks.get(id)?.trustZone ?? (blocks.get(id)?.role === 'external' ? 'external' : '');
     return {
@@ -323,7 +376,7 @@ const DETAILS = {
       },
     };
   },
-  'SEC-2': (risks, { name, blocks }) => {
+  'SEC-2': (risks, { name, blocks, stage }) => {
     const r = risks[0];
     const b = arr(r.blocks)[0];
     const senders = uniq(arr(r.edges).filter((e) => e.to === b).map((e) => e.from));
@@ -353,16 +406,19 @@ export function buildRows(risks, { model, direct = [], ruleTitles = new Map() } 
   const groups = new Map();
   for (const r of arr(risks)) {
     // Open and handled risks of one rule stay apart, so a half-handled rule shows what is left.
-    const key = `${stateOf(r)}:${r.rule ?? r.id}`;
+    const key = `${stateOf(r)}:${r.later ? 'later:' : ''}${r.rule ?? r.id}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(r);
   }
   const rows = [];
   for (const [key, rs] of groups) {
     const first = rs[0];
-    const make = SENTENCES[first.rule];
-    const sentence = make ? make(rs, ctx) : null;
-    const details = DETAILS[first.rule] ? DETAILS[first.rule](rs, ctx) : null;
+    // the stage the row is asked for: the current one, or the later one it waits for
+    const rowCtx = { ...ctx, stage: first.stage ?? 'build' };
+    // an AI suggestion outside the catalogue has no sentence of its own: its focus is the title
+    const make = first.suggestion ? null : SENTENCES[first.rule];
+    const sentence = make ? make(rs, rowCtx) : null;
+    const details = !first.suggestion && DETAILS[first.rule] ? DETAILS[first.rule](rs, rowCtx) : null;
     // The architecture page the facts come from: one link instead of one per fact.
     const page = rs.flatMap((r) => arr(r.facts)).map((f) => f?.source).find((s) => s?.kind === 'model' && s.pageId) ?? null;
     const severity = rs.reduce((s, r) => ((RANK[r.severity] ?? 0) > (RANK[s] ?? 0) ? r.severity : s), first.severity);
@@ -377,9 +433,13 @@ export function buildRows(risks, { model, direct = [], ruleTitles = new Map() } 
       severity,
       rule: first.rule ?? null,
       pack: first.pack ?? null,
-      title: sentence?.title ?? ruleTitles.get(first.rule) ?? first.focus ?? first.rule ?? first.id,
-      detail: sentence?.detail ?? (rs.length > 1 || !first.focus ? mainBlocks(rs).map(name).join(' · ') : first.focus),
-      chip: sentence?.chip ?? chipOf(rs, name),
+      title: sentence?.title ?? (first.suggestion ? first.focus : null) ?? ruleTitles.get(first.rule) ?? first.focus ?? first.rule ?? first.id,
+      detail: sentence?.detail ?? (first.suggestion ? uniq(facts.map((f) => f.text)).slice(0, 2).join(' · ')
+        : (rs.length > 1 || !first.focus ? mainBlocks(rs).map(name).join(' · ') : first.focus)),
+      chip: first.suggestion ? 'AI suggestion' : (sentence?.chip ?? chipOf(rs, name)),
+      stage: first.stage ?? 'build',
+      later: first.later === true,
+      suggestion: first.suggestion === true,
       riskIds: rs.map((r) => r.id),
       openIds: rs.filter((r) => stateOf(r) === 'open').map((r) => r.id),
       blocks: uniq(rs.flatMap((r) => arr(r.blocks))),
@@ -396,14 +456,14 @@ export function buildRows(risks, { model, direct = [], ruleTitles = new Map() } 
       handled: handledMark,
     });
   }
-  // High first; rows of one severity keep the engine's rule order (the sort is stable).
-  return rows.sort((a, b) => (RANK[b.severity] ?? 0) - (RANK[a.severity] ?? 0));
+  // High first, AI suggestions after the rule rows; rows of one severity keep the engine's rule order (the sort is stable).
+  return rows.sort((a, b) => (a.suggestion - b.suggestion) || (RANK[b.severity] ?? 0) - (RANK[a.severity] ?? 0));
 }
 
 export function summarise(rows, { model, direct = [], indirect = [] } = {}) {
   const { name } = namer(model);
   const open = Object.fromEntries(SEVERITIES.map((s) => [s, 0]));
-  for (const r of arr(rows)) if (r.state === 'open' && open[r.severity] !== undefined) open[r.severity] += 1;
+  for (const r of arr(rows)) if (r.state === 'open' && !r.later && open[r.severity] !== undefined) open[r.severity] += 1;
   return { touches: uniq(direct).map(name), neighbours: uniq(indirect).filter((b) => !direct.includes(b)).length, open };
 }
 
@@ -425,12 +485,23 @@ export function approvalLine(approved) {
 }
 
 /** Rules that did not run, as one sentence each for the architecture owner. */
+// What a missing model field means, in words a developer reads: what the architecture does not say.
+const MISSING_WORDS = {
+  edges: 'what the parts exchange',
+  'edge.consumers or edge.data': 'which parts read which data',
+  'block.tests': 'the tests of each part',
+  'block.requirements': 'the requirements of each part',
+  'block.privileged': 'which actions need a permission',
+  'block.trustZone or role': 'which parts are public and which internal',
+  'block.role': 'which systems someone else owns',
+};
+
 export function notRunLines(skipped, ruleTitles = new Map()) {
   return arr(skipped).map((s) => {
     if (typeof s === 'string') return s;
     const title = ruleTitles.get(s?.rule) ?? s?.rule ?? 'A check';
-    const missing = arr(s?.missing);
-    return missing.length ? `"${title}" needs ${list(missing)} in the architecture.` : `"${title}" did not run.`;
+    const missing = arr(s?.missing).map((m) => MISSING_WORDS[m] ?? 'more detail');
+    return missing.length ? `"${title}": the architecture does not say ${list(uniq(missing))}.` : `"${title}" did not run.`;
   });
 }
 

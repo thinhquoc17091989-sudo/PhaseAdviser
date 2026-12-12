@@ -116,8 +116,10 @@ test('security pack finds plain boundary link, second entry path and missing aud
   const rules = loadSecurityPackRules();
   assert.deepEqual(rules.map((r) => r.tags), [['S', 'T', 'I'], ['E'], ['R']]);
   assert.equal(runRules({ model: m, rules, cr: { summary: 'x' } }).risks.length, 0);
-  const out = runRules({ model: m, rules, packs: ['security'], cr: { summary: 'Change Web login' } });
+  const out = runRules({ model: m, rules, packs: ['security'], cr: { summary: 'Change Web login' }, impact: { direct: [{ id: 'adm' }] } });
   assert.deepEqual(out.risks.map((r) => r.rule).sort(), ['SEC-1', 'SEC-2', 'SEC-3']);
+  // the security rules look only at the parts the change request changes
+  assert.equal(runRules({ model: m, rules, packs: ['security'], cr: { summary: 'Change Web login' }, impact: { direct: [{ id: 'api' }] } }).risks.length, 0);
 });
 // ------------------------------------------------------------ one hand-written model per rule
 
@@ -216,11 +218,25 @@ test('VER-1 is skipped when block.tests is missing', () => {
 });
 
 // @doppel:req R40.3 -- VER-2 flags a named requirement whose block has no test
-test('VER-2 fires for a named requirement carried by an untested block', () => {
-  const m = { blocks: [blk('a', { requirements: [{ id: 'R7' }], tests: [] })] };
-  const out = runOne('VER-2', m, { impact: { requirements: ['R7'] } });
+test('VER-2 fires for a named requirement carried by an untested changed block', () => {
+  const m = { blocks: [blk('a', { requirements: [{ id: 'R7' }], tests: [] }), blk('b', { requirements: [{ id: 'R7' }], tests: [] })] };
+  const out = runOne('VER-2', m, { impact: { requirements: ['R7'], direct: [{ id: 'a' }] } });
   assert.deepEqual(ids(out), ['verification:VER-2:a']);
-  assert.equal(out.risks[0].severity, 'high');
+  // medium while building, high when verifying
+  assert.equal(out.risks[0].severity, 'medium');
+  assert.equal(runOne('VER-2', m, { impact: { requirements: ['R7'], direct: [{ id: 'a' }] }, stage: 'verify' }).risks[0].severity, 'high');
+});
+// @doppel:req R40.3 -- a part with an inside view is tested through the parts inside it
+test('VER-1 and VER-2 count the tests of the parts inside a container', () => {
+  const m = { blocks: [
+    blk('box', { requirements: [{ id: 'R7' }], tests: [], detail: 'top/box' }),
+    blk('in', { view: 'top/box', tests: ['in.test.js'] }),
+  ] };
+  const impact = { requirements: ['R7'], direct: [{ id: 'box' }] };
+  assert.equal(runOne('VER-1', m, { impact }).risks.length, 0);
+  assert.equal(runOne('VER-2', m, { impact }).risks.length, 0);
+  m.blocks[1].tests = [];
+  assert.equal(runOne('VER-1', m, { impact }).risks.length, 1);
 });
 // @doppel:req R40.3 -- VER-2 stays quiet when the block has tests
 test('VER-2 does not fire when the carrying block has tests', () => {
@@ -303,7 +319,8 @@ const secModel = () => ({
 
 // @doppel:req R40.5 -- SEC-1 flags plain HTTP across a trust boundary
 test('SEC-1 fires for a plain HTTP link across trust zones', () => {
-  assert.deepEqual(ids(runOne('SEC-1', secModel())), ['security:SEC-1:web>adm']);
+  assert.deepEqual(ids(runOne('SEC-1', secModel(), { impact: direct('adm') })), ['security:SEC-1:web>adm']);
+  assert.equal(runOne('SEC-1', secModel(), { impact: direct('api') }).risks.length, 0);
 });
 // @doppel:req R40.5 -- SEC-1 stays quiet for HTTPS or a same-zone link
 test('SEC-1 does not fire for HTTPS', () => {
@@ -319,7 +336,7 @@ test('SEC-1 is skipped when block.trustZone and block.role are missing', () => {
 
 // @doppel:req R40.5 -- SEC-2 flags a privileged block with an entry path the change request omits
 test('SEC-2 fires when the change request names only one of two senders', () => {
-  const out = runOne('SEC-2', secModel(), { cr: { summary: 'Change Web login' } });
+  const out = runOne('SEC-2', secModel(), { cr: { summary: 'Change Web login' }, impact: direct('adm') });
   assert.deepEqual(ids(out), ['security:SEC-2:api>adm,web>adm']);
 });
 // @doppel:req R40.5 -- SEC-2 stays quiet when every sender is named
@@ -334,7 +351,8 @@ test('SEC-2 is skipped when block.privileged is missing', () => {
 
 // @doppel:req R40.5 -- SEC-3 flags a privileged block with no audit link
 test('SEC-3 fires for a privileged block with no audit or log link', () => {
-  assert.deepEqual(ids(runOne('SEC-3', secModel())), ['security:SEC-3:adm']);
+  assert.deepEqual(ids(runOne('SEC-3', secModel(), { impact: direct('adm') })), ['security:SEC-3:adm']);
+  assert.equal(runOne('SEC-3', secModel(), { impact: direct('web') }).risks.length, 0);
 });
 // @doppel:req R40.5 -- SEC-3 stays quiet with an audit link
 test('SEC-3 does not fire when the block links to an audit log', () => {
@@ -346,6 +364,30 @@ test('SEC-3 does not fire when the block links to an audit log', () => {
 // @doppel:req R40.8 -- SEC-3 is skipped without privileged operations
 test('SEC-3 is skipped when block.privileged is missing', () => {
   assert.deepEqual(runOne('SEC-3', { blocks: [blk('a')] }).skipped, [{ rule: 'SEC-3', missing: ['block.privileged'] }]);
+});
+
+// ------------------------------------------------------------ stages
+
+// @doppel:req R43 -- a phase maps to a stage; a risk takes the severity of its stage, a later stage's risk is marked later
+test('stages: severity per stage, later risks, and rules with nothing to ask are not run', async () => {
+  const { stageOf, stageFor } = await import('../src/rule-engine.js');
+  assert.deepEqual(['implementation', 'design', 'test', 'review', 'deliver', 'unknown'].map(stageOf), ['build', 'build', 'verify', 'verify', 'release', 'build']);
+  assert.deepEqual(stageFor({ build: 'low', verify: 'high' }, 'build'), { stage: 'build', later: false });
+  assert.deepEqual(stageFor({ verify: 'high' }, 'build'), { stage: 'verify', later: true });
+  assert.equal(stageFor({ build: 'low', verify: 'high' }, 'release'), null);
+  const m = { blocks: [blk('a', { tests: [] })] };
+  const build = runOne('VER-1', m, { impact: direct('a') }).risks[0];
+  assert.equal(build.severity, 'low');
+  assert.equal(build.stage, 'build');
+  assert.equal(runOne('VER-1', m, { impact: direct('a'), stage: 'verify' }).risks[0].severity, 'high');
+  // VER-1 asks nothing before release: it does not run then
+  assert.equal(runOne('VER-1', m, { impact: direct('a'), stage: 'release' }).risks.length, 0);
+  // a rule known only for a later stage shows as later and colours nothing
+  const later = runRules({ model: m, impact: direct('a'), rules: [{ ...ALL_RULES.find((r) => r.id === 'VER-1'), severity: 'high', phases: { verify: 'high' } }] });
+  assert.equal(later.risks[0].later, true);
+  assert.deepEqual(later.colours, {});
+  assert.match(validateRule({ ...ALL_RULES[0], phases: { soon: 'high' } }), /unknown stage/);
+  assert.match(validateRule({ ...ALL_RULES[0], phases: { build: 'urgent' } }), /phases.build/);
 });
 
 // ------------------------------------------------------------ custom packs

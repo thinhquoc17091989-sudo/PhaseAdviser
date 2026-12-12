@@ -238,4 +238,13 @@ test('sanitizeSvg keeps paint-order, so white label outlines do not cover the te
   assert.match(clean, /paint-order="stroke"/);
 });
 
+// @doppel:req R38,R50 -- constraints as Doppelgeist exports them (platform rules without applies) are valid
+test('validateModel accepts constraints without applies and rejects a bad applies', () => {
+  const base = { schemaVersion: 1, views: [], blocks: [], edges: [] };
+  assert.equal(validateModel({ ...base, constraints: [{ id: 'C1', text: 'Plain Node.js, no framework', source: 'architecture/platform.md' }] }), null);
+  assert.equal(validateModel({ ...base, constraints: [{ id: 'C1', text: 't', applies: ['a'] }] }), null);
+  assert.match(validateModel({ ...base, constraints: [{ id: 'C1', text: 't', applies: 'a' }] }), /applies/);
+  assert.match(validateModel({ ...base, constraints: [{ text: 't' }] }), /string id and text/);
+});
+
 // @doppel:end block=model-reader

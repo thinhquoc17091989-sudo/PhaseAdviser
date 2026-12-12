@@ -358,7 +358,9 @@ export function validateModel(model) {
 
   for (const [i, c] of (model.constraints ?? []).entries()) {
     const at = where('constraints', i);
-    if (!isObj(c) || !isNonEmpty(c.id) || !isStr(c.text) || !isStrArray(c.applies)) return `${at} must have string id and text and an applies array of strings`;
+    // Doppelgeist exports platform rules as { id, text, source }: applies is optional (a rule for the whole system)
+    if (!isObj(c) || !isNonEmpty(c.id) || !isStr(c.text)) return `${at} must have string id and text`;
+    if (c.applies !== undefined && !isStrArray(c.applies)) return `${at}.applies must be an array of strings`;
   }
   return null;
 }

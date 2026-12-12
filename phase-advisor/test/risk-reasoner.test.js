@@ -44,7 +44,7 @@ test('drops an LLM risk citing an unknown block, edge or fact source; keeps vali
   ]);
   const out = await reasonRisks(base, { llm });
   assert.equal(out[0], ruleRisks[0]);
-  assert.deepEqual(out.slice(1).map((r) => r.rule), ['good']);
+  assert.deepEqual(out.slice(1).map((r) => r.rule), ['AI-good']);
   assert.equal(llm.calls.length, 1);
 });
 
@@ -83,9 +83,34 @@ test('returns the rule risks when the LLM exceeds the timeout', async () => {
 // @doppel:req R45 -- an LLM risk id is <pack>:<rule>:<cited element ids, sorted>, independent of the order the LLM gives
 test('builds the LLM risk id from pack, rule and the sorted cited elements', async () => {
   const out = await reasonRisks(base, { llm: fakeLlm([llmRisk({ blocks: ['b', 'a'] })]) });
-  assert.equal(out[1].id, 'llm:extra:a,b');
+  assert.equal(out[1].id, 'llm:AI-extra:a,b');
   const again = await reasonRisks(base, { llm: fakeLlm([llmRisk({ blocks: ['a', 'b'] })]) });
   assert.equal(again[1].id, out[1].id);
+});
+
+// @doppel:req R41,R43 -- a catalogue rule keeps its pack and stage severity; anything else is an AI suggestion, never high
+test('a risk naming a catalogue rule is that rule; others are AI suggestions capped at medium', async () => {
+  const rules = [{ id: 'INT-1', pack: 'interfaces', title: 'Changed exchange', focus: 'f', severity: 'medium', phases: { build: 'medium', verify: 'medium', release: 'high' } }];
+  const llm = fakeLlm([
+    llmRisk({ rule: 'INT-1', severity: 'low', blocks: [], edges: [{ from: 'a', to: 'b' }] }),
+    llmRisk({ rule: 'cache stale', severity: 'high' }),
+  ]);
+  const out = await reasonRisks({ ...base, rules, stage: 'release' }, { llm });
+  const [known, other] = out.slice(1);
+  assert.equal(known.pack, 'interfaces');
+  assert.equal(known.rule, 'INT-1');
+  assert.equal(known.severity, 'high');
+  assert.equal(known.suggestion, undefined);
+  assert.equal(other.pack, 'llm');
+  assert.equal(other.rule, 'AI-cachestale');
+  assert.equal(other.severity, 'medium');
+  assert.equal(other.suggestion, true);
+  assert.equal(other.stage, 'release');
+  // the stage and the catalogue travel to the LLM
+  const sent = JSON.parse(llm.calls[0].messages[1].content);
+  assert.equal(sent.stage, 'release');
+  assert.deepEqual(sent.catalogue.map((c) => c.rule), ['INT-1']);
+  assert.match(llm.calls[0].messages[0].content, /already reviewed/);
 });
 
 // @doppel:end block=risk-reasoner
