@@ -232,4 +232,10 @@ test('sanitizeSvg returns an empty string without an svg root', () => {
   assert.equal(sanitizeSvg(undefined), '');
 });
 
+// @doppel:req R38 -- label halos stay below the text: paint-order is kept
+test('sanitizeSvg keeps paint-order, so white label outlines do not cover the text', () => {
+  const clean = sanitizeSvg('<svg><text fill="#4a4f5c" stroke="#ffffff" stroke-width="3" paint-order="stroke">unlock</text></svg>');
+  assert.match(clean, /paint-order="stroke"/);
+});
+
 // @doppel:end block=model-reader

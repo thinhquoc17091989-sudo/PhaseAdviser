@@ -81,11 +81,21 @@ function exchangeDetail(pairs, name) {
   }).join(' · ');
 }
 
-/** Requirement ids a risk cites: model facts whose element looks like a requirement id. */
-const reqIdsOf = (risks) => uniq(risks.flatMap((r) => arr(r.facts))
+/**
+ * Requirement ids a risk cites: model facts whose element is a requirement of the model. Teams use their own
+ * id schemes (R4, REQ-0042, SRS-4.2.1), so an id is known by the model, not by its shape.
+ */
+const reqIdsOf = (risks, reqText) => uniq(risks.flatMap((r) => arr(r.facts))
   .map((f) => f?.source?.element)
-  .filter((e) => typeof e === 'string' && /^[A-Z]+-?\d+[a-z]?$/.test(e)))
+  .filter((e) => typeof e === 'string' && reqText(e) !== null))
   .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+
+/** A requirement in words: its text, quoted and shortened; the id only when the model gives no text. */
+const reqWords = (id, reqText, n = 60) => (reqText(id) ? `"${short(reqText(id), n)}"` : id);
+/** The detail line: the words of one requirement, or of each of several. */
+const reqsDetail = (ids, reqText) => (ids.length === 1
+  ? (reqText(ids[0]) ? short(reqText(ids[0]), 140) : ids[0])
+  : ids.map((id) => reqWords(id, reqText, 50)).join(' · '));
 
 const mainBlocks = (risks) => uniq(risks.map((r) => arr(r.blocks)[0]).filter(Boolean));
 
@@ -117,11 +127,13 @@ const SENTENCES = {
     detail: uniq(risks.flatMap((r) => arr(r.facts).map((f) => f.text))).slice(0, 3).join(' · '),
   }),
   'IMP-3': (risks, { name, reqText }) => {
-    const ids = reqIdsOf(risks);
+    const ids = reqIdsOf(risks, reqText);
     const owners = mainBlocks(risks).map(name);
     return {
-      title: `Change to ${list(owners)} could break ${list(ids)}: not in the CR, retest ${ids.length === 1 ? 'it' : 'them'}`,
-      detail: ids.map((id) => (reqText(id) ? `${id} ${short(reqText(id))}` : id)).join(' · '),
+      title: ids.length === 1
+        ? `Change to ${list(owners)} could break ${reqWords(ids[0], reqText)}: not in the CR, retest it`
+        : `Change to ${list(owners)} could break ${ids.length} requirements the CR does not mention: retest them`,
+      detail: reqsDetail(ids, reqText),
     };
   },
   'INT-1': (risks, { name }) => {
@@ -150,11 +162,11 @@ const SENTENCES = {
     detail: 'No test is listed for it in the architecture',
   }),
   'VER-2': (risks, { name, reqText }) => {
-    const ids = reqIdsOf(risks);
+    const ids = reqIdsOf(risks, reqText);
     const owners = mainBlocks(risks).map(name);
     return {
-      title: `${list(ids)} could break unnoticed: no test on ${list(owners)}`,
-      detail: ids.map((id) => (reqText(id) ? `${id} ${short(reqText(id))}` : id)).join(' · '),
+      title: `${ids.length === 1 ? reqWords(ids[0], reqText) : plural(ids.length, 'requirement')} could break unnoticed: no test on ${list(owners)}`,
+      detail: reqsDetail(ids, reqText),
     };
   },
   'SEC-1': (risks, { name, blocks }) => {
@@ -249,17 +261,20 @@ const DETAILS = {
     };
   },
   'IMP-3': (risks, { name, reqText }) => {
-    const ids = reqIdsOf(risks);
+    const ids = reqIdsOf(risks, reqText);
     return {
-      checks: ids.map((id) => `Retest ${id}${reqText(id) ? `: ${short(reqText(id), 60)}` : ''}`),
+      checks: ids.map((id) => `Retest: ${reqText(id) ? short(reqText(id), 90) : id}`),
       evidence: reqTable(ids, risks, reqText, { mentioned: false }),
     };
   },
   'VER-2': (risks, { name, reqText }) => {
-    const ids = reqIdsOf(risks);
+    const ids = reqIdsOf(risks, reqText);
     const owners = list(mainBlocks(risks).map(name));
     return {
-      checks: [...ids.map((id) => `Name the test that fails if ${id} breaks in ${owners}`), `List the tests of ${owners} in the architecture`],
+      checks: [
+        ...ids.map((id) => `A test in ${owners} fails if this breaks: ${reqText(id) ? short(reqText(id), 90) : id}`),
+        `List the tests of ${owners} in the architecture`,
+      ],
       evidence: reqTable(ids, risks, reqText, { mentioned: true }),
     };
   },

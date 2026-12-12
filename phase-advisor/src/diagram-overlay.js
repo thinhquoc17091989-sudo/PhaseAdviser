@@ -13,8 +13,9 @@
 
 // Atlassian design tokens, light mode hex values.
 export const TOKENS = Object.freeze({
-  high: { fill: '#FFECEB', stroke: '#C9372C' },   // color.background.danger, color.border.danger
-  medium: { fill: '#FFF7D6', stroke: '#B38600' }, // color.background.warning, color.border.warning
+  // High must read stronger than medium: a deeper red fill (red.subtler) and the danger border, drawn thickest.
+  high: { fill: '#FFD5D2', stroke: '#C9372C', width: 4 },   // color.background.accent.red.subtler, color.border.danger
+  medium: { fill: '#FFF7D6', stroke: '#B38600', width: 2.5 }, // color.background.warning, color.border.warning
 });
 
 const RANK = { low: 1, medium: 2, high: 3 };
@@ -49,12 +50,15 @@ export function overlayDiagram({ svg, risks = [], handled = [] } = {}) {
     (all, head, id, tail, ws, rect) => {
       const idPlain = id.replace(/&quot;/g, '"').replace(/&amp;/g, '&');
       let box = rect;
+      let group = `${head}${id}${tail}`;
       // @doppel:req R42 -- high is red, medium is amber, low and none stay unchanged
       const tone = TOKENS[severity.get(idPlain)];
       if (tone) {
-        box = setAttr(setAttr(box, 'fill', tone.fill), 'stroke', tone.stroke);
+        box = setAttr(setAttr(setAttr(box, 'fill', tone.fill), 'stroke', tone.stroke), 'stroke-width', tone.width);
+        // the frame styles by severity, so a block named by the CR never looks stronger than a high one
+        group = setAttr(group, 'data-severity', severity.get(idPlain));
       }
-      return `${head}${id}${tail}${ws}${box}`;
+      return `${group}${ws}${box}`;
     });
 
   return `data:image/svg+xml;base64,${Buffer.from(out, 'utf8').toString('base64')}`;

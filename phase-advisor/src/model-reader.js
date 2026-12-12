@@ -117,7 +117,12 @@ const SVG_ATTRIBUTES = new Set([
   'stop-opacity', 'gradientunits', 'gradienttransform', 'markerwidth', 'markerheight', 'markerunits', 'refx', 'refy',
   'orient', 'clippathunits', 'maskunits', 'maskcontentunits', 'fx', 'fy', 'xmlns', 'xmlns:xlink', 'version',
   'xml:space', 'role', 'href', 'xlink:href',
+  // presentation only: label halos (paint-order) and text and line rendering
+  'paint-order', 'vector-effect', 'shape-rendering', 'text-rendering', 'word-spacing', 'baseline-shift',
+  'textlength', 'lengthadjust',
 ]);
+// Bumped when the sanitizer keeps more: cached SVGs of an older sanitizer are read again.
+export const SANITIZER_VERSION = 2;
 const LOCAL_REF = /^#[A-Za-z_][\w:.-]*$/;
 
 const decodeAttr = (s) => s
@@ -499,12 +504,12 @@ export function createModelReader({ client, cache } = {}) {
     const wanted = version ?? child.version?.number ?? null;
     if (wanted != null) {
       const hit = await cached(pageId, wanted);
-      if (hit) return hit;
+      if (hit?.sanitizer === SANITIZER_VERSION) return hit;
     }
     const { storage, version: got } = await readBody('read view page', pageId, version);
     const svg = sanitizeSvg(extractSvg(storage));
     if (!svg) throw new ModelReaderError('read view svg', null, 'no SVG code block on the view page');
-    const result = { pageId, version: got, title: child.title, svg };
+    const result = { pageId, version: got, title: child.title, svg, sanitizer: SANITIZER_VERSION };
     await remember(pageId, got, result);
     return result;
   }

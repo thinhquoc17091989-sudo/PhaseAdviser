@@ -38,6 +38,19 @@ test('medium severity block is amber and the highest severity wins', () => {
   assert.match(boxOf(out, 'http-api'), new RegExp(`fill="${TOKENS.high.fill}"`));
 });
 
+// @doppel:req R42 -- high reads stronger than medium: a deeper fill, a thicker border and the severity for the frame
+test('a high block is drawn stronger than a medium one and carries its severity', () => {
+  const out = decode(overlayDiagram({ svg: SVG, risks: [risk('r1', 'high', ['riding']), risk('r2', 'medium', ['http-api'])] }));
+  assert.ok(TOKENS.high.width > TOKENS.medium.width);
+  assert.match(boxOf(out, 'riding'), new RegExp(`stroke-width="${TOKENS.high.width}"`));
+  assert.match(boxOf(out, 'http-api'), new RegExp(`stroke-width="${TOKENS.medium.width}"`));
+  assert.match(out, /<g data-block="riding"[^>]*data-severity="high"/);
+  assert.match(out, /<g data-block="http-api"[^>]*data-severity="medium"/);
+  assert.doesNotMatch(out, /<g data-block="maintenance"[^>]*data-severity/);
+  // a deeper red than the pale danger background
+  assert.notEqual(TOKENS.high.fill, '#FFECEB');
+});
+
 // @doppel:req R42 -- a handled risk is not open and leaves its block unchanged; low risks leave it unchanged too
 test('handled and low risks leave the block unchanged', () => {
   const risks = [risk('r1', 'high', ['http-api']), risk('r2', 'low', ['maintenance'])];

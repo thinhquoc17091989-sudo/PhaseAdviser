@@ -36,8 +36,11 @@ test('BIKE-1 risks merge into one row per rule with concrete sentences', () => {
   assert.equal(by('SEC-1').title, 'HTTP API is reached over plain HTTP from Dock terminals, Status page and Technician page: keep new data such as logins protected');
   assert.equal(by('SEC-1').detail, 'Public: Dock terminals, Status page, Technician page · Internal: HTTP API');
   assert.equal(by('SEC-1').riskIds.length, 3);
-  assert.equal(by('VER-2').title, 'R4 and R11 could break unnoticed: no test on Riding');
-  assert.equal(by('IMP-3').title, 'Change to HTTP API could break R3, R7 and R9: not in the CR, retest them');
+  assert.equal(by('VER-2').title, '2 requirements could break unnoticed: no test on Riding');
+  assert.match(by('VER-2').detail, /^"A member returns a bike at any dock/);
+  assert.equal(by('IMP-3').title, 'Change to HTTP API could break 3 requirements the CR does not mention: retest them');
+  // the requirements are named by what they say, not by the team's ids
+  for (const r of rows) assert.doesNotMatch(r.title, /Rd+/);
   assert.equal(by('INT-1').title, 'HTTP API must be updated and tested together with Maintenance and Technician page');
   assert.equal(by('INT-1').detail, 'Maintenance: "report broken, list, mark fixed" / "open repair items" · Technician page: "repair list JSON" / "list request, mark fixed"');
   assert.equal(by('INT-1').chip, 'HTTP API');
@@ -68,7 +71,8 @@ test('rows carry why, per-item checks, an evidence table and the architecture pa
   assert.ok(!sec2.checks.some((c) => /^(Maintenance|Technician page) /.test(c)));
   assert.equal(sec2.evidence.rows.filter((r) => r[2] !== 'no').length, 2);
   // IMP-3 lists one retest per requirement
-  assert.deepEqual(by('IMP-3').checks.map((c) => c.split(':')[0]), ['Retest R3', 'Retest R7', 'Retest R9']);
+  assert.deepEqual(by('IMP-3').checks.map((c) => c.split(' ').slice(0, 3).join(' ')), ['Retest: A member', 'Retest: Operators see', 'Retest: Plain Node.js']);
+  assert.deepEqual(by('IMP-3').evidence.rows.map((r) => r[0]), ['R3', 'R7', 'R9']);
   for (const r of rows) for (const c of r.checks) assert.doesNotMatch(c, /\blinks?\b|\bedges?\b|\bblocks?\b|inbound/);
 });
 
@@ -133,6 +137,21 @@ test('notRunLines names the rule and what the architecture lacks', () => {
     '"Data read by more than one consumer" needs edge.consumers or edge.data in the architecture.',
   ]);
   assert.deepEqual(notRunLines([{ rule: 'X-9', missing: [] }]), ['"X-9" did not run.']);
+});
+
+// @doppel:req R43 -- requirement ids are the team's own: any scheme the model uses is recognised, and titles quote the words
+test('requirements of any id scheme are named by their text', () => {
+  const m = { blocks: [{ id: 'brake', name: 'Brake ECU', requirements: [{ id: 'SRS-4.2.1', text: 'The brake releases within 50 ms.' }] }] };
+  const fact = { text: 'Brake ECU serves SRS-4.2.1', source: { kind: 'model', element: 'SRS-4.2.1', pageId: 'p' } };
+  const risks = [
+    { id: 'a', rule: 'IMP-3', pack: 'impact', severity: 'medium', blocks: ['brake'], edges: [], facts: [fact], status: 'open' },
+    { id: 'b', rule: 'VER-2', pack: 'verification', severity: 'high', blocks: ['brake'], edges: [], facts: [fact, { text: 'Brake ECU has no tests', source: { kind: 'model', element: 'brake' } }], status: 'open' },
+  ];
+  const rows = buildRows(risks, { model: m });
+  const by = (rule) => rows.find((r) => r.rule === rule);
+  assert.equal(by('IMP-3').title, 'Change to Brake ECU could break "The brake releases within 50 ms.": not in the CR, retest it');
+  assert.equal(by('VER-2').title, '"The brake releases within 50 ms." could break unnoticed: no test on Brake ECU');
+  assert.deepEqual(by('IMP-3').evidence.rows.map((r) => r[0]), ['SRS-4.2.1']);
 });
 
 // @doppel:end block=issue-panel
