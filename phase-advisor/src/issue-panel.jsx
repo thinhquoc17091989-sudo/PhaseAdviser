@@ -1,13 +1,20 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ForgeReconciler, {
-  Button, Checkbox, Heading, Image, Inline, Link, Lozenge, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle,
-  ModalTransition, SectionMessage, Stack, Text, TextArea,
+  Box, Button, Checkbox, Frame, Heading, Inline, Link, Lozenge, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle,
+  ModalTransition, Pressable, SectionMessage, Stack, Text, TextArea, xcss,
 } from '@forge/react';
-import { invoke } from '@forge/bridge';
+import { events, invoke } from '@forge/bridge';
+import { EVENTS, nextFilter, rowsOfBlock } from './diagram-focus.js';
 
 // @doppel:begin block=issue-panel req=R35,R43,R44,R45,R53 design=codegeist-phase-advisor/evidence/analysis
 
-const SEVERITY_APPEARANCE = { high: 'removed', medium: 'inprogress', low: 'default' };
+const SEVERITY_APPEARANCE = { high: 'removed', medium: 'moved', low: 'default' };
+const SEVERITY_BAR = { high: 'color.background.danger.bold', medium: 'color.background.warning.bold', low: 'color.background.accent.gray.subtler' };
+const SEVERITIES = ['high', 'medium', 'low'];
+export const DIAGRAM_FRAME = 'diagram-frame';
+
+const rowStyle = xcss({ borderRadius: 'border.radius', width: '100%' });
+const barStyle = xcss({ width: '4px', minHeight: '36px', borderRadius: 'border.radius' });
 // No public URL of the repository is known, so the document is named by its path in the repository, not linked.
 const EXCHANGE_FORMAT_DOC = 'docs/architecture-format.md';
 
@@ -27,68 +34,110 @@ export function sourceLink(source) {
   return { href: null, label: source?.element ?? source?.field ?? 'unknown source' };
 }
 
-// @doppel:req R43 -- the modal of one risk: facts with source links, checks, files and tests, and Mark handled with a note
-export function RiskModal({ risk, note, onNote, onMark, onClose, busy = false, error = null }) {
-  const files = list(risk.files);
-  const tests = list(risk.tests);
+const dateOf = (at) => {
+  const d = new Date(at);
+  return Number.isNaN(d.getTime()) ? String(at) : d.toISOString().slice(0, 10);
+};
+
+// @doppel:req R43 -- the details of one row: facts with source links, what to check, files and tests, and Mark handled with a note
+export function RowModal({ row, note, onNote, onMark, onClose, busy = false, error = null }) {
+  const files = list(row.files);
+  const tests = list(row.tests);
+  const open = row.state === 'open';
   return (
     <ModalTransition>
       <Modal onClose={onClose}>
-        <ModalHeader><ModalTitle>{risk.title ?? risk.rule ?? risk.id}</ModalTitle></ModalHeader>
+        <ModalHeader><ModalTitle>{row.title}</ModalTitle></ModalHeader>
         <ModalBody>
           <Stack space="space.150">
-            <Text>{risk.focus}</Text>
+            <Inline space="space.100" alignBlock="center" shouldWrap>
+              <Lozenge appearance={SEVERITY_APPEARANCE[row.severity] ?? 'default'}>{row.severity ?? 'risk'}</Lozenge>
+              <Text size="small" color="color.text.subtle">{[row.pack, row.rule, row.chip].filter(Boolean).join(' · ')}</Text>
+            </Inline>
+            {row.detail ? <Text>{row.detail}</Text> : null}
             <Heading size="small">Facts</Heading>
-            {list(risk.facts).map((f, i) => {
+            {list(row.facts).map((f, i) => {
               const s = sourceLink(f.source);
               return (
-                <Inline key={i} space="space.100" alignBlock="center">
+                <Inline key={i} space="space.100" alignBlock="center" shouldWrap>
                   <Text>{f.text}</Text>
-                  {s.href ? <Link href={s.href} openNewTab>{s.label}</Link> : <Text>({s.label})</Text>}
+                  {s.href ? <Link href={s.href} openNewTab>{s.label}</Link> : <Text size="small" color="color.text.subtle">({s.label})</Text>}
                 </Inline>
               );
             })}
-            <Heading size="small">Checks</Heading>
-            {list(risk.checks).length ? list(risk.checks).map((c, i) => <Text key={i}>{`- ${c}`}</Text>) : <Text>No checks listed.</Text>}
+            <Heading size="small">What to check</Heading>
+            {list(row.checks).length ? list(row.checks).map((c, i) => <Text key={i}>{`- ${c}`}</Text>) : <Text>No checks listed.</Text>}
             <Heading size="small">Files</Heading>
             {files.length ? files.map((f) => <Text key={f}>{f}</Text>) : <Text>No files mapped.</Text>}
             <Heading size="small">Tests</Heading>
             {tests.length ? tests.map((t) => <Text key={t}>{t}</Text>) : <Text>No tests mapped.</Text>}
-            {risk.status === 'handled' ? (
-              <SectionMessage appearance="confirmation" title="Handled">
-                <Text>{`Marked handled${risk.handled?.by ? ` by ${risk.handled.by}` : ''}${risk.handled?.at ? ` on ${new Date(risk.handled.at).toISOString()}` : ''}.${risk.handled?.note ? ` Note: ${risk.handled.note}` : ''}`}</Text>
+            {row.state === 'closed' ? (
+              <SectionMessage appearance="information" title="No longer applies">
+                <Text>The current architecture no longer gives this risk.</Text>
               </SectionMessage>
-            ) : (
-              <TextArea label="Note" placeholder="What was checked?" value={note} onChange={(e) => onNote(e.target?.value ?? String(e ?? ''))} />
-            )}
+            ) : null}
+            {row.state === 'handled' ? (
+              <SectionMessage appearance="success" title="Handled">
+                <Text>{`Marked handled${row.handled?.by ? ` by ${row.handled.by}` : ''}${row.handled?.at ? ` on ${dateOf(row.handled.at)}` : ''}.${row.handled?.note ? ` Note: ${row.handled.note}` : ''}`}</Text>
+              </SectionMessage>
+            ) : null}
+            {open ? <TextArea label="Note" placeholder="What was checked?" value={note} onChange={(e) => onNote(e.target?.value ?? String(e ?? ''))} /> : null}
             {error ? <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage> : null}
           </Stack>
         </ModalBody>
         <ModalFooter>
           <Button appearance="subtle" onClick={onClose}>Close</Button>
-          {risk.status === 'handled' ? null : (
-            <Button appearance="primary" isDisabled={busy} onClick={() => onMark(risk)}>Mark handled</Button>
-          )}
+          {open ? <Button appearance="primary" isDisabled={busy} onClick={() => onMark(row)}>Mark handled</Button> : null}
         </ModalFooter>
       </Modal>
     </ModalTransition>
   );
 }
 
-// @doppel:req R43 -- one risk row: pack, tags, severity, status and focus, with a Details button
-export function RiskRow({ risk, onOpen }) {
+// @doppel:req R43 -- one row: a severity bar, the concrete sentence, what it is about, and the block; the whole row opens the details
+export function RiskRow({ row, selected = false, onOpen }) {
   return (
-    <Stack space="space.050">
-      <Inline space="space.100" alignBlock="center">
-        <Lozenge appearance={SEVERITY_APPEARANCE[risk.severity] ?? 'default'}>{risk.severity ?? 'risk'}</Lozenge>
-        <Lozenge>{risk.pack}</Lozenge>
-        {list(risk.tags).map((t) => <Lozenge key={t} appearance="new">{t}</Lozenge>)}
-        <Lozenge appearance={risk.status === 'handled' ? 'success' : 'default'}>{risk.status ?? 'open'}</Lozenge>
-        {risk.mark ? <Lozenge appearance={MARK_APPEARANCE[risk.mark] ?? 'default'}>{risk.mark}</Lozenge> : null}
+    <Pressable
+      onClick={() => onOpen(row.id)}
+      padding="space.075"
+      backgroundColor={selected ? 'color.background.selected' : 'color.background.neutral.subtle'}
+      xcss={rowStyle}
+    >
+      <Inline space="space.100" alignBlock="start" spread="space-between">
+        <Inline space="space.100" alignBlock="stretch">
+          <Box backgroundColor={SEVERITY_BAR[row.severity] ?? SEVERITY_BAR.low} xcss={barStyle} />
+          <Stack space="space.025">
+            <Text weight="medium" as={row.state === 'open' ? undefined : 'strike'}>{row.title}</Text>
+            {row.detail ? <Text size="small" color="color.text.subtle">{row.detail}</Text> : null}
+          </Stack>
+        </Inline>
+        <Inline space="space.050" alignBlock="center">
+          {row.mark ? <Lozenge appearance={MARK_APPEARANCE[row.mark] ?? 'default'}>{row.mark}</Lozenge> : null}
+          {row.state === 'handled' ? <Lozenge appearance="success">handled</Lozenge> : null}
+          {row.chip ? <Lozenge>{row.chip}</Lozenge> : null}
+        </Inline>
       </Inline>
-      <Text>{risk.focus}</Text>
-      <Inline><Button onClick={() => onOpen(risk.id)}>Details</Button></Inline>
-    </Stack>
+    </Pressable>
+  );
+}
+
+const joinNames = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+// @doppel:req R43 -- one line on top: what the change touches and the open rows per severity
+export function SummaryLine({ panel }) {
+  const s = panel?.summary;
+  if (!s || list(s.touches).length === 0) return <Text>{panel?.headline ?? ''}</Text>;
+  return (
+    <Inline space="space.100" alignBlock="center" spread="space-between" shouldWrap>
+      <Text weight="semibold">
+        {`Touches ${joinNames(list(s.touches))}${s.neighbours ? ` · ${s.neighbours} neighbour${s.neighbours === 1 ? '' : 's'}` : ''}`}
+      </Text>
+      <Inline space="space.050">
+        {SEVERITIES.map((sev) => (
+          <Lozenge key={sev} appearance={s.open?.[sev] ? SEVERITY_APPEARANCE[sev] : 'default'}>{`${s.open?.[sev] ?? 0} ${sev}`}</Lozenge>
+        ))}
+      </Inline>
+    </Inline>
   );
 }
 
@@ -113,20 +162,26 @@ export function statusMessage(panel) {
 }
 
 // @doppel:req R45 -- the update notice, or the frozen line "analysed against v<n>, commit <short>" with the page history and commit links
+// The page history and commit links sit on the approval line (ApprovalLine).
 export function HistoryBlock({ history }) {
-  if (!history) return null;
-  const links = (
-    <Inline space="space.100">
-      {history.historyUrl ? <Link href={history.historyUrl} openNewTab>Page history</Link> : null}
-      {history.commitUrl ? <Link href={history.commitUrl} openNewTab>Commit</Link> : null}
-    </Inline>
-  );
+  if (!history || (!history.notice && !history.line)) return null;
   return (
     <Stack space="space.050">
       {history.notice ? <SectionMessage appearance="information"><Text>{history.notice}</Text></SectionMessage> : null}
-      {history.line ? <Text>{history.line}</Text> : null}
-      {history.line || history.notice ? links : null}
+      {history.line ? <Text size="small" color="color.text.subtle">{history.line}</Text> : null}
     </Stack>
+  );
+}
+
+// @doppel:req R43,R45 -- "Architecture approved 3 Dec 2026 by … · commit 022b69b", with the page history and commit links
+export function ApprovalLine({ panel }) {
+  const h = panel?.history ?? {};
+  return (
+    <Inline space="space.100" alignBlock="center" shouldWrap>
+      <Text size="small" color="color.text.subtle">{panel?.freshness ?? ''}</Text>
+      {h.historyUrl ? <Link href={h.historyUrl} openNewTab>Page history</Link> : null}
+      {h.commitUrl ? <Link href={h.commitUrl} openNewTab>Commit</Link> : null}
+    </Inline>
   );
 }
 export const CHANGE_KINDS = ['behaviour', 'data', 'interface', 'UI'];
@@ -172,10 +227,64 @@ export function InsufficientForm({ panel, form, busy = false, error = null, onTo
   );
 }
 
-/** The whole panel as a tree; all state comes in through props so the tree can be rendered without hooks. */
+/**
+ * The whole panel as a tree; all state comes in through props so the tree can be rendered without hooks.
+ *   openId      row whose details are open
+ *   selectedId  row the diagram focuses on (stays after the details close)
+ *   filter      block clicked in the diagram; only its rows are listed
+ */
+// Open rows under small HIGH / MEDIUM / LOW labels.
+function RowGroups({ rows, selectedId, onOpen }) {
+  return SEVERITIES.map((sev) => {
+    const rs = rows.filter((r) => r.severity === sev);
+    if (rs.length === 0) return null;
+    return (
+      <Stack key={sev} space="space.050">
+        <Text size="small" weight="bold" color="color.text.subtlest">{sev.toUpperCase()}</Text>
+        {rs.map((r) => <RiskRow key={r.id} row={r} selected={r.id === selectedId} onOpen={onOpen} />)}
+      </Stack>
+    );
+  });
+}
+
+function FilterLine({ filter, selectedId, blockName, openCount, onShowAll }) {
+  if (!filter && !selectedId) return null;
+  return (
+    <Inline space="space.100" alignBlock="center">
+      <Text size="small" color="color.text.subtle">
+        {filter ? `Risks on ${blockName} (${openCount} open)` : 'The diagram shows one risk.'}
+      </Text>
+      <Button appearance="subtle" spacing="compact" onClick={onShowAll}>Show all</Button>
+    </Inline>
+  );
+}
+
+// @doppel:req R43 -- full screen: the same Frame in a wide modal, with the open rows of the clicked block below it
+export function FullScreen({ panel, rows, filter, selectedId, blockName, onOpen, onShowAll, onExit }) {
+  return (
+    <ModalTransition>
+      <Modal onClose={onExit} width="95%" label="Architecture diagram">
+        <ModalHeader><ModalTitle>{`Architecture · ${panel?.view?.title ?? ''}`}</ModalTitle></ModalHeader>
+        <ModalBody>
+          <Stack space="space.150">
+            <Frame resource={DIAGRAM_FRAME} />
+            <FilterLine filter={filter} selectedId={selectedId} blockName={blockName} openCount={rows.length} onShowAll={onShowAll} />
+            {filter ? <RowGroups rows={rows} selectedId={selectedId} onOpen={onOpen} /> : (
+              <Text size="small" color="color.text.subtle">Click a block to list its open risks.</Text>
+            )}
+          </Stack>
+        </ModalBody>
+        <ModalFooter><Button appearance="subtle" onClick={onExit}>Close</Button></ModalFooter>
+      </Modal>
+    </ModalTransition>
+  );
+}
+
 export function PanelView({
-  panel, openId = null, note = '', busy = false, markError = null, form = null, formError = null,
-  onOpen = () => {}, onClose = () => {}, onNote = () => {}, onMark = () => {},
+  panel, openId = null, selectedId = null, filter = null, showDone = false, expanded = false,
+  note = '', busy = false, markError = null, form = null, formError = null,
+  onOpen = () => {}, onClose = () => {}, onNote = () => {}, onMark = () => {}, onShowAll = () => {}, onToggleDone = () => {},
+  onExpand = () => {},
   onToggleBlock, onToggleKind, onDescription, onSave,
 }) {
   if (panel?.status === 'insufficient') {
@@ -188,36 +297,76 @@ export function PanelView({
     );
   }
   const message = statusMessage(panel);
-  const risks = list(panel?.risks);
-  const open = risks.find((r) => r.id === openId) ?? null;
+  const ok = panel?.status === 'ok';
+  const rows = list(panel?.rows);
+  const open = rows.find((r) => r.id === openId) ?? null;
+  const shown = filter ? rowsOfBlock(rows, filter, { all: true }) : rows;
+  const openRows = shown.filter((r) => r.state === 'open');
+  const doneRows = shown.filter((r) => r.state !== 'open');
+  const blockName = filter ? (panel?.blockNames?.[filter] ?? filter) : null;
+  const notRun = list(panel?.notRun);
   return (
     <Stack space="space.150">
-      <Text>{panel?.headline ?? ''}</Text>
+      {ok ? <SummaryLine panel={panel} /> : null}
       {message}
-      {panel?.status === 'ok' && panel.view ? (
-        panel.view.image
-          ? <Image src={panel.view.image} alt={`Architecture view ${panel.view.title ?? ''}`} />
-          : <Text>{`The view "${panel.view.title ?? panel.view.id}" has no diagram image.`}</Text>
+      {ok && panel.view ? (
+        !panel.view.image ? <Text>{`The view "${panel.view.title ?? panel.view.id}" has no diagram image.`}</Text>
+          // One Frame per module: while the diagram is in full screen, the panel shows a line instead.
+          : expanded ? (
+            <Inline space="space.100" alignBlock="center">
+              <Text size="small" color="color.text.subtle">The diagram is open in full screen.</Text>
+              <Button appearance="subtle" spacing="compact" onClick={() => onExpand(false)}>Close full screen</Button>
+            </Inline>
+          ) : <Frame resource={DIAGRAM_FRAME} />
       ) : null}
-      {panel?.status === 'ok' ? <HistoryBlock history={panel.history} /> : null}
-      {panel?.status === 'ok' && panel.freshness ? <Text>{panel.freshness}</Text> : null}
+      {ok ? <ApprovalLine panel={panel} /> : null}
+      {ok ? <HistoryBlock history={panel.history} /> : null}
       {list(panel?.unknownLabels).map((l, i) => (
         <SectionMessage key={i} appearance="warning"><Text>{`Label ${typeof l === 'string' ? l : (l.label ?? l.block ?? JSON.stringify(l))}: block not in the published architecture.`}</Text></SectionMessage>
       ))}
-      {panel?.status === 'ok' && list(panel.impacted).length === 0 ? (
+      {ok && list(panel.impacted).length === 0 ? (
         <SectionMessage appearance="information"><Text>No block was matched. Add block:&lt;block id&gt; labels to the change request.</Text></SectionMessage>
       ) : null}
-      {list(panel?.skipped).length ? (
-        <SectionMessage appearance="information" title="Rules not run">
-          {list(panel.skipped).map((s, i) => (
-            <Text key={i}>{typeof s === 'string' ? s : `${s.rule ?? s.id ?? 'rule'}: ${s.reason ?? 'skipped'}`}</Text>
-          ))}
-        </SectionMessage>
+      <FilterLine filter={filter} selectedId={selectedId} blockName={blockName} openCount={openRows.length} onShowAll={onShowAll} />
+      <RowGroups rows={openRows} selectedId={selectedId} onOpen={onOpen} />
+      {ok && rows.length > 0 && openRows.length === 0 ? <Text>{filter ? 'No open risk on this block.' : 'No open risk.'}</Text> : null}
+      {doneRows.length ? (
+        <Stack space="space.050">
+          <Inline>
+            <Button appearance="subtle" spacing="compact" onClick={onToggleDone}>
+              {`${showDone ? 'Hide' : 'Show'} ${doneRows.length} handled or closed`}
+            </Button>
+          </Inline>
+          {showDone ? doneRows.map((r) => <RiskRow key={r.id} row={r} selected={r.id === selectedId} onOpen={onOpen} />) : null}
+        </Stack>
       ) : null}
-      {risks.map((r) => <RiskRow key={r.id} risk={r} onOpen={onOpen} />)}
-      {open ? <RiskModal risk={open} note={note} onNote={onNote} onMark={onMark} onClose={onClose} busy={busy} error={markError} /> : null}
+      {notRun.length ? (
+        <Text size="small" color="color.text.subtlest">
+          {`${notRun.length} check${notRun.length === 1 ? '' : 's'} not run: ${notRun.join(' ')}`}
+        </Text>
+      ) : null}
+      {ok && expanded && panel.view?.image ? (
+        <FullScreen
+          panel={panel} rows={openRows} filter={filter} selectedId={selectedId} blockName={blockName}
+          onOpen={onOpen} onShowAll={onShowAll} onExit={() => onExpand(false)}
+        />
+      ) : null}
+      {open ? <RowModal row={open} note={note} onNote={onNote} onMark={onMark} onClose={onClose} busy={busy} error={markError} /> : null}
     </Stack>
   );
+}
+
+/** What the diagram frame needs: the image, the direct blocks, the rows (ids, blocks, links, state) and the focus. */
+export function diagramPayload(panel, { selectedId = null, filter = null, expanded = false } = {}) {
+  return {
+    issueKey: panel?.issueKey ?? null,
+    image: panel?.view?.image ?? null,
+    direct: list(panel?.directBlocks),
+    rows: list(panel?.rows).map((r) => ({ id: r.id, state: r.state, severity: r.severity, blocks: r.blocks, edges: r.edges })),
+    selected: selectedId,
+    filter,
+    expanded,
+  };
 }
 
 // @doppel:req R43 -- load the panel through the resolver; Mark handled stores the note and reloads
@@ -243,11 +392,36 @@ export const IssuePanel = () => {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const mark = async (risk) => {
+  // @doppel:req R43 -- the diagram frame: clicks on a block filter the rows, a click outside the blocks shows all again
+  const [selectedId, setSelectedId] = useState(null);
+  const [filter, setFilter] = useState(null);
+  const [expanded, setExpanded] = useState(false);
+  const [showDone, setShowDone] = useState(false);
+  const latest = useRef(null);
+  latest.current = diagramPayload(state.panel, { selectedId, filter, expanded });
+  const sendDiagram = useCallback(() => {
+    if (latest.current?.image) events.emit(EVENTS.diagram, latest.current).catch(() => {});
+  }, []);
+  useEffect(() => {
+    const mine = (p) => !p?.issueKey || p.issueKey === latest.current?.issueKey;
+    const subs = [
+      events.on(EVENTS.ready, async () => sendDiagram()),
+      events.on(EVENTS.block, async (p) => {
+        if (!mine(p)) return;
+        setSelectedId(null);
+        setFilter((f) => nextFilter(f, p?.block ?? null));
+      }),
+      events.on(EVENTS.expand, async (p) => { if (mine(p)) setExpanded(p?.expanded === true); }),
+    ];
+    return () => subs.forEach((s) => s.then((x) => x.unsubscribe()).catch(() => {}));
+  }, [sendDiagram]);
+  useEffect(() => { sendDiagram(); }, [state.panel, selectedId, filter, expanded, sendDiagram]);
+
+  const mark = async (row) => {
     setBusy(true);
     setMarkError(null);
     try {
-      const r = await invoke('markHandled', { riskId: risk.id, note, evidence: null });
+      const r = await invoke('markHandled', { riskIds: list(row.openIds).length ? row.openIds : row.riskIds, note, evidence: null });
       if (!r?.ok) { setMarkError(r?.error ?? 'The mark could not be saved.'); return; }
       setOpenId(null);
       setNote('');
@@ -285,11 +459,18 @@ export const IssuePanel = () => {
     <PanelView
       panel={state.panel}
       openId={openId}
+      selectedId={selectedId}
+      filter={filter}
+      expanded={expanded}
+      showDone={showDone}
       note={note}
       busy={busy}
       markError={markError}
-      onOpen={(id) => { setOpenId(id); setNote(''); setMarkError(null); }}
+      onOpen={(id) => { setExpanded(false); setSelectedId(id); setOpenId(id); setNote(''); setMarkError(null); }}
       onClose={() => setOpenId(null)}
+      onShowAll={() => { setFilter(null); setSelectedId(null); }}
+      onToggleDone={() => setShowDone((v) => !v)}
+      onExpand={setExpanded}
       onNote={setNote}
       onMark={mark}
       form={form}

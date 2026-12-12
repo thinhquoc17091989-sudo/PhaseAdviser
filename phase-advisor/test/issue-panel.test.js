@@ -112,9 +112,11 @@ test('markHandled rejects an unknown risk, a missing user and an oversized note'
 async function loadPanelModule() {
   const stubs = {
     '@forge/react': `
-      ${['Button', 'Checkbox', 'Heading', 'Image', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'SectionMessage', 'Stack', 'Text', 'TextArea'].map((n) => `export const ${n} = '${n}';`).join('\n')}
+      ${['Box', 'Button', 'Checkbox', 'Frame', 'Heading', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Pressable', 'SectionMessage', 'Stack', 'Text', 'TextArea'].map((n) => `export const ${n} = '${n}';`).join('\n')}
+      export const xcss = (s) => s;
       export default { render() {} };`,
-    '@forge/bridge': 'export const invoke = async () => ({});',
+    '@forge/bridge': `export const invoke = async () => ({});
+      export const events = { on: async () => ({ unsubscribe() {} }), emit: async () => {} };`,
   };
   const result = await build({
     entryPoints: [new URL('../src/issue-panel.jsx', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')],
@@ -145,55 +147,119 @@ const walk = (nodes, fn) => nodes.forEach((n) => { fn(n); if (n.children) walk(n
 const textOf = (nodes) => { const out = []; walk(nodes, (n) => { if (n.type === '#text') out.push(n.text); }); return out.join(' | '); };
 const find = (nodes, type) => { const out = []; walk(nodes, (n) => { if (n.type === type) out.push(n); }); return out; };
 
-// @doppel:req R43 -- the panel shows the headline, the image, the freshness line, the risk list and one Details button per risk
-test('the BIKE-4 panel renders headline, image, freshness line, unknown label and a risk row with Details per risk', async () => {
-  const { PanelView } = await loadPanelModule();
+// @doppel:req R43 -- the panel shows the summary, the diagram frame, the approval line and one pressable row per open row, high first
+test('the BIKE-4 panel renders summary, diagram frame, approval line, unknown label and one row per open row', async () => {
+  const { PanelView, DIAGRAM_FRAME } = await loadPanelModule();
   const { resolvers } = setup();
   const { panel } = await resolvers.getPanel(req('BIKE-4'));
   // BIKE-4 has no unknown label of its own; add the one BIKE-2 reports to check the warning.
   const withUnknown = { ...panel, unknownLabels: ['terminal-auth'] };
   const tree = expand(PanelView({ panel: withUnknown }));
   const text = textOf(tree);
-  assert.ok(text.includes(panel.headline));
-  assert.equal(find(tree, 'Image')[0].props.src, panel.view.image);
+  assert.match(text, /^Touches /);
+  const frames = find(tree, 'Frame');
+  assert.equal(frames.length, 1);
+  assert.equal(frames[0].props.resource, DIAGRAM_FRAME);
   assert.ok(text.includes(panel.freshness));
   assert.match(text, /terminal-auth.*not in the published architecture/);
-  const details = find(tree, 'Button').filter((b) => textOf(b.children) === 'Details');
-  assert.equal(details.length, panel.risks.length);
-  for (const r of panel.risks) assert.ok(text.includes(r.focus));
+  const open = panel.rows.filter((r) => r.state === 'open');
+  assert.ok(open.length > 0 && open.length < panel.risks.length, 'rows merge the risks of one rule');
+  assert.equal(find(tree, 'Pressable').length, open.length);
+  for (const r of open) assert.ok(text.includes(r.title));
+  assert.ok(text.indexOf('HIGH') < text.indexOf('MEDIUM'));
   assert.equal(find(tree, 'Modal').length, 0);
 });
 
-// @doppel:req R43 -- the modal lists facts with source links, checks, files, tests and Mark handled with a note
-test('the modal of a risk shows facts with links, checks, files, tests, a note field and Mark handled', async () => {
+// @doppel:req R43 -- the details of a row list the facts of all its risks with source links, checks, files, tests and Mark handled with a note
+test('the details of a row show facts with links, checks, files, tests, a note field and Mark handled', async () => {
   const { PanelView } = await loadPanelModule();
   const { resolvers } = setup();
   const { panel } = await resolvers.getPanel(req('BIKE-4'));
-  const risk = panel.risks.find((r) => r.files.length > 0 && r.tests.length > 0 && r.facts.some((f) => f.source?.kind === 'model'));
-  assert.ok(risk, 'a risk with files, tests and a model fact exists');
-  const tree = expand(PanelView({ panel, openId: risk.id }));
+  const row = panel.rows.find((r) => r.files.length > 0 && r.tests.length > 0 && r.facts.some((f) => f.source?.kind === 'model'));
+  assert.ok(row, 'a row with files, tests and a model fact exists');
+  const tree = expand(PanelView({ panel, openId: row.id }));
   const modal = find(tree, 'Modal');
   assert.equal(modal.length, 1);
   const text = textOf(modal);
-  for (const f of risk.facts) assert.ok(text.includes(f.text));
-  for (const f of [...risk.files, ...risk.tests]) assert.ok(text.includes(f));
+  for (const id of row.riskIds) {
+    for (const f of panel.risks.find((r) => r.id === id).facts) assert.ok(text.includes(f.text));
+  }
+  for (const f of [...row.files, ...row.tests]) assert.ok(text.includes(f));
   assert.ok(find(modal, 'Link').some((l) => /viewpage\.action\?pageId=10/.test(l.props.href)));
   assert.equal(find(modal, 'TextArea').length, 1);
   assert.ok(find(modal, 'Button').some((b) => textOf(b.children) === 'Mark handled'));
 });
 
-// @doppel:req R43 -- a handled risk shows who and when instead of the note field and the Mark handled button
-test('a handled risk shows the mark and offers no Mark handled', async () => {
+// @doppel:req R43,R44 -- Mark handled on a row marks all its risks; the row moves to the handled list and shows who and when
+test('a handled row shows the mark, offers no Mark handled and sits in the handled list', async () => {
   const { PanelView } = await loadPanelModule();
   const { resolvers } = setup();
   const first = await resolvers.getPanel(req('BIKE-4'));
-  const id = first.panel.risks[0].id;
-  await resolvers.markHandled(req('BIKE-4', { payload: { riskId: id, note: 'done it' } }));
+  const row = first.panel.rows.find((r) => r.riskIds.length > 1);
+  const m = await resolvers.markHandled(req('BIKE-4', { payload: { riskIds: row.riskIds, note: 'done it' } }));
+  assert.equal(m.ok, true);
+  assert.deepEqual(m.riskIds, row.riskIds);
   const { panel } = await resolvers.getPanel(req('BIKE-4'));
-  const modal = find(expand(PanelView({ panel, openId: id })), 'Modal');
+  const done = panel.rows.find((r) => r.state === 'handled' && r.rule === row.rule);
+  assert.deepEqual(done.riskIds, row.riskIds);
+  assert.ok(!panel.rows.some((r) => r.state === 'open' && r.rule === row.rule));
+  const modal = find(expand(PanelView({ panel, openId: done.id })), 'Modal');
   assert.match(textOf(modal), /Marked handled by acc-1.*Note: done it/);
   assert.equal(find(modal, 'TextArea').length, 0);
   assert.ok(!find(modal, 'Button').some((b) => textOf(b.children) === 'Mark handled'));
+  const hidden = expand(PanelView({ panel }));
+  assert.ok(!textOf(hidden).includes(done.title));
+  assert.match(textOf(hidden), /Show 1 handled or closed/);
+  assert.ok(textOf(expand(PanelView({ panel, showDone: true }))).includes(done.title));
+});
+
+// @doppel:req R43 -- a block clicked in the diagram filters the rows to that block; Show all clears it
+test('a block filter lists only the rows of that block and offers Show all', async () => {
+  const { PanelView } = await loadPanelModule();
+  const { resolvers } = setup();
+  const { panel } = await resolvers.getPanel(req('BIKE-4'));
+  const block = 'dock-terminals';
+  const tree = expand(PanelView({ panel, filter: block }));
+  const text = textOf(tree);
+  const mine = panel.rows.filter((r) => r.state === 'open' && r.blocks.includes(block));
+  assert.ok(mine.length > 0);
+  assert.match(text, new RegExp(`Risks on ${panel.blockNames[block]} \\(${mine.length} open\\)`));
+  assert.equal(find(tree, 'Pressable').length, mine.length);
+  let cleared = false;
+  find(expand(PanelView({ panel, filter: block, onShowAll: () => { cleared = true; } })), 'Button')
+    .find((b) => textOf(b.children) === 'Show all').props.onClick();
+  assert.equal(cleared, true);
+});
+
+// @doppel:req R43 -- full screen moves the one Frame into a wide modal; the panel keeps a line to close it
+test('full screen shows the diagram frame in a wide modal and not in the panel', async () => {
+  const { PanelView, DIAGRAM_FRAME } = await loadPanelModule();
+  const { resolvers } = setup();
+  const { panel } = await resolvers.getPanel(req('BIKE-4'));
+  const tree = expand(PanelView({ panel, expanded: true, filter: 'http-api' }));
+  const frames = find(tree, 'Frame');
+  assert.equal(frames.length, 1, 'a module renders one Frame at a time');
+  const modal = find(tree, 'Modal');
+  assert.equal(modal.length, 1);
+  assert.equal(modal[0].props.width, '95%');
+  assert.equal(find(modal, 'Frame')[0].props.resource, DIAGRAM_FRAME);
+  assert.match(textOf(modal), /Risks on HTTP API/);
+  assert.match(textOf(tree), /The diagram is open in full screen/);
+});
+
+// @doppel:req R43 -- the frame gets the image, the direct blocks, the rows and the focus
+test('diagramPayload carries what the frame draws', async () => {
+  const { diagramPayload } = await loadPanelModule();
+  const { resolvers } = setup();
+  const { panel } = await resolvers.getPanel(req('BIKE-4'));
+  const p = diagramPayload(panel, { selectedId: panel.rows[0].id, filter: null, expanded: true });
+  assert.equal(p.issueKey, 'BIKE-4');
+  assert.equal(p.image, panel.view.image);
+  assert.deepEqual(p.direct, panel.directBlocks);
+  assert.equal(p.rows.length, panel.rows.length);
+  assert.deepEqual(Object.keys(p.rows[0]).sort(), ['blocks', 'edges', 'id', 'severity', 'state']);
+  assert.equal(p.selected, panel.rows[0].id);
+  assert.equal(p.expanded, true);
 });
 
 // @doppel:req R43,R38 -- messages for no pages and an invalid model; the format document is named by path, not linked
@@ -243,7 +309,7 @@ test('an insufficient panel renders the message, depth, missing, checklist with 
   const save = find(tree, 'Button').filter((b) => /Save/.test(textOf(b.children)));
   assert.equal(save.length, 1);
   assert.equal(save[0].props.isDisabled, false);
-  assert.equal(find(tree, 'Image').length, 0);
+  assert.equal(find(tree, 'Frame').length, 0);
   assert.equal(find(tree, 'Modal').length, 0);
 });
 

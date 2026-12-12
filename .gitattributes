@@ -1,0 +1,2 @@
+# Generated bundle: a test compares it byte for byte with a fresh build, so keep it exactly as esbuild writes it.
+phase-advisor/static/diagram/diagram.js -text

@@ -9,6 +9,7 @@ import { reasonRisks } from './risk-reasoner.js';
 import { createReviewState } from './review-state.js';
 import { createSettingsStore } from './settings.js';
 import { buildRecord, decideHistory, isFrozen } from './analysis-history.js';
+import { approvalLine, buildRows, notRunLines, summarise } from './panel-rows.js';
 
 // @doppel:begin block=context-actions req=R1,R2,R3,R4,R5,R6,R8,R13,R20,R35,R45,R47,R54 design=codegeist-phase-advisor/evidence
 
@@ -548,14 +549,14 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // @doppel:req R43,R47 -- the freshness line comes from the optional approval fields of the view, else of the model
 function freshnessLine(model, viewId) {
   const view = (model?.views ?? []).find((v) => v.id === viewId);
-  const approved = view?.approved ?? model?.approved ?? null;
-  const none = 'The published architecture does not say when it was approved.';
-  if (!approved || typeof approved !== 'object') return none;
-  const parts = [];
-  if (approved.at) parts.push(`on ${approved.at}`);
-  if (approved.by) parts.push(`by ${approved.by}`);
-  if (approved.commit) parts.push(`at commit ${approved.commit}`);
-  return parts.length ? `Architecture approved ${parts.join(' ')}.` : none;
+  return approvalLine(view?.approved ?? model?.approved ?? null) ?? 'The published architecture does not say when it was approved.';
+}
+
+let ruleTitleCache = null;
+// Titles of the built-in rules, for rows and "not run" lines of rules without their own sentence.
+function ruleTitles() {
+  if (!ruleTitleCache) ruleTitleCache = new Map([...loadCorePackRules(), ...loadSecurityPackRules()].map((r) => [r.id, r.title]));
+  return ruleTitleCache;
 }
 
 // @doppel:req R43,R47 -- one headline: open and handled risks and the blocks the change request touches
@@ -644,10 +645,20 @@ export async function buildPanel(analysis, deps = {}) {
     });
   }
 
+  // @doppel:req R43 -- the panel reads rows: the risks of one rule merged, with a concrete sentence, high first
+  const directIds = analysis.impacted.filter((i) => i.how === 'direct').map((i) => i.block);
+  const indirectIds = analysis.impacted.filter((i) => i.how === 'indirect').map((i) => i.block);
+  const rows = buildRows(risks, { model, direct: directIds, ruleTitles: ruleTitles() });
+
   return {
     status: 'ok',
     issueKey: analysis.issueKey,
     headline,
+    summary: summarise(rows, { model, direct: directIds, indirect: indirectIds }),
+    rows,
+    directBlocks: directIds,
+    blockNames: Object.fromEntries(names),
+    notRun: notRunLines(analysis.skipped, ruleTitles()),
     history: history
       ? { frozen, line: history.line, notice: history.notice, historyUrl: history.historyUrl, commitUrl: history.commitUrl }
       : { frozen: false, line: null, notice: null, historyUrl: null, commitUrl: null },

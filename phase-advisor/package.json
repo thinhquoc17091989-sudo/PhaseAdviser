@@ -8,7 +8,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test \"test/**/*.test.js\""
+    "test": "node --test \"test/**/*.test.js\"",
+    "build:frame": "esbuild src/frame/diagram-frame.js --bundle --format=iife --target=es2020 --minify --legal-comments=none --outfile=static/diagram/diagram.js"
   },
   "dependencies": {
     "@forge/api": "^7.0.2",

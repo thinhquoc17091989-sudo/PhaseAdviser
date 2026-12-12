@@ -1,0 +1,30 @@
+/* The clickable diagram of the issue panel. The block fills come from the overlay (red, amber). */
+html, body { margin: 0; padding: 0; background: transparent; }
+body { font: 14px/20px -apple-system, "Segoe UI", Roboto, sans-serif; color: #172B4D; }
+#diagram { border: 1px solid #DCDFE4; border-radius: 6px; padding: 4px; background: #FFFFFF; }
+#diagram.empty { color: #626F86; padding: 12px; }
+#diagram svg { display: block; width: 100%; height: auto; }
+#wrap { position: relative; }
+#expand {
+  position: absolute; top: 8px; right: 8px; z-index: 1;
+  width: 28px; height: 28px; padding: 0; border: 1px solid #DCDFE4; border-radius: 4px;
+  background: #FFFFFF; color: #44546F; font-size: 16px; line-height: 26px; cursor: pointer;
+}
+#expand:hover { background: #F1F2F4; color: #172B4D; }
+#expand:focus-visible { outline: 2px solid #388BFF; outline-offset: 1px; }
+
+svg g[data-block] { cursor: pointer; }
+svg g[data-block]:hover > rect:first-of-type { stroke-width: 3.5; }
+/* Blocks the change request names directly */
+svg g[data-block].direct > rect:first-of-type { stroke-width: 4; }
+
+/* Focus: a selected risk or a clicked block; everything else fades */
+svg.focus g[data-block]:not(.hit),
+svg.focus path[data-edge]:not(.hit),
+svg.focus text[data-edge]:not(.hit) { opacity: 0.18; }
+svg g[data-block].hit > rect:first-of-type { stroke-width: 4; }
+svg path[data-edge].hit { stroke: #0C66E4; stroke-width: 3; }
+
+@media (prefers-reduced-motion: no-preference) {
+  svg g[data-block], svg [data-edge] { transition: opacity 120ms ease; }
+}

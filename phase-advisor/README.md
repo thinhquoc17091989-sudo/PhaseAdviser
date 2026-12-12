@@ -48,7 +48,7 @@ Then restart the IDE from a new terminal. `setx` stores the token in plain text 
 1. Install Node (22.23.4+, 24.22.1+ or 26.12.1+), then the Forge CLI with `--allow-scripts` (table above). Install `twg` only if you will seed test data.
 2. `git clone https://github.com/thinhquoc17091989-sudo/PhaseAdviser`, then `cd phase-advisor` and `npm install`.
 3. `forge login` (or set `FORGE_EMAIL` / `FORGE_API_TOKEN`), then `forge whoami`. The account must be a collaborator on app `712862de-2337-4b1e-878a-81a722321116` (the `app.id` in `manifest.yml`) and a site admin where you install.
-4. `forge lint`, `npm test`, `forge deploy -e development`.
+4. `forge lint`, `npm test`, `forge deploy -e development`. The issue panel shows the diagram in a UI Kit Frame (`static/diagram`); its script `static/diagram/diagram.js` is a committed bundle of `src/frame/diagram-frame.js`. After changing the frame source, run `npm run build:frame` (a test fails until the bundle matches).
 5. Install. Pick the site first (see below):
    ```
    forge install -e development --site <site>.atlassian.net --product jira

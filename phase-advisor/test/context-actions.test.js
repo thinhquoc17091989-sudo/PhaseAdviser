@@ -158,7 +158,7 @@ test('getCrRisks returns the panel JSON for BIKE-2', async () => {
   assert.match(panel.headline, /open risk/);
   assert.equal(panel.view.id, 'bike-share');
   assert.match(panel.view.image, /^data:image\/svg\+xml;base64,/);
-  assert.match(panel.freshness, /Architecture approved on 2026-12-03/);
+  assert.match(panel.freshness, /Architecture approved 3 Dec 2026/);
   assert.ok(panel.impacted.every((i) => i.name && i.how && 'via' in i));
   assert.ok(panel.impacted.some((i) => i.block === 'dock-terminals' && i.how === 'direct'));
   assert.deepEqual(panel.unknownLabels.map((u) => u.id ?? u), ['terminal-auth']);

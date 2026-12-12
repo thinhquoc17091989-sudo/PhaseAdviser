@@ -234,6 +234,9 @@ resources:
     path: src/settings-page.jsx
   - key: issue-panel
     path: src/issue-panel.jsx
+  # The clickable diagram the issue panel shows in a UI Kit Frame (built by `npm run build:frame`)
+  - key: diagram-frame
+    path: static/diagram
   - key: change-flag
     path: src/change-flag.jsx
   - key: icons

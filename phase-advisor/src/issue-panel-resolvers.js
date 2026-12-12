@@ -62,22 +62,27 @@ export function createIssuePanelResolvers({
     },
 
     // @doppel:req R43,R44 -- store who marked the risk handled, when, the note and the evidence
+    // A panel row merges the risks of one rule, so `riskIds` marks them all with one note; `riskId` marks one.
     async markHandled(req) {
       const issueKey = issueKeyOf(req);
       if (!issueKey) return fail('No valid Jira issue in this context.');
       const by = req?.context?.accountId;
       if (typeof by !== 'string' || !by) return fail('The viewing user is unknown.');
-      const { riskId, note = '', evidence = null } = req?.payload ?? {};
-      if (typeof riskId !== 'string' || !riskId) return fail('A risk id is required.');
+      const { riskId, riskIds, note = '', evidence = null } = req?.payload ?? {};
+      const ids = Array.isArray(riskIds) ? riskIds : [riskId];
+      if (ids.length === 0 || ids.some((id) => typeof id !== 'string' || !id)) return fail('A risk id is required.');
       if (typeof note !== 'string' || note.length > MAX_NOTE) return fail(`The note must be text of up to ${MAX_NOTE} characters.`);
       if (evidence !== null && typeof evidence !== 'string' && (typeof evidence !== 'object' || Array.isArray(evidence))) {
         return fail('The evidence must be text or an object.');
       }
       try {
         const analysis = await reviewState.getAnalysis(issueKey);
-        if (!(analysis?.risks ?? []).some((r) => r.id === riskId)) return fail('This risk is not in the analysis of the change request.');
-        const mark = await reviewState.markHandled(issueKey, riskId, { by, at: now(), note: note.trim(), evidence });
-        return { ok: true, issueKey, riskId, mark };
+        const known = new Set((analysis?.risks ?? []).map((r) => r.id));
+        if (ids.some((id) => !known.has(id))) return fail('This risk is not in the analysis of the change request.');
+        const at = now();
+        let mark = null;
+        for (const id of new Set(ids)) mark = await reviewState.markHandled(issueKey, id, { by, at, note: note.trim(), evidence });
+        return { ok: true, issueKey, riskId: ids[0], riskIds: [...new Set(ids)], mark };
       } catch (e) {
         return fail(e?.message ?? 'The mark could not be saved.');
       }
