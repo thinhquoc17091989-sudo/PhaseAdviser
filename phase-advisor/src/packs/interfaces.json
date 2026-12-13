@@ -44,8 +44,8 @@
       "focus": "Several parts use an interface of {block}.",
       "why": "Usually one user of an interface is updated; the others break quietly.",
       "checks": [
-        "If the CR changes the interface, check that every part that uses it accepts the change.",
-        "Test those parts with the changed interface."
+        "If the interface changes, check that every part using it still works",
+        "Test those parts with the new interface"
       ]
     },
     {

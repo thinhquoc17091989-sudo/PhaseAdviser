@@ -453,7 +453,7 @@ const DETAILS = {
       return [name(o), pairs.map((p) => `${name(p.a === o ? p.b : p.a)}: ${quoted(p.messages)}`).join(' · ')];
     });
     return {
-      checks: others.map((o) => `${name(o)} still works with the change`),
+      checks: others.map((o) => `Check that ${name(o)} still works after the change`),
       evidence: rows.length ? { columns: ['Part', 'What it exchanges with the changed parts'], rows } : null,
     };
   },
@@ -469,8 +469,8 @@ const DETAILS = {
     const owners = list(mainBlocks(risks).map(name));
     return {
       checks: [
-        ...ids.map((id) => `A test in ${owners} fails if this breaks: ${reqText(id) ? short(reqText(id), 90) : id}`),
-        `List the tests of ${owners} in the architecture`,
+        ...ids.map((id) => `Add a test in ${owners} that catches a break in: ${reqText(id) ? short(reqText(id), 90) : id}`),
+        `Add the tests of ${owners} to the architecture`,
       ],
       evidence: reqTable(ids, risks, reqText, { mentioned: true }),
     };
@@ -486,12 +486,12 @@ const DETAILS = {
       return {
         checks: [
           ...named.slice(0, FEW_CALLS).flatMap((p) => [
-            `${name(p.a)} and ${name(p.b)} are both updated for ${p.messages.length ? quoted(p.messages) : 'the new interface'}`,
-            `A test runs ${name(p.a)} with ${name(p.b)}, not each on its own`,
+            `Update both ${name(p.a)} and ${name(p.b)} for ${p.messages.length ? quoted(p.messages) : 'the new interface'}`,
+            `Test ${name(p.a)} and ${name(p.b)} together`,
           ]),
           ...(rest.length ? [
-            `The CR says which of the ${named.length ? 'other ' : ''}${rest.length} interfaces change, if any (for example ${name(example.a)} with ${name(example.b)}${example.messages.length ? `: ${quoted(example.messages)}` : ''})`,
-            'Each interface that changes has a test that runs both sides together',
+            `Say in the CR which of the ${named.length ? 'other ' : ''}${rest.length} interfaces change (for example ${name(example.a)} and ${name(example.b)}${example.messages.length ? `: ${quoted(example.messages)}` : ''})`,
+            'Test both sides together for each interface that changes',
           ] : []),
         ],
         evidence: {
@@ -505,8 +505,8 @@ const DETAILS = {
     }
     return {
       checks: pairs.flatMap((p) => [
-        `${name(p.a)} and ${name(p.b)} are both updated for ${p.messages.length ? quoted(p.messages) : 'the new interface'}`,
-        `A test runs ${name(p.a)} with ${name(p.b)}, not each on its own`,
+        `Update both ${name(p.a)} and ${name(p.b)} for ${p.messages.length ? quoted(p.messages) : 'the new interface'}`,
+        `Test ${name(p.a)} and ${name(p.b)} together`,
       ]),
       evidence: {
         columns: ['Between', 'What they exchange', 'In the CR'],
@@ -523,8 +523,8 @@ const DETAILS = {
     const ext = uniq(risks.flatMap((r) => arr(r.blocks))).filter((b) => blocks.get(b)?.role === 'external');
     return {
       checks: [
-        ...ext.map((x) => `The ${name(x)} side of the interface is planned, with a date it goes live`),
-        ...ext.map((x) => `A test runs against the new version of ${name(x)} before release`),
+        ...ext.map((x) => `Plan the change on the ${name(x)} side and agree when it goes live`),
+        ...ext.map((x) => `Test against the new ${name(x)} before release`),
       ],
       evidence: { columns: ['Between', 'What they exchange'], rows: pairs.map((p) => [`${name(p.a)} and ${name(p.b)}`, quoted(p.messages)]) },
     };
@@ -536,9 +536,9 @@ const DETAILS = {
       checks: [
         ...uniq(edges.map((e) => `${e.from}->${e.to}`)).map((k) => {
           const [f, t] = k.split('->');
-          return `No login or personal data goes from ${name(f)} to ${name(t)} unencrypted`;
+          return `Make sure no login or personal data goes from ${name(f)} to ${name(t)} unencrypted`;
         }),
-        'This traffic can move to HTTPS',
+        'Check whether this traffic can move to HTTPS',
       ],
       evidence: {
         columns: ['From', 'To', 'Sends', 'Zones'],
@@ -560,8 +560,8 @@ const DETAILS = {
     const unmentioned = senders.filter((s) => mention(risks, [name(s)]) === 'no');
     return {
       checks: [
-        ...unmentioned.map((s) => `${name(s)} gets the same permission check for ${actions}`),
-        ...(unmentioned.length ? ['A test tries each of these ways in without permission'] : []),
+        ...unmentioned.map((s) => `Add the same permission check for ${actions} to ${name(s)}`),
+        ...(unmentioned.length ? ['Test each way in without permission; each one should be refused'] : []),
       ],
       evidence: { columns: ['Way in', 'Sends', 'In the CR'], rows },
     };

@@ -187,7 +187,7 @@ test('the BIKE-4 panel renders summary, diagram frame, approval line, unknown la
   assert.equal(riskRows(tree).length, open.length);
   for (const r of open) assert.ok(flatText(tree).includes(shown(r)), shown(r));
   // one tab per phase: design and code, now, selected; verify next to it
-  assert.deepEqual(tabLabels(tree).map((l) => l.replace(/ · \d+ coming$/, '')), ['Design & code · now', 'Verify', 'Timeline']);
+  assert.deepEqual(tabLabels(tree).map((l) => l.replace(/ \(\d+\)$/, '')), ['Design & code', 'Verify', 'Timeline']);
   assert.equal(find(tree, 'Tabs').find((t) => t.props.id === 'phase-tabs').props.selected, 0);
   const levels = riskRows(tree).map((p) => textOf(find(p.children, 'Lozenge')[0].children));
   assert.deepEqual(levels, [...levels].sort((x, y) => ['high', 'medium', 'low'].indexOf(x) - ['high', 'medium', 'low'].indexOf(y)));
@@ -538,13 +538,13 @@ test('the panel lists the rows for now in their tab, what verify will ask in the
   const tree = expand(PanelView({ panel: p, onTab: (t) => tabs.push(t) }));
   // the tab of now: the Jira status and the counts on top, the rule rows, then the AI suggestions
   const now = tabPanel(tree, 0);
-  assert.match(textOf(now), /^In Progress · \d+ open/);
+  assert.match(textOf(now), /^Now · In Progress · \d+ open/);
   assert.ok(textOf(now).includes('AI row') && textOf(now).includes('AI suggestion'));
   assert.ok(flatText(now).indexOf('AI row') > flatText(now).indexOf(shown(first)), 'suggestions come after the rule rows');
   assert.ok(!textOf(now).includes('Later row'));
   // the verify questions of the rows, and the row only verify asks, are in the Verify tab
   const coming = panel.rows.filter((r) => r.state === 'open' && r.next).length + 1;
-  assert.deepEqual(tabLabels(tree), ['Design & code · now', `Verify · ${coming} coming`, 'Timeline']);
+  assert.deepEqual(tabLabels(tree), ['Design & code', `Verify (${coming})`, 'Timeline']);
   const next = tabPanel(tree, 1);
   assert.ok(textOf(next).includes('Later row'));
   assert.ok(flatText(next).includes(plainText(first.next.titleMarks, { symbols: true, quotes: false })), 'the verify question of a row is shown');
@@ -606,7 +606,7 @@ test('in verify the design-and-code tab lists the questions and answers, and a c
   const p = { ...panel, stage: 'verify', rows };
   // design and code comes first, verify is now and selected
   const tree = expand(PanelView({ panel: p }));
-  assert.deepEqual(tabLabels(tree), ['Design & code · 1/2 answered', 'Verify · now', 'Timeline']);
+  assert.deepEqual(tabLabels(tree), ['Design & code (1/2)', 'Verify', 'Timeline']);
   assert.equal(find(tree, 'Tabs').find((t) => t.props.id === 'phase-tabs').props.selected, 1);
   const earlier = textOf(tabPanel(tree, 0));
   assert.ok(earlier.includes('Was it planned?') && earlier.includes('Anna | 4 Dec 2026: Firmware 2.3') && earlier.includes('Not answered'));
@@ -663,7 +663,7 @@ test('the timeline tab lists the changes newest first, marks what is new since t
   // the panel: a third tab with the new count, its list, a dot on the touched rows, the change in the card
   const tabs = [];
   const tree = expand(PanelView({ panel: second, onTab: (t) => tabs.push(t) }));
-  assert.equal(tabLabels(tree)[2], 'Timeline · 1 new');
+  assert.equal(tabLabels(tree)[2], 'Timeline (1 new)');
   const list = textOf(tabPanel(tree, 2));
   assert.ok(list.indexOf('● Label Ride service added') < list.indexOf('First analysis'), list);
   const dotted = riskRows(tree).filter((x) => find(x.children, 'Tooltip').length);

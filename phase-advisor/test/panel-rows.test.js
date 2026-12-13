@@ -127,7 +127,7 @@ test('rows carry why, per-item checks, an evidence table and the architecture pa
   const int1 = by('INT-1');
   assert.deepEqual(int1.evidence.columns, ['Between', 'What they exchange', 'In the CR']);
   assert.equal(int1.evidence.rows.length, 4);
-  assert.ok(int1.checks.includes('A test runs HTTP API with Maintenance, not each on its own'));
+  assert.ok(int1.checks.includes('Test HTTP API and Maintenance together'));
   // SEC-2: only the ways in the CR does not mention are checks
   const sec2 = by('SEC-2');
   assert.equal(sec2.checks.length, 5);
@@ -245,7 +245,7 @@ test('long rows are shortened with "and N more" and "…", and keep the full tex
   assert.ok(row.detail.length <= DETAIL_MAX, row.detail);
   assert.match(row.fullDetail, new RegExp(` · and ${edges.length - 3} more\\. If they stay the same, nothing to do\\.$`));
   assert.equal(row.checks.length, 2);
-  assert.match(row.checks[0], new RegExp(`^The CR says which of the ${edges.length} interfaces change, if any \\(for example `));
+  assert.match(row.checks[0], new RegExp(`^Say in the CR which of the ${edges.length} interfaces change \\(for example `));
   assert.equal(row.evidence.rows.length, edges.length);
   // more interfaces than the table shows: the rest counted in one row
   const more = [...edges, ...edges.map((e) => ({ ...e, from: e.to, to: e.from, verb: 'the answer' }))];
@@ -273,8 +273,8 @@ test('many interfaces carrying what the CR names make one question about the par
   assert.equal(row.fullDetail, `The CR mentions "slot reset"; ${risks.length} interfaces carry it.`);
   // a check per interface for the first three, and the evidence says each is named in the CR
   assert.deepEqual(row.checks.slice(0, 2), [
-    `${name(ids[0])} and ${name(ids[1])} are both updated for "message 0, slot reset"`,
-    `A test runs ${name(ids[0])} with ${name(ids[1])}, not each on its own`,
+    `Update both ${name(ids[0])} and ${name(ids[1])} for "message 0, slot reset"`,
+    `Test ${name(ids[0])} and ${name(ids[1])} together`,
   ]);
   assert.equal(row.checks.length, 6);
   assert.equal(row.evidence.rows[0][0], `${name(ids[0])} and ${name(ids[1])}`);

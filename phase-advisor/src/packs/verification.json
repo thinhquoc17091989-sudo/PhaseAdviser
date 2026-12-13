@@ -22,8 +22,8 @@
       "focus": "{block} changes and the architecture lists no tests for it.",
       "why": "A regression in {block} would only show up in production.",
       "checks": [
-        "Add or name a test that covers the change in {block}.",
-        "List the tests of {block} in the architecture so they show up here."
+        "Add or name a test that covers the change in {block}",
+        "Add the tests of {block} to the architecture so they show up here"
       ]
     },
     {
@@ -46,7 +46,7 @@
       "why": "Without a test for the changed requirement, nothing fails when it breaks.",
       "checks": [
         "Write or update a test that fails if this requirement breaks in {block}.",
-        "List the tests of {block} in the architecture so they show up here."
+        "Add the tests of {block} to the architecture so they show up here"
       ]
     }
   ]

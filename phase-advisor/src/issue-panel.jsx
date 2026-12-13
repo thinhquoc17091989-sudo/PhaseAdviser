@@ -901,10 +901,10 @@ export function PhaseTabs({
   const handled = nowRows.filter((r) => r.state === 'handled');
   const gone = nowRows.filter((r) => r.state === 'closed');
   const openCount = openRule.length + openAi.length;
-  // a thin line between the rows; an opened row's card starts under its question, as the question does
-  const rowList = (xs) => xs.map((r, i) => (
+  // an opened row's card starts under its question, as the question does (no line between rows: a 1px line drawn on a
+  // scaled screen comes out one or two pixels thick, so the rows looked uneven)
+  const rowList = (xs) => xs.map((r) => (
     <Stack key={r.id} space="space.050">
-      {i > 0 ? <Hairline /> : null}
       <RiskRow row={r} selected={r.id === selectedId} open={r.id === rowOpenId} progress={progressOf(r, checkedOf(r.id))} onOpen={onToggleRow} />
       {r.id === rowOpenId ? (
         <Box paddingInlineStart="space.075" paddingBlockEnd="space.100">
@@ -921,7 +921,7 @@ export function PhaseTabs({
   const current = (
     <Stack space="space.050">
       <Text size="small" color="color.text.subtle">
-        {[statusName, counted([[openCount, 'open'], [handled.length, 'handled'], [gone.length, 'gone']]) || 'Nothing to ask'].filter(Boolean).join(' · ')}
+        {['Now', statusName, counted([[openCount, 'open'], [handled.length, 'handled'], [gone.length, 'gone']]) || 'Nothing to ask'].filter(Boolean).join(' · ')}
       </Text>
       {rowList([...openRule, ...openAi, ...handled, ...gone])}
       {openCount === 0 ? <Text size="small" color="color.text.subtle">{filter ? 'Nothing open on this part.' : 'Nothing open.'}</Text> : null}
@@ -933,7 +933,7 @@ export function PhaseTabs({
   if (stage === 'verify') {
     const asked = ruleRows.filter((r) => r.earlier);
     const answered = asked.filter((r) => r.earlier.handled);
-    otherLabel = asked.length ? `${STAGE_LABEL.build} · ${answered.length}/${asked.length} answered` : STAGE_LABEL.build;
+    otherLabel = asked.length ? `${STAGE_LABEL.build} (${answered.length}/${asked.length})` : STAGE_LABEL.build;
     other = asked.length ? (
       <Stack space="space.050">
         {asked.map((r) => (
@@ -953,7 +953,7 @@ export function PhaseTabs({
     const coming = ruleRows.filter((r) => r.next && !r.later);
     const laterRows = rs.filter((r) => r.later && r.state === 'open');
     const n = coming.length + laterRows.length;
-    otherLabel = n ? `${STAGE_LABEL.verify} · ${n} coming` : STAGE_LABEL.verify;
+    otherLabel = n ? `${STAGE_LABEL.verify} (${n})` : STAGE_LABEL.verify;
     other = n ? (
       <Stack space="space.050">
         <Text size="small" color="color.text.subtle">{`Asked once the work is in test or review: ${n} question${n === 1 ? '' : 's'}.`}</Text>
@@ -972,11 +972,12 @@ export function PhaseTabs({
       </Stack>
     ) : <Text size="small" color="color.text.subtle">Nothing more to ask in verify.</Text>;
   }
-  const nowLabel = `${STAGE_LABEL[stage] ?? STAGE_LABEL.build} · now`;
+  // short labels, plain text (a tab shows text only): the phase of now by its name, the others with a count
+  const nowLabel = STAGE_LABEL[stage] ?? STAGE_LABEL.build;
   const tabs = stage === 'verify'
     ? [{ key: 'build', label: otherLabel, body: other }, { key: 'verify', label: nowLabel, body: current }]
     : [{ key: 'build', label: nowLabel, body: current }, { key: 'verify', label: otherLabel, body: other }];
-  if (Array.isArray(timeline)) tabs.push({ key: 'timeline', label: freshCount ? `Timeline · ${freshCount} new` : 'Timeline', body: <TimelineList events={timeline} /> });
+  if (Array.isArray(timeline)) tabs.push({ key: 'timeline', label: freshCount ? `Timeline (${freshCount} new)` : 'Timeline', body: <TimelineList events={timeline} /> });
   const selected = Math.max(0, STAGE_ORDER.indexOf(tab ?? stage));
   return (
     <Tabs id="phase-tabs" selected={selected} onChange={(i) => onTab(STAGE_ORDER[i] ?? stage)}>

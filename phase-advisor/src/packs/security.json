@@ -73,8 +73,8 @@
       "focus": "{block} offers a privileged action and nothing records who used it.",
       "why": "Nobody can tell who used the privileged actions of {block}, or spot misuse.",
       "checks": [
-        "Record who used the privileged actions of {block}, and when.",
-        "Check that the record names the person, not only the action."
+        "Log who used the privileged actions of {block}, and when",
+        "Make sure the log names the person, not just the action"
       ]
     }
   ]
