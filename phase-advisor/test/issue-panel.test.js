@@ -187,7 +187,7 @@ test('the BIKE-4 panel renders summary, diagram frame, approval line, unknown la
   assert.equal(riskRows(tree).length, open.length);
   for (const r of open) assert.ok(flatText(tree).includes(shown(r)), shown(r));
   // one tab per phase: design and code, now, selected; verify next to it
-  assert.deepEqual(tabLabels(tree).map((l) => l.replace(/ · \d+ coming$/, '')), ['Design & code · now', 'Verify']);
+  assert.deepEqual(tabLabels(tree).map((l) => l.replace(/ · \d+ coming$/, '')), ['Design & code · now', 'Verify', 'Timeline']);
   assert.equal(find(tree, 'Tabs').find((t) => t.props.id === 'phase-tabs').props.selected, 0);
   const levels = riskRows(tree).map((p) => textOf(find(p.children, 'Lozenge')[0].children));
   assert.deepEqual(levels, [...levels].sort((x, y) => ['high', 'medium', 'low'].indexOf(x) - ['high', 'medium', 'low'].indexOf(y)));
@@ -544,7 +544,7 @@ test('the panel lists the rows for now in their tab, what verify will ask in the
   assert.ok(!textOf(now).includes('Later row'));
   // the verify questions of the rows, and the row only verify asks, are in the Verify tab
   const coming = panel.rows.filter((r) => r.state === 'open' && r.next).length + 1;
-  assert.deepEqual(tabLabels(tree), ['Design & code · now', `Verify · ${coming} coming`]);
+  assert.deepEqual(tabLabels(tree), ['Design & code · now', `Verify · ${coming} coming`, 'Timeline']);
   const next = tabPanel(tree, 1);
   assert.ok(textOf(next).includes('Later row'));
   assert.ok(flatText(next).includes(plainText(first.next.titleMarks, { symbols: true, quotes: false })), 'the verify question of a row is shown');
@@ -606,7 +606,7 @@ test('in verify the design-and-code tab lists the questions and answers, and a c
   const p = { ...panel, stage: 'verify', rows };
   // design and code comes first, verify is now and selected
   const tree = expand(PanelView({ panel: p }));
-  assert.deepEqual(tabLabels(tree), ['Design & code · 1/2 answered', 'Verify · now']);
+  assert.deepEqual(tabLabels(tree), ['Design & code · 1/2 answered', 'Verify · now', 'Timeline']);
   assert.equal(find(tree, 'Tabs').find((t) => t.props.id === 'phase-tabs').props.selected, 1);
   const earlier = textOf(tabPanel(tree, 0));
   assert.ok(earlier.includes('Was it planned?') && earlier.includes('Anna | 4 Dec 2026: Firmware 2.3') && earlier.includes('Not answered'));
@@ -628,6 +628,60 @@ test('in verify the design-and-code tab lists the questions and answers, and a c
   assert.equal(note, 'Tested on staging\nFrom Design & code: Firmware 2.3');
   assert.equal(withEarlierAnswer(note, earlierA), note, 'added once');
   assert.equal(withEarlierAnswer('', earlierA), 'From Design & code: Firmware 2.3');
+});
+
+// @doppel:req R43,R45 -- the timeline tab: what happened to the ticket and what it did; new since the last visit marked
+test('the timeline tab lists the changes newest first, marks what is new since the last visit and the rows it touched', async () => {
+  const { PanelView } = await loadPanelModule();
+  const kvs = fakeKvs();
+  const reviewState = createReviewState({ kvs });
+  const settingsStore = createSettingsStore({ kvs });
+  const issue = structuredClone(CRS.find((i) => i.key === 'BIKE-4'));
+  const client = stubClient();
+  const jira = client.jira;
+  client.jira = async (path) => {
+    const r = await jira(path);
+    if (!r.ok) return r;
+    const body = await r.json();
+    return ok({ ...body, fields: { ...body.fields, labels: issue.labels, components: issue.labels.filter((l) => l.startsWith('block:')).map((l) => ({ name: l.slice(6) })) } });
+  };
+  let at = Date.UTC(2026, 11, 13, 8, 0);
+  const resolvers = createIssuePanelResolvers({ client, reviewState, now: () => (at += 60e3), getCrRisks: (key, deps) => getCrRisks(key, { ...deps, settingsStore }) });
+  const first = (await resolvers.getPanel(req('BIKE-4'))).panel;
+  assert.equal(first.timeline.length, 1);
+  assert.deepEqual(first.timeline[0].what, ['First analysis']);
+  assert.equal(first.freshCount, 0, 'the first visit: nothing is new yet');
+  // a label added; the same person opens again
+  issue.labels = [...issue.labels, 'block:ride-service'];
+  const second = (await resolvers.getPanel(req('BIKE-4'))).panel;
+  assert.deepEqual(second.timeline[0].what, ['Label Ride service added']);
+  assert.ok(second.timeline[0].effects.some((x) => /^(New|Changed): .*Ride service/.test(x)), second.timeline[0].effects.join());
+  assert.equal(second.timeline[0].fresh, true);
+  assert.equal(second.freshCount, 1);
+  const touched = second.rows.filter((r) => r.change?.fresh);
+  assert.ok(touched.length > 0 && touched.every((r) => r.change.what === 'Label Ride service added'));
+  // the panel: a third tab with the new count, its list, a dot on the touched rows, the change in the card
+  const tabs = [];
+  const tree = expand(PanelView({ panel: second, onTab: (t) => tabs.push(t) }));
+  assert.equal(tabLabels(tree)[2], 'Timeline · 1 new');
+  const list = textOf(tabPanel(tree, 2));
+  assert.ok(list.indexOf('● Label Ride service added') < list.indexOf('First analysis'), list);
+  const dotted = riskRows(tree).filter((x) => find(x.children, 'Tooltip').length);
+  assert.equal(dotted.length, touched.length);
+  const card = expand(PanelView({ panel: second, rowOpenId: touched[0].id, onTab: (t) => tabs.push(t) }));
+  assert.match(textOf(card), /Changed \| .* · Label Ride service added/);
+  find(card, 'Button').find((b) => textOf(b.children) === 'See timeline').props.onClick();
+  assert.deepEqual(tabs, ['timeline']);
+  // seen now: the next open marks nothing new
+  const third = (await resolvers.getPanel(req('BIKE-4'))).panel;
+  assert.equal(third.freshCount, 0);
+  assert.equal(tabLabels(expand(PanelView({ panel: third })))[2], 'Timeline');
+  // an answer is in the timeline with the question and the note
+  const row = third.rows.find((r) => r.state === 'open');
+  await resolvers.markHandled(req('BIKE-4', { payload: { riskIds: row.openIds, note: 'Checked with the dock team', question: row.fullTitleMarks } }));
+  const fourth = (await resolvers.getPanel(req('BIKE-4'))).panel;
+  assert.equal(fourth.timeline[0].what[0], `Answered: ${plainText(row.fullTitleMarks)}`);
+  assert.deepEqual(fourth.timeline[0].effects, ['“Checked with the dock team”']);
 });
 
 // ---------------------------------------------------------------- views of the snapshot

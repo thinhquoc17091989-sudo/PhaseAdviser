@@ -10,9 +10,9 @@ import { createSettingsStore } from '../src/settings.js';
 
 // BIKE-4 over time: one ticket goes through the changes a real one sees (description, labels, attachment, comment,
 // review, a new architecture version, a pull request, done). After each step the panel is opened again, as a person
-// would. What the tool does today is asserted; what it should do (the changes log, comments and pull requests as
-// answers) runs as todo: reported, never failing the run, until it is built. The steps match the strategy page
-// "BIKE-4 over time".
+// would. What the tool does today is asserted, the timeline included (what changed, with its cause); what it should
+// do next (comments and attachments as answers, the parts a pull request changes, a gone risk's answer in the list)
+// runs as todo: reported, never failing the run, until it is built. The steps match the strategy page "BIKE-4 over time".
 
 const fixture = (name) => readFileSync(new URL(`./fixtures/bike-share/${name}`, import.meta.url), 'utf8');
 const MODEL_V1 = JSON.parse(fixture('published-v1/model.json'));
@@ -93,13 +93,11 @@ const idsOf = (panel) => new Set(panel.risks.filter((r) => r.status !== 'closed'
 const diff = (a, b) => ({ added: [...idsOf(b)].filter((x) => !idsOf(a).has(x)), gone: [...idsOf(a)].filter((x) => !idsOf(b).has(x)) });
 const rowOf = (panel, rule, pred = () => true) => panel.rows.find((r) => r.rule === rule && r.state === 'open' && pred(r));
 
-// The proposed changes log: what changed since the last open, each with its cause.
+// The timeline flat: one entry per question that came, went or changed, and one per change that touched none.
 const changesOf = (panel) => (Array.isArray(panel.changes) ? panel.changes : null);
 const TODO = {
-  log: 'changes log: the panel lists what changed since the last open, with the cause',
   goneAnswer: 'changes log: a risk that is gone keeps its answer in sight',
   evidence: 'answers from the ticket: a text in an attachment or a comment is offered as evidence',
-  keepNotice: 'changes log: the architecture update stays in the log, not only on the first open after it',
   prParts: 'pull requests: the panel says which parts the linked code changes',
 };
 
@@ -128,7 +126,7 @@ test('BIKE-4 over time: the panel after each change to the ticket', async (t) =>
     assert.equal(p.history.notice, null, 'today nothing says why');
     before = p;
   });
-  await t.test('step 1 (planned): the panel says what changed and why', { todo: TODO.log }, () => {
+  await t.test('step 1: the timeline says what changed and why', () => {
     const log = changesOf(before);
     assert.ok(log?.some((c) => c.kind === 'new' && c.cause === 'description'));
     assert.ok(log?.some((c) => c.kind === 'gone' && c.cause === 'description'));
@@ -144,7 +142,7 @@ test('BIKE-4 over time: the panel after each change to the ticket', async (t) =>
     assert.ok(diff(before, p).added.some((id) => id.includes('ride-service')));
     before = p;
   });
-  await t.test('step 2 (planned): the new risks are marked new, with the label as cause', { todo: TODO.log }, () => {
+  await t.test('step 2: the new question is in the timeline, with the label as cause', () => {
     assert.ok(changesOf(before)?.some((c) => c.kind === 'new' && c.cause === 'label'));
   });
 
@@ -156,8 +154,10 @@ test('BIKE-4 over time: the panel after each change to the ticket', async (t) =>
     assert.ok(!p.rows.some((r) => r.state === 'closed'), 'today the gone risks are not shown');
     before = p;
   });
-  await t.test('step 3 (planned): the gone risks are shown, with the label as cause', { todo: TODO.log }, () => {
-    assert.ok(changesOf(before)?.some((c) => c.kind === 'gone' && c.cause === 'label'));
+  await t.test('step 3: the questions that lost the part are in the timeline, with the label as cause', () => {
+    // the part's risks went; the questions they were in stay, about fewer parts: changed, not gone
+    assert.ok(changesOf(before)?.some((c) => ['gone', 'changed'].includes(c.kind) && c.cause === 'label'));
+    assert.ok(before.timeline[0].what.includes('Label Dock terminals removed'), before.timeline[0].what.join());
   });
 
   await t.test('step 4: a text attachment is read as part of the change request', async () => {
@@ -166,6 +166,8 @@ test('BIKE-4 over time: the panel after each change to the ticket', async (t) =>
     const p = await w.open();
     assert.deepEqual(p.notRead, [], 'the file was read');
     assert.deepEqual(diff(before, p), { added: [], gone: [] }, 'it names no new part, so no risk changes');
+    assert.deepEqual(p.timeline[0].what, ['Attachment firmware-notes.txt added']);
+    assert.deepEqual(p.timeline[0].effects, ['No question changed.']);
     before = p;
   });
   await t.test('step 4 (planned): the attachment is offered as an answer', { todo: TODO.evidence }, () => {
@@ -176,6 +178,7 @@ test('BIKE-4 over time: the panel after each change to the ticket', async (t) =>
     w.issue.comments.push({ id: 'c1', author: { displayName: 'Minh T.' }, body: para('Tested with fleet-battery.test.js, all green on staging.') });
     const p = await w.open();
     assert.deepEqual(diff(before, p), { added: [], gone: [] });
+    assert.deepEqual(p.timeline[0].what, ['Comment added']);
     before = p;
   });
   await t.test('step 5 (planned): the comment is offered as evidence for the test question', { todo: TODO.evidence }, () => {
@@ -195,6 +198,9 @@ test('BIKE-4 over time: the panel after each change to the ticket', async (t) =>
     assert.equal(again.earlier.title, retest.fullTitle, 'the question as it was asked then');
     assert.ok(p.rows.some((r) => r.before), 'what must hold before release is asked');
     assert.ok(p.rows.every((r) => !r.next), 'nothing comes after verify');
+    assert.deepEqual(p.timeline[0].what, ['Moved to In Review · phase Verify']);
+    // the answers given in design and code are in the timeline too, with the question
+    assert.ok(p.timeline.some((e) => e.what[0]?.startsWith('Answered: ') && e.effects[0] === '“R5 and R6 retested in the dock suite”'));
     before = p;
   });
 
@@ -207,8 +213,9 @@ test('BIKE-4 over time: the panel after each change to the ticket', async (t) =>
     assert.equal(again.history.notice, null, 'today the next open shows nothing');
     before = again;
   });
-  await t.test('step 7 (planned): the update stays in the log', { todo: TODO.keepNotice }, () => {
+  await t.test('step 7: the update stays in the timeline', () => {
     assert.ok(changesOf(before)?.some((c) => c.cause === 'architecture'));
+    assert.ok(before.timeline.some((e) => e.what.includes('Architecture v1 → v2')));
   });
 
   await t.test('step 8: a linked pull request shows its counts and that the code moved on', async () => {
@@ -219,6 +226,7 @@ test('BIKE-4 over time: the panel after each change to the ticket', async (t) =>
     const p = await w.open();
     assert.ok(p.code.lines.includes('1 pull request, open.'));
     assert.ok(p.code.lines.includes('Last builds: 1 failing of 2.'));
+    assert.deepEqual(p.timeline[0].what, ['1 pull request, open']);
     before = p;
   });
   await t.test('step 8 (planned): the panel says which parts the pull request changes', { todo: TODO.prParts }, () => {
@@ -229,6 +237,8 @@ test('BIKE-4 over time: the panel after each change to the ticket', async (t) =>
     w.issue.status = STATUS.done;
     const p = await w.open();
     assert.equal(p.history.frozen, true);
+    assert.equal(p.statusName, 'Done', 'the status as it is now, not as it was at the last analysis');
+    assert.deepEqual(p.timeline[0].what, ['Moved to Done']);
     w.issue.labels = [...w.issue.labels, 'block:billing'];
     const later = await w.open();
     assert.deepEqual(diff(p, later), { added: [], gone: [] });

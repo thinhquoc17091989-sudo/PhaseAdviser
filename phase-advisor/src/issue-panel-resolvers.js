@@ -1,6 +1,8 @@
 import { getCrRisks as defaultGetCrRisks, readChangeRequest } from './context.js';
 import { createModelReader } from './model-reader.js';
 import { createReviewState } from './review-state.js';
+import { answerEvent, withEvent } from './timeline.js';
+import { plainText } from './marks.js';
 
 // @doppel:begin block=issue-panel req=R35,R43,R44,R53 design=codegeist-phase-advisor/evidence/analysis
 
@@ -76,6 +78,15 @@ export function createIssuePanelResolvers({
       if (!issueKey) return fail('No valid Jira issue in this context.');
       try {
         const panel = await getCrRisks(issueKey, { client, reviewState, llm, reasonerEnabled, now });
+        // @doppel:req R43 -- what came after this person's last visit is fresh: a dot in the timeline and on the rows
+        const viewer = req?.context?.accountId;
+        if (viewer && Array.isArray(panel?.timeline) && typeof reviewState.getSeen === 'function') {
+          const seen = await reviewState.getSeen(issueKey, viewer);
+          for (const e of panel.timeline) e.fresh = seen != null && e.at > seen;
+          for (const r of panel.rows ?? []) if (r.change) r.change.fresh = seen != null && r.change.at > seen;
+          panel.freshCount = panel.timeline.filter((e) => e.fresh).length;
+          await reviewState.setSeen(issueKey, viewer, now());
+        }
         return { ok: true, issueKey, panel };
       } catch (e) {
         return fail(e?.message ?? 'The panel could not be loaded.');
@@ -106,6 +117,11 @@ export function createIssuePanelResolvers({
         const at = now();
         let mark = null;
         for (const id of new Set(ids)) mark = await reviewState.markHandled(issueKey, id, { by, at, note: note.trim(), evidence, stage, question });
+        // @doppel:req R43 -- the answer goes into the timeline, with the question as it was asked
+        if (typeof reviewState.getTimeline === 'function') {
+          const title = question ? plainText(question) : '';
+          await reviewState.saveTimeline(issueKey, withEvent(await reviewState.getTimeline(issueKey), answerEvent({ at, by, title, note: note.trim(), stage })));
+        }
         return { ok: true, issueKey, riskId: ids[0], riskIds: [...new Set(ids)], mark };
       } catch (e) {
         return fail(e?.message ?? 'The mark could not be saved.');

@@ -15,6 +15,8 @@ export const transitionKey = (issue) => `transition:${issue}`;
 export const modelKey = (pageId, version) => `model:${pageId}:${version}`;
 export const confirmedKey = (issue) => `confirmed:${issue}`;
 export const impactKey = (hash) => `impact:${hash}`;
+export const timelineKey = (issue) => `timeline:${issue}`;
+export const seenKey = (issue, account) => `seen:${issue}:${account}`;
 const metaKey = (key) => `${key}:meta`;
 const chunkKey = (key, n) => `${key}:chunk:${n}`;
 
@@ -110,6 +112,13 @@ export function createReviewState({ kvs } = {}) {
     // @doppel:req R44,R45 -- stored shape { modelPageId, modelPageVersion, approved { commit, at, by }, analysedAt, blocks, risks } plus the frozen SVG
     saveAnalysis: (issue, analysis) => put(analysisKey(issue), storedAnalysis(analysis)),
     getAnalysis: (issue) => get(analysisKey(issue)),
+
+    // @doppel:req R43,R45 -- the timeline per Change_Request: { facts, rows, events } (src/timeline.js)
+    saveTimeline: (issue, timeline) => put(timelineKey(issue), timeline),
+    getTimeline: (issue) => get(timelineKey(issue)),
+    // @doppel:req R43 -- when a person last opened the panel of a Change_Request: the timeline marks what came after
+    setSeen: (issue, account, at) => put(seenKey(issue, account), { at }),
+    async getSeen(issue, account) { const v = await get(seenKey(issue, account)); return Number.isFinite(v?.at) ? v.at : null; },
 
     // @doppel:req R53 -- the blocks and change kinds the user picked: { blocks, changeKinds, description, by, at }
     setConfirmed: (issue, confirmed) => put(confirmedKey(issue), confirmed),

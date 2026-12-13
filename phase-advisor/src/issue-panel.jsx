@@ -24,8 +24,10 @@ const lozengeColumn = xcss({ width: '96px', flexShrink: 0 });
 const cardStyle = xcss({ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'border.radius.200', width: '100%', overflow: 'hidden' });
 const factLabel = xcss({ width: '110px', flexShrink: 0 });
 const factValue = xcss({ flexGrow: 1, minWidth: '0' });
-// the order of the phase tabs
-const STAGE_ORDER = ['build', 'verify'];
+// the time column of the timeline
+const timeColumn = xcss({ width: '96px', flexShrink: 0 });
+// the order of the tabs: the two phases, then the timeline
+const STAGE_ORDER = ['build', 'verify', 'timeline'];
 // the tab of the details window to open on
 const DETAIL_TAB = { todo: 0, evidence: 1, code: 2 };
 // No public URL of the repository is known, so the document is named by its path in the repository, not linked.
@@ -356,6 +358,8 @@ export function RiskRow({ row, selected = false, open: unfolded = false, progres
           <Text align="start" weight="medium" as={row.state === 'closed' ? 'strike' : undefined}>{marked(row.titleMarks ?? row.title)}</Text>
         </Inline>
         <Inline space="space.050" alignBlock="center">
+          {/* @doppel:req R43 -- a dot: the question changed since this person last opened the panel */}
+          {row.change?.fresh ? <Tooltip content={`Changed: ${row.change.what}`}><Text size="small" color="color.text.discovery">●</Text></Tooltip> : null}
           {progress ? <Text size="small" color="color.text.subtlest">{progress}</Text> : null}
           {row.mark ? <Lozenge appearance={MARK_APPEARANCE[row.mark] ?? 'default'}>{row.mark}</Lozenge> : null}
           {row.chip ? <Lozenge>{row.chip}</Lozenge> : null}
@@ -414,7 +418,7 @@ export function CodeFact({ row, onMore = () => {} }) {
 // @doppel:req R43,R44 -- the card under an opened row: what to do (ticks kept per row), then the facts as a label list
 // (why, about, before release, the answer of the phase before, the answer, the code), then one main button. The
 // buttons open the details window, where the note is written and the mark saved; the earlier answer comes along.
-export function RowCard({ row, checked = [], onCheck = () => {}, onDetails = () => {}, onAsk = null }) {
+export function RowCard({ row, checked = [], onCheck = () => {}, onDetails = () => {}, onAsk = null, onTab = null }) {
   const open = row.state === 'open';
   const checks = list(row.checks);
   const ticked = list(checked).filter((c) => checks.includes(c));
@@ -435,6 +439,15 @@ export function RowCard({ row, checked = [], onCheck = () => {}, onDetails = () 
         </Box>
         <Box padding="space.150" backgroundColor="color.background.neutral.subtle">
           <Stack space="space.100">
+            {/* @doppel:req R43 -- the latest change that touched the question, with the way to the timeline */}
+            {row.change ? (
+              <Fact label="Changed">
+                <Inline space="space.100" alignBlock="center" shouldWrap>
+                  <Text color="color.text.discovery">{`${timeOf(row.change.at)} · ${row.change.what}`}</Text>
+                  {onTab ? <Button appearance="subtle" spacing="compact" onClick={() => onTab('timeline')}>See timeline</Button> : null}
+                </Inline>
+              </Fact>
+            ) : null}
             {row.why ? <Fact label="Why"><Text>{row.why}</Text></Fact> : null}
             {row.detail ? <Fact label="About"><Text>{marked(row.detailMarks ?? row.detail)}</Text></Fact> : null}
             {open && row.before ? <Fact label="Before release"><Text>{marked(row.beforeMarks ?? row.before)}</Text></Fact> : null}
@@ -832,6 +845,38 @@ export function FullScreen({
   );
 }
 
+/** "13 Dec, 09:10" in the viewer's time zone. */
+export const timeOf = (at) => {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return '';
+  const two = (n) => String(n).padStart(2, '0');
+  return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}, ${two(d.getHours())}:${two(d.getMinutes())}`;
+};
+
+// @doppel:req R43,R45 -- the timeline, newest first: when, what happened to the ticket, and what it did to the questions;
+// what came after this person's last visit has a dot
+export function TimelineList({ events = [] }) {
+  const es = list(events);
+  if (es.length === 0) return <Text size="small" color="color.text.subtle">Nothing recorded yet. Changes to the ticket show here from the next analysis on.</Text>;
+  return (
+    <Stack space="space.0">
+      {es.map((e, i) => (
+        <Box key={`${e.at}-${i}`} padding="space.075">
+          <Inline space="space.150" alignBlock="start">
+            <Box xcss={timeColumn}><Text size="small" color="color.text.subtlest">{timeOf(e.at)}</Text></Box>
+            <Stack space="space.025">
+              {list(e.what).map((w, j) => (
+                <Text key={`w${j}`} weight="semibold">{`${e.fresh && j === 0 ? '● ' : ''}${w}`}</Text>
+              ))}
+              {list(e.effects).map((x, j) => <Text key={`x${j}`} size="small" color="color.text.subtle">{x}</Text>)}
+            </Stack>
+          </Inline>
+        </Box>
+      ))}
+    </Stack>
+  );
+}
+
 // @doppel:req R43,R44 -- one tab per phase, Design & code then Verify; the tab of the current phase is selected and
 // says "now". It lists the questions of now (open, AI suggestions, handled, gone) as short rows; a click opens a row's
 // card under it. The other tab lists, in verify, what design and code asked and the answers; in design and code, what
@@ -840,6 +885,7 @@ const counted = (parts) => parts.filter(([n]) => n > 0).map(([n, w]) => `${n} ${
 
 export function PhaseTabs({
   stage = 'build', rows = [], statusName = null, filter = null, selectedId = null, rowOpenId = null, tab = null,
+  timeline = null, freshCount = 0,
   checkedOf = () => [], onTab = () => {}, onToggleRow = () => {}, onDetails = () => {}, onCheck = () => {}, onAsk = null,
 }) {
   const rs = list(rows);
@@ -852,7 +898,7 @@ export function PhaseTabs({
   const rowList = (xs) => xs.map((r) => (
     <Stack key={r.id} space="space.050">
       <RiskRow row={r} selected={r.id === selectedId} open={r.id === rowOpenId} progress={progressOf(r, checkedOf(r.id))} onOpen={onToggleRow} />
-      {r.id === rowOpenId ? <RowCard row={r} checked={checkedOf(r.id)} onCheck={(c) => onCheck(c, r.id)} onDetails={onDetails} onAsk={onAsk} /> : null}
+      {r.id === rowOpenId ? <RowCard row={r} checked={checkedOf(r.id)} onCheck={(c) => onCheck(c, r.id)} onDetails={onDetails} onAsk={onAsk} onTab={onTab} /> : null}
     </Stack>
   ));
   const current = (
@@ -913,6 +959,7 @@ export function PhaseTabs({
   const tabs = stage === 'verify'
     ? [{ key: 'build', label: otherLabel, body: other }, { key: 'verify', label: nowLabel, body: current }]
     : [{ key: 'build', label: nowLabel, body: current }, { key: 'verify', label: otherLabel, body: other }];
+  if (Array.isArray(timeline)) tabs.push({ key: 'timeline', label: freshCount ? `Timeline · ${freshCount} new` : 'Timeline', body: <TimelineList events={timeline} /> });
   const selected = Math.max(0, STAGE_ORDER.indexOf(tab ?? stage));
   return (
     <Tabs id="phase-tabs" selected={selected} onChange={(i) => onTab(STAGE_ORDER[i] ?? stage)}>
@@ -986,6 +1033,7 @@ export function PanelView({
       {ok && rows.length > 0 ? (
         <PhaseTabs
           stage={stage} rows={shown} statusName={panel?.statusName ?? null} filter={filter} selectedId={selectedId} rowOpenId={rowOpenId} tab={tab}
+          timeline={Array.isArray(panel?.timeline) ? panel.timeline : null} freshCount={panel?.freshCount ?? 0}
           checkedOf={checkedOf ?? ((id) => (id === openId ? checked : []))} onTab={onTab} onToggleRow={onToggleRow}
           onDetails={onOpen} onCheck={onCheck} onAsk={onAsk}
         />

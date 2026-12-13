@@ -14,6 +14,8 @@ import { codeFacts, readDevSummary } from './dev-info.js';
 import { sourceSummary } from './knowledge-cards.js';
 import { buildRecord, decideHistory, isFrozen } from './analysis-history.js';
 import { approvalLine, buildRows, notRunLines, summarise } from './panel-rows.js';
+import { advanceTimeline, changeOfRow, flatChanges, labelNamer, rowSummaries, ticketFacts, timelineView } from './timeline.js';
+import { plainText } from './marks.js';
 import { blocksOfView, checkSnapshot, fileNameHints, pickOutline, touchedViews, viewTitle } from './views.js';
 
 // @doppel:begin block=context-actions req=R1,R2,R3,R4,R5,R6,R8,R13,R20,R35,R45,R47,R54 design=codegeist-phase-advisor/evidence
@@ -317,7 +319,7 @@ export function wantedNamesFor(model, phase) {
 
 // ------------------------------------------------------------ CR reader and analysis entry
 
-const CR_FIELDS = 'summary,description,labels,components,project,attachment,status';
+const CR_FIELDS = 'summary,description,labels,components,project,attachment,status,comment';
 const CR_DESCRIPTION_LIMIT = 20000;
 
 // @doppel:req R54 -- text attachments (.txt, .eml, .md, .log, .csv, .json) are read as the viewing user (size-limited, untrusted text); every other attachment is returned as notRead
@@ -410,6 +412,8 @@ export async function readChangeRequest(issueKey, { client } = {}) {
     notRead: [...attachments.notRead, ...descriptionPictures(f.description, attachments.notRead)],
     labels: (Array.isArray(f.labels) ? f.labels : []).filter((l) => typeof l === 'string'),
     components: (Array.isArray(f.components) ? f.components : []).map((c) => c?.name).filter((n) => typeof n === 'string' && n !== ''),
+    // @doppel:req R43 -- only the ids of the comments, so the timeline can say one was added; their text is not read
+    comments: (Array.isArray(f.comment?.comments) ? f.comment.comments : []).map((c) => c?.id).filter((id) => id != null).map(String),
   };
 }
 
@@ -477,6 +481,9 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
       status: 'ok',
       issueKey: cr.issueKey,
       projectKey: storedForDone.projectKey ?? cr.projectKey,
+      // the status as it is now: the analysis is frozen, the ticket moved on to done
+      statusName: cr.statusName || (storedForDone.statusName ?? null),
+      facts: ticketFacts(cr, { version: storedForDone.modelPageVersion ?? null, stage: storedForDone.stage ?? null }),
       history: decideHistory({ statusCategory: cr.statusCategory, stored: storedForDone }),
     };
   }
@@ -595,6 +602,8 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
     skipped: ran.skipped,
     colours: ran.colours,
     packs: [...new Set(rules.map((r) => r.pack).concat(packSettings.custom.filter((p) => p.on === true).map((p) => p.pack)))],
+    // @doppel:req R43,R45 -- what the timeline compares: hashes, names and ids of the ticket, the architecture version
+    facts: ticketFacts(cr, { version: current.version, stage }),
   };
   // @doppel:req R45 -- compare risk ids with the stored analysis, add the update notice, store the new record
   const history = decideHistory({
@@ -758,6 +767,20 @@ export async function buildPanel(analysis, deps = {}) {
   const dev = client ? await (deps.readDevSummary ?? readDevSummary)(client, analysis.issueKey).catch(() => null) : null;
   const code = codeFacts(dev, { approvedAt: current?.approved?.at ?? null, approvedCommit: commit });
 
+  // @doppel:req R43,R45 -- the timeline: what changed on the ticket since the last analysis, and what it did to the
+  // questions; each row gets the latest change that touched it
+  const nameOf = labelNamer(names);
+  let events = [];
+  if (analysis.facts && typeof reviewState.getTimeline === 'function') {
+    const facts = { ...analysis.facts, code: dev ? { pullRequests: dev.pullRequests?.count ?? 0, prState: dev.pullRequests?.state ?? null, commits: dev.commits?.count ?? 0 } : null };
+    const stored = await reviewState.getTimeline(analysis.issueKey);
+    const summaries = rowSummaries(rows, (r) => plainText(r.fullTitleMarks ?? r.fullTitle ?? r.title ?? ''));
+    const { timeline, event } = advanceTimeline(stored, { facts, rows: summaries, at: (deps.now ?? Date.now)() });
+    if (event || JSON.stringify(stored?.rows ?? null) !== JSON.stringify(summaries)) await reviewState.saveTimeline(analysis.issueKey, timeline);
+    events = timeline.events;
+  }
+  for (const row of rows) row.change = changeOfRow(row, events, { nameOf });
+
   const openRows = rows.filter((r) => r.state === 'open');
   const panelViews = shownViews.map((v) => {
     const own = Array.isArray(v.own) ? v.own : [];
@@ -805,6 +828,9 @@ export async function buildPanel(analysis, deps = {}) {
     packs: analysis.packs ?? [],
     notRead: analysis.notRead ?? [],
     code,
+    // @doppel:req R43,R45 -- the timeline, newest first, and the same flat: one entry per question that came, went or changed
+    timeline: timelineView(events, { nameOf }),
+    changes: flatChanges(events),
     // @doppel:req R43 -- which sources the expert uses, from the project settings
     sources: sourceSummary(knowledge ?? {}, { repoUrl }),
   };
