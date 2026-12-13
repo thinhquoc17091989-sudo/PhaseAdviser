@@ -153,25 +153,38 @@ function interfaceQuestion(risks, { part, blocks, stage }, outside) {
   if (how === 'changed') {
     const changes = risks.map((r) => ({ c: r.change ?? null, e: arr(r.edges)[0] })).filter((x) => x.e);
     if (changes.length > 1) {
+      // one question about what the CR changes (the word most of the changed labels add, such as "battery"; on a tie the
+      // longer, more specific word), not a count
+      const count = new Map();
+      for (const w of risks.flatMap((r) => arr(r.topics))) count.set(w, (count.get(w) ?? 0) + 1);
+      const theme = [...count].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0]?.[0];
+      const about = theme ? `the change to ${mark('d', theme)}` : 'the change';
+      const parts = uniq(changes.flatMap(({ e }) => [e.from, e.to]));
       return {
         title: pick(stage, {
-          build: outside ? `Is the ${X} side planned for the ${changes.length} interfaces that changed?` : `Are both sides updated for the ${changes.length} interfaces that changed?`,
-          verify: `Were both sides of the ${changes.length} changed interfaces tested together?`,
-          release: outside ? `Is the new ${X} live before this release?` : `Are both sides of the ${changes.length} changed interfaces released together?`,
+          build: outside ? `Is the ${X} side planned for ${about}?`
+            : `Are ${parts.length === 2 ? `${part(parts[0])} and ${part(parts[1])} both` : `${some(parts.map(part), 4)} all`} updated for ${about}?`,
+          verify: `Were ${some(parts.map(part), 4)} tested together for ${about}?`,
+          release: outside ? `Is the new ${X} live before this release?` : `Are ${some(parts.map(part), 4)} released together for ${about}?`,
         }),
-        detail: `Changed in the architecture: ${changes.slice(0, 2).map(({ e }) => `${part(e.from)} to ${part(e.to)}: ${mark('i', message(e.verb))}`).join(' · ')}${changes.length > 2 ? ` and ${changes.length - 2} more` : ''}.${notHere}`,
+        detail: `${changes.length} interfaces changed for it in the architecture, for example ${part(changes[0].e.from)} to ${part(changes[0].e.to)}: ${mark('i', message(changes[0].e.verb))}.${notHere}`,
       };
     }
     const { c, e } = changes[0] ?? { c: null, e: risks[0]?.edges?.[0] ?? { from: '', to: '', verb: '' } };
     const [A, B] = [part(e.from), part(e.to)];
     const now = mark('i', message(e.verb)) || 'the interface';
-    const added = arr(c?.added).map((x) => mark('d', x));
+    // what was added, by name when it is short; else the CR's words for it ("battery")
+    const few = arr(c?.added).length && arr(c?.added).length <= 2 && arr(c?.added).join('').length <= 40;
+    const topics = arr(risks[0]?.topics);
+    const added = few ? arr(c?.added).map((x) => mark('d', x)) : [];
     const removed = arr(c?.removed).map((x) => mark('d', x));
     const inner = outside ? (ext.includes(e.from) ? B : A) : null;
+    const sideOf = few ? list(added) : topics.length ? `the change to ${mark('d', topics[0])}` : now;
     return {
       title: pick(stage, {
-        build: outside ? `Is the ${X} side of ${now} planned and tested?`
+        build: outside ? `Is the ${X} side of ${sideOf} planned and tested?`
           : added.length ? `Is ${B} updated for ${list(added)} that ${A} now sends?`
+            : topics.length ? `Is ${B} updated for ${sideOf} in what ${A} sends?`
             : removed.length ? `Is ${B} updated now that ${A} no longer sends ${list(removed)}?`
               : `Are ${A} and ${B} both updated for ${now}?`,
         verify: outside ? `Was ${inner} tested against the new ${X}?` : `Were ${A} and ${B} tested together with ${now}?`,

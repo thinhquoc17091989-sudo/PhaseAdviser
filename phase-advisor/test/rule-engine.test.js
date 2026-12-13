@@ -251,12 +251,21 @@ test('VER-2 is skipped when block.tests is missing', () => {
 });
 
 // @doppel:req R40.4 -- INT-1 flags a link whose label changed since the first analysis
-test('INT-1 fires for an edge whose label changed', () => {
-  const m = { blocks: [blk('a'), blk('b')], edges: [{ from: 'a', to: 'b', verb: 'sends' }] };
+test('INT-1 fires for an edge whose label changed for this CR', () => {
+  const m = { blocks: [blk('a'), blk('b')], edges: [{ from: 'a', to: 'b', verb: 'queries, battery level' }] };
   const first = { blocks: m.blocks, edges: [{ from: 'a', to: 'b', verb: 'queries' }] };
-  const out = runOne('INT-1', m, { firstModel: first, impact: direct('a') });
+  const out = runOne('INT-1', m, { firstModel: first, impact: direct('a'), cr: { summary: 'Report the battery of each bike' } });
   assert.deepEqual(ids(out), ['interfaces:INT-1:a>b']);
+  assert.equal(out.risks[0].hint, 'changed');
+  assert.deepEqual(out.risks[0].topics, ['battery']);
   assert.ok(out.risks[0].facts.some((f) => /first analysis/.test(f.text)));
+});
+// @doppel:req R43 -- a label changed by other work is not this CR's change: no CR word for it, or not on its parts
+test('INT-1 does not count a label changed by other work', () => {
+  const m = { blocks: [blk('a'), blk('b')], edges: [{ from: 'a', to: 'b', verb: 'queries, battery level' }] };
+  const first = { blocks: m.blocks, edges: [{ from: 'a', to: 'b', verb: 'queries' }] };
+  assert.equal(runOne('INT-1', m, { firstModel: first, impact: direct('a'), cr: { summary: 'Change the fare' } }).risks.length, 0);
+  assert.equal(runOne('INT-1', m, { firstModel: first, cr: { summary: 'Report the battery of each bike' } }).risks.length, 0, 'not on a part the CR changes');
 });
 // @doppel:req R40.4 -- INT-1 stays quiet for an unchanged, unnamed link
 test('INT-1 does not fire for an unchanged link', () => {
@@ -290,11 +299,12 @@ test('INT-2 is skipped when edge.consumers and edge.data are missing', () => {
 
 // @doppel:req R40.4 -- INT-3 flags a changed link to an external system
 test('INT-3 fires for a changed link to an external block', () => {
-  const m = { blocks: [blk('a', { role: 'internal' }), blk('x', { role: 'external' })], edges: [{ from: 'a', to: 'x', verb: 'pushes' }] };
+  const m = { blocks: [blk('a', { role: 'internal' }), blk('x', { role: 'external' })], edges: [{ from: 'a', to: 'x', verb: 'pushes signed request' }] };
   const first = { blocks: m.blocks, edges: [{ from: 'a', to: 'x', verb: 'pulls' }] };
-  const out = runOne('INT-3', m, { firstModel: first });
+  const out = runOne('INT-3', m, { firstModel: first, impact: direct('a'), cr: { summary: 'Requests must be signed' } });
   assert.deepEqual(ids(out), ['interfaces:INT-3:a>x']);
   assert.equal(out.risks[0].severity, 'high');
+  assert.doesNotMatch(out.risks[0].facts.map((f) => f.text).join(' '), /owner/);
 });
 // @doppel:req R40.4 -- INT-3 stays quiet when both ends are internal
 test('INT-3 does not fire for a link between internal blocks', () => {

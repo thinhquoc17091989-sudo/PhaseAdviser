@@ -253,21 +253,45 @@ test('many interfaces carrying what the CR names make one question about the par
   assert.match(verify.fullTitle, /^Was "slot reset" tested end to end across .+\?$/);
 });
 
-// @doppel:req R43 -- an interface that changed in the architecture: is the other side updated for what was added?
-test('an interface changed since the first analysis asks whether the other side handles what was added', () => {
-  const issue = issues.find((i) => i.key === 'BIKE-1');
+// @doppel:req R43 -- an interface that changed for this CR: is the other side updated for what was added? A label
+// changed by other work (another CR, a rewording) is not this CR's change.
+test('only interfaces changed for this CR count as changed, and the question names what was added', () => {
+  const issue = issues.find((i) => i.key === 'BIKE-4');
   const impact = mapImpact({ model, labels: issue.labels, summary: issue.summary, description: issue.description });
-  const first = structuredClone(model);
-  first.edges.find((e) => e.from === 'ride-service' && e.to === 'billing').verb = 'ride ended, member';
-  const ran = runRules({ model, firstModel: first, impact, rules: RULES, cr: { summary: issue.summary, description: issue.description } });
-  const risk = ran.risks.find((r) => r.rule === 'INT-1' && r.hint === 'changed');
-  assert.deepEqual(risk.change, { was: 'ride ended, member', now: 'ride ended, member, duration', added: ['duration'], removed: [] });
+  const now = structuredClone(model);
+  const edge = (m, from, to) => m.edges.find((e) => e.from === from && e.to === to);
+  edge(now, 'http-api', 'status-page').verb = 'dock status JSON, low-battery count';   // BIKE-4's change: "battery" is new
+  edge(now, 'billing', 'pricing').verb = 'minutes, day total';                         // another CR's, on parts BIKE-4 leaves alone
+  edge(now, 'http-api', 'dock-network').verb = 'status check, slot reset';            // a rewording on a part BIKE-4 changes
+  const ran = runRules({ model: now, firstModel: model, impact, rules: RULES, cr: { summary: issue.summary, description: issue.description } });
+  const changed = ran.risks.filter((r) => r.rule === 'INT-1' && r.hint === 'changed');
+  assert.deepEqual(changed.map((r) => `${r.edges[0].from}->${r.edges[0].to}`), ['http-api->status-page']);
+  const [risk] = changed;
+  assert.deepEqual(risk.change, { was: 'dock status JSON', now: 'dock status JSON, low-battery count', added: ['low-battery count'], removed: [] });
+  assert.ok(risk.topics.includes('battery'));
   assert.equal(risk.severity, 'medium');
-  const rows = buildRows(ran.risks.map((r) => ({ ...r, status: 'open' })), { model, direct: impact.direct.map((d) => d.id) });
+  const rows = buildRows(ran.risks.map((r) => ({ ...r, status: 'open' })), { model: now, direct: impact.direct.map((d) => d.id) });
   const row = rows.find((r) => r.id === 'open:INT-1:changed');
-  assert.equal(row.fullTitle, 'Is Billing updated for duration that Ride service now sends?');
-  assert.equal(row.fullTitleMarks, 'Is ⟦c:Billing⟧ updated for ⟦d:duration⟧ that ⟦c:Ride service⟧ now sends?');
-  assert.equal(row.fullDetail, 'The interface changed in the architecture: was "ride ended, member".');
+  assert.equal(row.fullTitle, 'Is Status page updated for low-battery count that HTTP API now sends?');
+  assert.equal(row.fullTitleMarks, 'Is ⟦c:Status page⟧ updated for ⟦d:low-battery count⟧ that ⟦c:HTTP API⟧ now sends?');
+  assert.equal(row.fullDetail, 'The interface changed in the architecture: was "dock status JSON".');
+});
+
+// @doppel:req R43 -- many interfaces changed for one thing the CR adds: one question about it, not a count
+test('several interfaces changed for the same thing make one question about that thing', () => {
+  const issue = issues.find((i) => i.key === 'BIKE-4');
+  const impact = mapImpact({ model, labels: issue.labels, summary: issue.summary, description: issue.description });
+  const now = structuredClone(model);
+  for (const e of now.edges.filter((x) => ['http-api', 'dock-network'].includes(x.from) && ['dock-network', 'status-page', 'ride-service'].includes(x.to))) {
+    e.verb = `${e.verb}, battery level`;
+  }
+  const ran = runRules({ model: now, firstModel: model, impact, rules: RULES, cr: { summary: issue.summary, description: issue.description } });
+  const rows = buildRows(ran.risks.map((r) => ({ ...r, status: 'open' })), { model: now, direct: impact.direct.map((d) => d.id) });
+  const row = rows.find((r) => r.id === 'open:INT-1:changed');
+  assert.ok(row.riskIds.length > 1);
+  assert.match(row.fullTitle, /^Are .+ (both|all) updated for the change to battery\?$/);
+  assert.match(row.fullTitleMarks, /the change to ⟦d:battery⟧\?$/);
+  assert.match(row.fullDetail, new RegExp(`^${row.riskIds.length} interfaces changed for it in the architecture, for example `));
 });
 
 // @doppel:req R43 -- only both parts mentioned: a low reminder, at most three pairs, never a pair already asked about

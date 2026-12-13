@@ -309,11 +309,37 @@ export const labelItems = (verb) => String(verb ?? '').split(/\s*[,·/]\s*/).map
 // An item specific enough to count when the CR names it: two words or more, or one long word ("return" is too common).
 const telling = (item) => item.length >= 5 && (/\s/.test(item) || item.length >= 8);
 
+// Words that say nothing about what changed: filler, protocols and formats.
+const FILLER = new Set(['with', 'from', 'that', 'this', 'each', 'have', 'when', 'will', 'what', 'them', 'they', 'their', 'there',
+  'into', 'only', 'also', 'does', 'more', 'than', 'then', 'json', 'http', 'https', 'request', 'response', 'result', 'query', 'list', 'send', 'sends']);
+const stem = (w) => w.replace(/(ies)$/, 'y').replace(/(?<!s)s$/, '');
+/** The words of a text, stemmed ("bikes" -> "bike"); hyphenated words also count by their parts ("low-battery"). */
+const wordsOf = (s) => (String(s ?? '').toLowerCase().match(/[a-z][a-z0-9-]*[a-z0-9]/g) ?? [])
+  .flatMap((w) => [w, ...(w.includes('-') ? w.split('-') : [])])
+  .filter((w) => w.length >= 4 && !FILLER.has(w))
+  .map(stem);
+
+/**
+ * The words a changed label adds that the CR also uses ("battery"): what makes the change this CR's. Only words new to
+ * the whole architecture of the first analysis count: "slot" or "report" were there already and say nothing about
+ * this CR, nor do words of part names ("technician" of Technician page).
+ */
+function crWordsAdded(ctx, now) {
+  const first = ctx.firstModel ?? {};
+  const old = new Set([...arr(first.edges).flatMap((x) => wordsOf(x.verb)), ...arr(first.blocks).flatMap((b) => wordsOf(b.name ?? b.id))]);
+  const partWords = new Set([...ctx.blocks.values()].flatMap((b) => wordsOf(b.name ?? b.id)));
+  const t = crTexts(ctx);
+  const cr = new Set(wordsOf(`${t.summary} ${t.description}`));
+  return [...new Set(wordsOf(now))].filter((w) => !old.has(w) && !partWords.has(w) && cr.has(w));
+}
+
 /**
  * @doppel:req R43 -- why an interface counts as changing, and how sure that is:
- *   changed  its label differs from the first analysis (sure)
+ *   changed  its label differs from the first analysis, on a part the CR changes, and adds words the CR uses (sure)
  *   named    the CR names something it carries, such as "slot reset"
  *   parts    the CR names both of its parts and nothing more: only a reminder
+ * A label that changed for other work (another CR, a rewording) is not this CR's change: it counts only as named or
+ * mentioned, like any other interface.
  * -> { how, reasons, topics?, change? } or null when nothing points at it
  */
 function edgeEvidence(ctx, e) {
@@ -321,14 +347,24 @@ function edgeEvidence(ctx, e) {
   const both = crField(ctx, (t) => [e.from, e.to].every((id) => mentions(t, nameOf(ctx, id)) || mentions(t, id)));
   const bothFact = both ? [{ text: `The change request mentions ${from} and ${to}`, source: { kind: 'cr', field: both } }] : [];
   const first = arr(ctx.firstModel?.edges).filter((f) => f.from === e.from && f.to === e.to);
-  if (first.length > 0 && !first.some((f) => f.verb === e.verb)) {
-    const before = labelItems(first[0].verb);
-    const now = labelItems(e.verb);
-    return {
-      how: 'changed',
-      reasons: [{ text: `What ${from} sends ${to} was "${first.map((f) => f.verb).join('", "')}" at the first analysis and is now "${e.verb}"`, source: { kind: 'model', element: eKey(e) } }, ...bothFact],
-      change: { was: first[0].verb, now: e.verb, added: now.filter((x) => !before.includes(x)), removed: before.filter((x) => !now.includes(x)) },
-    };
+  const onChangedPart = ctx.direct.has(e.from) || ctx.direct.has(e.to);
+  if (first.length > 0 && !first.some((f) => f.verb === e.verb) && onChangedPart) {
+    const words = crWordsAdded(ctx, e.verb);
+    if (words.length) {
+      const before = labelItems(first[0].verb);
+      const now = labelItems(e.verb);
+      const field = crField(ctx, (t) => wordsOf(t).includes(words[0]));
+      return {
+        how: 'changed',
+        topics: words,
+        reasons: [
+          { text: `What ${from} sends ${to} was "${first.map((f) => f.verb).join('", "')}" at the first analysis and is now "${e.verb}"`, source: { kind: 'model', element: eKey(e) } },
+          { text: `The change request uses "${words.join('", "')}", which the new label adds`, source: { kind: 'cr', field } },
+          ...bothFact,
+        ],
+        change: { was: first[0].verb, now: e.verb, added: now.filter((x) => !before.includes(x)), removed: before.filter((x) => !now.includes(x)) },
+      };
+    }
   }
   // a short item ("return") counts only when the CR names both parts too: alone it is too common a word
   const topics = labelItems(e.verb).filter((item) => (telling(item) || (both && item.length >= 6)) && crField(ctx, (t) => mentions(t, item)));
