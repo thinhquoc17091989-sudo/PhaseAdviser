@@ -319,7 +319,7 @@ export function wantedNamesFor(model, phase) {
 
 // ------------------------------------------------------------ CR reader and analysis entry
 
-const CR_FIELDS = 'summary,description,labels,components,project,attachment,status,comment';
+const CR_FIELDS = 'summary,description,labels,components,project,attachment,status,comment,assignee';
 const CR_DESCRIPTION_LIMIT = 20000;
 
 // @doppel:req R54 -- text attachments (.txt, .eml, .md, .log, .csv, .json) are read as the viewing user (size-limited, untrusted text); every other attachment is returned as notRead
@@ -414,6 +414,8 @@ export async function readChangeRequest(issueKey, { client } = {}) {
     components: (Array.isArray(f.components) ? f.components : []).map((c) => c?.name).filter((n) => typeof n === 'string' && n !== ''),
     // @doppel:req R43 -- only the ids of the comments, so the timeline can say one was added; their text is not read
     comments: (Array.isArray(f.comment?.comments) ? f.comment.comments : []).map((c) => c?.id).filter((id) => id != null).map(String),
+    // @doppel:req R43 -- who works on the CR, so a part they own does not ask for their own OK
+    assignee: String(f.assignee?.displayName ?? ''),
   };
 }
 
@@ -558,7 +560,7 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
   const crText = { summary: cr.summary, description: fullText };
   const ran = runRules({
     model: current.model, firstModel, impact, packs, rules, custom: packSettings.custom,
-    issueKey: cr.issueKey, pageId: current.pageId, version: current.version, cr: crText,
+    issueKey: cr.issueKey, pageId: current.pageId, version: current.version, cr: { ...crText, assignee: cr.assignee ?? '' },
     changeKinds: confirmed?.changeKinds ?? [],
     stage,
   });
@@ -646,6 +648,10 @@ function ruleTitles() {
   if (!ruleTitleCache) ruleTitleCache = new Map([...loadCorePackRules(), ...loadSecurityPackRules()].map((r) => [r.id, r.title]));
   return ruleTitleCache;
 }
+// Design checks that need extra architecture facts (owners, platform rules) are extras: when the architecture does not
+// give those facts, the check stays quiet instead of adding a "not run" line to every panel.
+let designRuleCache = null;
+const designRules = () => (designRuleCache ??= new Set(loadCorePackRules().filter((r) => (r.tags ?? []).includes('design')).map((r) => r.id)));
 
 // @doppel:req R43,R47 -- one headline: open and handled risks and the blocks the change request touches
 function headlineOf(analysis, risks) {
@@ -705,7 +711,7 @@ export async function buildPanel(analysis, deps = {}) {
     if (earlier.has(r.id)) withFiles.earlier = earlier.get(r.id);
     if (historyMarks[r.id]) withFiles.mark = historyMarks[r.id];
     return mark
-      ? { ...withFiles, status: 'handled', handled: { by: mark.by ?? null, at: mark.at ?? null, note: mark.note ?? '' } }
+      ? { ...withFiles, status: 'handled', handled: { by: mark.by ?? null, at: mark.at ?? null, note: mark.note ?? '', ...(mark.skipped ? { skipped: true } : {}) } }
       : { ...withFiles, status: 'open' };
   };
   const risks = analysis.risks.map((r) => shape(r));
@@ -742,7 +748,7 @@ export async function buildPanel(analysis, deps = {}) {
     const mark = await reviewState.getHandled(analysis.issueKey, r.id, stage);
     risks.push({
       ...r, files: mapped(r, 'code'), tests: mapped(r, 'tests'), mark: 'no longer applies', status: 'closed',
-      ...(mark ? { handled: { by: mark.by ?? null, at: mark.at ?? null, note: mark.note ?? '' } } : {}),
+      ...(mark ? { handled: { by: mark.by ?? null, at: mark.at ?? null, note: mark.note ?? '', ...(mark.skipped ? { skipped: true } : {}) } } : {}),
     });
   }
 
@@ -808,7 +814,7 @@ export async function buildPanel(analysis, deps = {}) {
     rows,
     directBlocks: directIds,
     blockNames: Object.fromEntries(names),
-    notRun: notRunLines(analysis.skipped, ruleTitles()),
+    notRun: notRunLines((analysis.skipped ?? []).filter((x) => !designRules().has(x?.rule)), ruleTitles()),
     history: history
       // the commit link: the stored one of a done issue, else the approved commit in the repository
       ? { frozen, line: history.line, notice: history.notice, update: history.update ?? null, historyUrl: history.historyUrl, commitUrl: history.commitUrl ?? repoCommitLink(repoUrl, commit) }

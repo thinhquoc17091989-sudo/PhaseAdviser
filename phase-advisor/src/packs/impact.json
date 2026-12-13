@@ -16,7 +16,6 @@
       "tags": [],
       "severity": "low",
       "phases": {
-        "build": "low",
         "verify": "medium"
       },
       "focus": "{block} changes, and other parts work with it.",
@@ -65,7 +64,6 @@
       "tags": [],
       "severity": "low",
       "phases": {
-        "build": "low",
         "verify": "medium"
       },
       "focus": "{block} also serves requirements that the change request does not mention.",
@@ -73,6 +71,98 @@
       "checks": [
         "Check that the change keeps the other requirements of {block} working.",
         "Retest the requirements of {block} that the change request does not mention."
+      ]
+    },
+    {
+      "id": "IMP-4",
+      "pack": "impact",
+      "title": "New connection between parts",
+      "check": "newLink",
+      "params": {},
+      "needs": [
+        "edges"
+      ],
+      "tags": [
+        "design"
+      ],
+      "severity": "medium",
+      "phases": {
+        "build": "medium"
+      },
+      "focus": "{block} now works with a part it did not work with at the first analysis.",
+      "why": "Each new connection is one more place a later change has to reach. Fewer connections keep changes small (ISO 26262-6, loose coupling).",
+      "checks": [
+        "Write down in the design why {block} needs the new connection",
+        "Check whether a connection that exists already can carry it instead"
+      ]
+    },
+    {
+      "id": "IMP-5",
+      "pack": "impact",
+      "title": "Data already stored",
+      "check": "storedData",
+      "params": {},
+      "needs": [
+        "block.type"
+      ],
+      "tags": [
+        "design"
+      ],
+      "severity": "low",
+      "phases": {
+        "build": "low",
+        "verify": "medium"
+      },
+      "focus": "What {block} stores changes, and it already holds data from before the change.",
+      "why": "Data saved before the change stays as it was. The new code must still read it (SWEBOK v4, data persistence).",
+      "checks": [
+        "Decide what data saved before the change shows for the new fields",
+        "If old data needs the new fields, plan who fills them in, and when"
+      ]
+    },
+    {
+      "id": "IMP-6",
+      "pack": "impact",
+      "title": "Platform rules for a changed part",
+      "check": "platformRules",
+      "params": {},
+      "needs": [
+        "constraints"
+      ],
+      "tags": [
+        "design"
+      ],
+      "severity": "medium",
+      "phases": {
+        "build": "medium",
+        "verify": "medium"
+      },
+      "focus": "A platform rule applies to {block}.",
+      "why": "The design has to be checked against the rules it must keep (Automotive SPICE SWE.2, analyse the architecture).",
+      "checks": [
+        "Check that the change to {block} still meets the platform rules for it"
+      ]
+    },
+    {
+      "id": "IMP-7",
+      "pack": "impact",
+      "title": "Changed part with another owner",
+      "check": "otherOwner",
+      "params": {},
+      "needs": [
+        "block.owner"
+      ],
+      "tags": [
+        "design"
+      ],
+      "severity": "medium",
+      "phases": {
+        "build": "medium"
+      },
+      "focus": "{block} has an owner who is not working on this change request.",
+      "why": "The owner knows what else relies on the part, and must agree to the change (Automotive SPICE SWE.2, communicate the architecture).",
+      "checks": [
+        "Get the OK of the owner of {block} for the change"
       ]
     }
   ]

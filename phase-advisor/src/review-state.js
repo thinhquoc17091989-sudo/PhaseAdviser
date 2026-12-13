@@ -126,8 +126,8 @@ export function createReviewState({ kvs } = {}) {
 
     // @doppel:req R44 -- handled mark per Change_Request, risk and stage: who, when, note, evidence, and the question
     // as it was asked (the wording of a later version may differ)
-    async markHandled(issue, risk, { by, at = Date.now(), note = '', evidence = null, stage = null, question = null } = {}) {
-      const mark = { by, at, note, evidence, ...(stage ? { stage } : {}), ...(question ? { question } : {}) };
+    async markHandled(issue, risk, { by, at = Date.now(), note = '', evidence = null, stage = null, question = null, skipped = false } = {}) {
+      const mark = { by, at, note, evidence, ...(stage ? { stage } : {}), ...(question ? { question } : {}), ...(skipped ? { skipped: true } : {}) };
       await put(handledKey(issue, risk, stage), mark);
       return mark;
     },

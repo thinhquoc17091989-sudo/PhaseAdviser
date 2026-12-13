@@ -401,7 +401,148 @@ const SENTENCES = {
       detail: 'Nothing records it today, so misuse cannot be traced.',
     };
   },
+  // Design checks (SWEBOK v4, ISO 26262-6, Automotive SPICE SWE.2). INT-4, INT-5 and INT-6 usually join the question
+  // about the same interface (JOINS); these sentences are for when they stand alone.
+  'INT-4': (risks, ctx) => {
+    const { inner, X, many } = outsideOf(risks, ctx);
+    return {
+      title: pick(ctx.stage, {
+        build: `What does ${inner} do with requests from ${X} still on the old version?`,
+        verify: `Was ${inner} tested with ${X} on the old and the new version?`,
+      }),
+      detail: `The update of ${X} runs on ${many ? 'their' : 'its'} own schedule, so for a while old and new versions talk to each other.`,
+    };
+  },
+  'INT-5': (risks, ctx) => {
+    const sides = remoteSides(risks, ctx);
+    const s = sides[0];
+    if (sides.length > 1) {
+      const parts = uniq(sides.flatMap((x) => [x.remote, x.other])).map(ctx.part);
+      return {
+        title: pick(ctx.stage, {
+          build: `What happens on ${some(parts)} when the other side refuses or does not answer?`,
+          verify: `Was it tested what happens on ${some(parts)} when the other side does not answer?`,
+        }),
+        detail: `${plural(sides.length, 'changed interface')} go over the network, where a refused or missing answer is a normal case.`,
+      };
+    }
+    const [R, S] = [ctx.part(s.remote), ctx.part(s.other)];
+    return {
+      title: pick(ctx.stage, s.ui
+        ? { build: `What does ${R} show when ${S} refuses or does not answer?`, verify: `Was it tested what ${R} shows when ${S} does not answer?` }
+        : { build: `What does ${S} do when the answer from ${R} is slow or missing?`, verify: `Was it tested what ${S} does when the answer from ${R} is missing?` }),
+      detail: `${R} ${s.where} and reaches ${S} over the network, so a refused or missing answer is a normal case.`,
+    };
+  },
+  'INT-6': (risks, ctx) => {
+    const { q, msg } = queueOf(risks, ctx);
+    return {
+      title: pick(ctx.stage, {
+        build: `What happens if ${mark('i', msg)} arrives twice or out of order?`,
+        verify: `Was ${mark('i', msg)} tested arriving twice and out of order?`,
+      }),
+      detail: `It goes through ${ctx.part(q)}, which can deliver late or twice, and still holds messages in the old form when the change goes live.`,
+    };
+  },
+  'IMP-4': (risks, { part, stage }) => {
+    const edges = risks.flatMap((r) => arr(r.edges));
+    const e = edges[0];
+    const one = edges.length === 1;
+    return {
+      title: pick(stage, {
+        build: one ? `${part(e.from)} now also sends ${mark('i', message(e.verb))} to ${part(e.to)}. Is that needed?`
+          : `${plural(edges.length, 'new connection')} between parts, such as ${part(e.from)} to ${part(e.to)}. Are they all needed?`,
+      }),
+      detail: `${one ? 'It was' : 'They were'} not in the architecture at the first analysis. Each new connection is one more place a later change has to reach.`,
+    };
+  },
+  'IMP-5': (risks, { part, stage }) => {
+    const { S, A, what } = storeOf(risks, part);
+    return {
+      title: pick(stage, {
+        build: `Does data already in ${S} still work after the change to ${what}?`,
+        verify: `Was data saved before the change tested with the new ${what}?`,
+      }),
+      detail: `${S} keeps what ${A} sends it, and that changes. Data saved before stays in the old form.`,
+    };
+  },
+  'IMP-6': (risks, { part, stage }) => {
+    const rules = platformRulesOf(risks);
+    const X = list(mainBlocks(risks).map(part));
+    const what = rules.length === 1 ? `"${short(rules[0].text, 80)}"` : `its ${rules.length} platform rules`;
+    return {
+      title: pick(stage, { build: `Does the change to ${X} still meet ${what}?`, verify: `Was it checked that ${X} still meets ${what}?` }),
+      detail: rules.length === 1 ? `Platform rule ${rules[0].id} applies to it.` : rules.map((r) => `${r.id}: ${short(r.text, 60)}`).join(' · '),
+    };
+  },
+  'IMP-7': (risks, { part, stage }) => {
+    const owners = ownersOf(risks);
+    const o = owners[0];
+    return {
+      title: pick(stage, {
+        build: owners.length === 1 ? `Has ${o.owner}, the owner of ${part(o.block)}, agreed to the change?` : `Have the owners of ${some(owners.map((x) => part(x.block)))} agreed to the change?`,
+      }),
+      detail: owners.length === 1 ? 'The owner knows what else relies on the part.' : owners.map((x) => `${part(x.block)}: ${x.owner}`).join(' · '),
+    };
+  },
 };
+
+// ------------------------------------------------------------ helpers of the design checks
+
+/** The outside part(s) of an INT-4 row and the part on this side. */
+function outsideOf(risks, { part, blocks }) {
+  const all = uniq(risks.flatMap((r) => arr(r.blocks)));
+  const ext = all.filter((b) => blocks.get(b)?.role === 'external');
+  const inner = all.filter((b) => !ext.includes(b));
+  return { ext, X: ext.length ? list(ext.map(part)) : 'the outside part', inner: inner.length ? list(inner.map(part)) : 'this side', many: ext.length > 1 };
+}
+
+/** Per changed interface across machines: the part on the other machine, the part it reaches, and where it runs. */
+function remoteSides(risks, { blocks }) {
+  const out = [];
+  for (const r of risks) {
+    const e = arr(r.edges)[0];
+    if (!e) continue;
+    const far = (id) => blocks.get(id)?.type === 'ui' || blocks.get(id)?.role === 'external';
+    const remote = far(e.from) ? e.from : far(e.to) ? e.to : e.to;
+    const other = remote === e.from ? e.to : e.from;
+    if (out.some((x) => x.remote === remote && x.other === other)) continue;
+    const b = blocks.get(remote);
+    const ui = b?.type === 'ui';
+    out.push({ remote, other, ui, where: ui ? 'runs in the browser' : b?.role === 'external' ? 'is outside this repository' : 'runs on another machine' });
+  }
+  return out;
+}
+
+function queueOf(risks, { blocks }) {
+  const e = arr(risks[0]?.edges)[0] ?? { from: '', to: '', verb: '' };
+  const q = blocks.get(e.from)?.type === 'queue' ? e.from : e.to;
+  return { q, msg: message(e.verb) || 'the message' };
+}
+
+function storeOf(risks, part) {
+  const r = risks[0];
+  const e = arr(r?.edges)[0] ?? { from: '', to: '', verb: '' };
+  const added = arr(r?.change?.added);
+  const topics = arr(r?.topics);
+  const what = added.length && added.length <= 2 ? list(added.map((x) => mark('d', x))) : topics.length ? mark('d', topics[0]) : mark('i', message(e.verb));
+  return { S: part(e.to), A: part(e.from), what, whatText: plainText(what) };
+}
+
+const platformRulesOf = (risks) => uniq(risks.flatMap((r) => arr(r.facts)).map((f) => f?.text ?? '').filter((t) => /^Platform rule /.test(t)))
+  .map((t) => /^Platform rule (\S+) applies to .+?: (.*)$/.exec(t)).filter(Boolean).map((m) => ({ id: m[1], text: m[2] }));
+
+const ownersOf = (risks) => risks.map((r) => {
+  const f = arr(r.facts).find((x) => / is owned by /.test(x?.text ?? ''));
+  return { block: arr(r.blocks)[0], owner: f ? f.text.replace(/^.* is owned by /, '') : 'its owner' };
+});
+
+/**
+ * Design checks about an interface join the question already asked about it: the rollout of an outside part joins
+ * INT-3, errors across machines and messages through a queue join INT-1 (or INT-3). Their lines are added to the
+ * host's What to do, their risks to its risks; a check with no host question stands as its own row.
+ */
+const JOINS = { 'INT-4': ['INT-3'], 'INT-5': ['INT-1', 'INT-3'], 'INT-6': ['INT-1'] };
 
 // ------------------------------------------------------------ details: checks per item and the evidence table
 
@@ -566,6 +707,58 @@ const DETAILS = {
       evidence: { columns: ['Way in', 'Sends', 'In the CR'], rows },
     };
   },
+  'INT-4': (risks, ctx) => {
+    const { ext, inner } = outsideOf(risks, ctx);
+    return {
+      checks: ext.flatMap((x) => [
+        `Decide what ${plainText(inner)} does with requests from ${ctx.name(x)} still on the old version`,
+        `Test ${plainText(inner)} with ${ctx.name(x)} on the old and the new version`,
+      ]),
+      evidence: null,
+    };
+  },
+  'INT-5': (risks, ctx) => ({
+    checks: [
+      ...remoteSides(risks, ctx).map((s) => (s.ui
+        ? `Decide what ${ctx.name(s.remote)} shows when ${ctx.name(s.other)} refuses or does not answer`
+        : `Decide what ${ctx.name(s.other)} does when the answer from ${ctx.name(s.remote)} is slow, missing or unexpected`)),
+      'Make sure a request that fails is reported, not lost',
+    ],
+    evidence: null,
+  }),
+  'INT-6': (risks, ctx) => {
+    const { q, msg } = queueOf(risks, ctx);
+    return {
+      checks: [`Decide what happens when "${msg}" arrives twice or out of order`, `Decide what happens to messages already waiting in ${ctx.name(q)} when the change goes live`],
+      evidence: null,
+    };
+  },
+  'IMP-4': (risks, { name }) => {
+    const edges = risks.flatMap((r) => arr(r.edges));
+    return {
+      checks: [...uniq(edges.map((e) => `Write down in the design why ${name(e.from)} now needs ${name(e.to)}`)), 'Check whether a connection that exists already can carry it instead'],
+      evidence: { columns: ['From', 'To', 'Sends'], rows: edges.map((e) => [name(e.from), name(e.to), `"${message(e.verb)}"`]) },
+    };
+  },
+  'IMP-5': (risks, { part }) => {
+    const { whatText } = storeOf(risks, part);
+    return {
+      checks: [`Decide what data saved before the change shows for ${whatText}`, 'If old data needs it, plan who fills it in, and when'],
+      evidence: null,
+    };
+  },
+  'IMP-6': (risks, { name }) => {
+    const X = list(mainBlocks(risks).map(name));
+    const rules = platformRulesOf(risks);
+    return {
+      checks: rules.map((r) => `Check that ${X} still meets ${r.id}: ${short(r.text, 90)}`),
+      evidence: { columns: ['Rule', 'What it says'], rows: rules.map((r) => [r.id, r.text]) },
+    };
+  },
+  'IMP-7': (risks, { name }) => ({
+    checks: ownersOf(risks).map((o) => `Get the OK of ${o.owner} for the change to ${name(o.block)}`),
+    evidence: null,
+  }),
 };
 
 const stateOf = (r) => (r.status === 'closed' ? 'closed' : r.status === 'handled' ? 'handled' : 'open');
@@ -587,18 +780,40 @@ export function buildRows(risks, { model, direct = [], ruleTitles = new Map(), s
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(r);
   }
-  const rows = [];
+  // design checks about an interface join the question about the same interface, when there is one (JOINS)
+  const joined = new Map();
+  const pairOf = (e) => [e.from, e.to].sort().join('|');
   for (const [key, rs] of groups) {
-    const first = rs[0];
+    const hosts = JOINS[rs[0]?.rule];
+    if (!hosts) continue;
+    const stay = [];
+    for (const r of rs) {
+      const pair = arr(r.edges)[0] ? pairOf(r.edges[0]) : null;
+      const host = pair && [...groups].find(([k, hs]) => k !== key && hosts.includes(hs[0]?.rule)
+        && stateOf(hs[0]) === stateOf(r) && Boolean(hs[0].later) === Boolean(r.later)
+        && hs.some((h) => arr(h.edges).some((e) => pairOf(e) === pair)));
+      if (!host) { stay.push(r); continue; }
+      if (!joined.has(host[0])) joined.set(host[0], []);
+      joined.get(host[0]).push(r);
+    }
+    groups.set(key, stay);
+  }
+  const rows = [];
+  for (const [key, own] of groups) {
+    if (!own.length) continue;
+    const first = own[0];
+    const extra = joined.get(key) ?? [];
+    // the question is the host's own; the joined risks add their lines to What to do and count for handled
+    const rs = [...own, ...extra];
     // the stage the row is asked for: the current one, or the later one it waits for
     const rowCtx = { ...ctx, stage: first.stage ?? 'build' };
     // an AI suggestion outside the catalogue has no sentence of its own: its focus is the title
     const make = first.suggestion ? null : SENTENCES[first.rule];
-    const sentence = make ? make(rs, rowCtx) : null;
+    const sentence = make ? make(own, rowCtx) : null;
     // the question of another stage, and (for the stage before) the answer given then
     const askAt = (st) => {
       if (!make || !st) return null;
-      const s = make(rs, { ...ctx, stage: st });
+      const s = make(own, { ...ctx, stage: st });
       return s?.title ? { stage: st, titleMarks: s.title, title: plainText(s.title), beforeMarks: s.before ?? null, before: s.before ? plainText(s.before) : null } : null;
     };
     const atNow = now ?? rowCtx.stage;
@@ -608,13 +823,17 @@ export function buildRows(risks, { model, direct = [], ruleTitles = new Map(), s
     if (earlier) {
       // the question as it was asked then, when the answer kept it; else as it is asked now
       if (answered?.question) Object.assign(earlier, { titleMarks: answered.question, title: plainText(answered.question) });
-      earlier.handled = answered ? { by: answered.by ?? null, at: answered.at ?? null, note: answered.note ?? '' } : null;
+      earlier.handled = answered ? { by: answered.by ?? null, at: answered.at ?? null, note: answered.note ?? '', ...(answered.skipped ? { skipped: true } : {}) } : null;
     }
     const next = first.later ? null : askAt(otherStage(atNow, 1));
-    const details = !first.suggestion && DETAILS[first.rule] ? DETAILS[first.rule](rs, rowCtx) : null;
+    const details = !first.suggestion && DETAILS[first.rule] ? DETAILS[first.rule](own, rowCtx) : null;
+    const ownChecks = details?.checks?.length ? details.checks : own.flatMap((r) => arr(r.checks));
+    const byRule = new Map();
+    for (const r of extra) byRule.set(r.rule, [...(byRule.get(r.rule) ?? []), r]);
+    const extraChecks = [...byRule].flatMap(([rule, xs]) => (DETAILS[rule] ? DETAILS[rule](xs, rowCtx).checks : xs.flatMap((r) => arr(r.checks))));
     // The architecture page the facts come from: one link instead of one per fact.
     const page = rs.flatMap((r) => arr(r.facts)).map((f) => f?.source).find((s) => s?.kind === 'model' && s.pageId) ?? null;
-    const severity = rs.reduce((s, r) => ((RANK[r.severity] ?? 0) > (RANK[s] ?? 0) ? r.severity : s), first.severity);
+    const severity = own.reduce((s, r) => ((RANK[r.severity] ?? 0) > (RANK[s] ?? 0) ? r.severity : s), first.severity);
     const facts = [];
     for (const f of rs.flatMap((r) => arr(r.facts))) {
       if (!facts.some((x) => x.text === f.text)) facts.push(f);
@@ -641,7 +860,7 @@ export function buildRows(risks, { model, direct = [], ruleTitles = new Map(), s
       detailMarks: detailMarks ? clipMarked(detailMarks, DETAIL_MAX) : null,
       fullTitleMarks: titleMarks,
       fullDetailMarks: detailMarks ?? null,
-      chip: first.suggestion ? 'AI suggestion' : (sentence?.chip ?? chipOf(rs, name)),
+      chip: first.suggestion ? 'AI suggestion' : (sentence?.chip ?? chipOf(own, name)),
       // what must hold before release, asked in verify
       beforeMarks: sentence?.before ?? null,
       before: sentence?.before ? plainText(sentence.before) : null,
@@ -658,8 +877,8 @@ export function buildRows(risks, { model, direct = [], ruleTitles = new Map(), s
       edges: uniq(rs.flatMap((r) => arr(r.edges).map(edgeKey))),
       focus: uniq(rs.map((r) => r.focus).filter(Boolean)),
       facts,
-      why: rs.find((r) => r.why)?.why ?? null,
-      checks: details?.checks?.length ? uniq(details.checks) : uniq(rs.flatMap((r) => arr(r.checks))),
+      why: uniq([own.find((r) => r.why)?.why, ...[...byRule.values()].map((xs) => xs.find((r) => r.why)?.why)].filter(Boolean)).join(' ') || null,
+      checks: uniq([...ownChecks, ...extraChecks]),
       evidence: details?.evidence?.rows?.length ? details.evidence : null,
       architecture: page ? { pageId: page.pageId, version: page.version ?? null } : null,
       files: uniq(rs.flatMap((r) => arr(r.files))),
@@ -706,6 +925,8 @@ const MISSING_WORDS = {
   'block.privileged': 'which actions need a permission',
   'block.trustZone or role': 'which parts are public and which internal',
   'block.role': 'which parts are outside this repository',
+  'block.owner': 'who owns each part',
+  constraints: 'which platform rules apply to each part',
 };
 
 export function notRunLines(skipped, ruleTitles = new Map()) {

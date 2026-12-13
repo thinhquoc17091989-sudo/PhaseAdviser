@@ -184,8 +184,19 @@ test('the BIKE-4 panel renders summary, diagram frame, approval line, unknown la
   assert.match(text, /terminal-auth" names a part that is not in the approved architecture/);
   const open = panel.rows.filter((r) => r.state === 'open');
   assert.ok(open.length > 0 && open.length < panel.risks.length, 'rows merge the risks of one rule');
-  assert.equal(riskRows(tree).length, open.length);
-  for (const r of open) assert.ok(flatText(tree).includes(shown(r)), shown(r));
+  // low questions of now fold into "Show N low" under the others
+  const nowOpen = open.filter((r) => !r.later && !r.suggestion);
+  const folded = nowOpen.some((r) => r.severity !== 'low') ? nowOpen.filter((r) => r.severity === 'low') : [];
+  assert.equal(riskRows(tree).length, open.length - folded.length);
+  for (const r of open.filter((x) => !folded.includes(x))) assert.ok(flatText(tree).includes(shown(r)), shown(r));
+  if (folded.length) {
+    assert.ok(find(tree, 'Button').some((b) => textOf(b.children) === `Show ${folded.length} low`));
+    let asked = null;
+    const unfolded = expand(PanelView({ panel: withUnknown, showLow: true, onShowLow: (v) => { asked = v; } }));
+    assert.equal(riskRows(unfolded).length, open.length);
+    find(unfolded, 'Button').find((b) => textOf(b.children) === `Hide ${folded.length} low`).props.onClick();
+    assert.equal(asked, false);
+  }
   // one tab per phase: design and code, now, selected; verify next to it
   assert.deepEqual(tabLabels(tree).map((l) => l.replace(/ \(\d+\)$/, '')), ['Design & code', 'Verify', 'Timeline']);
   assert.equal(find(tree, 'Tabs').find((t) => t.props.id === 'phase-tabs').props.selected, 0);
@@ -300,7 +311,7 @@ test('a handled row shows the mark, offers no Mark handled and sits in the handl
   const { PanelView } = await loadPanelModule();
   const { resolvers } = setup();
   const first = await resolvers.getPanel(req('BIKE-4'));
-  const row = first.panel.rows.find((r) => r.riskIds.length > 1);
+  const row = first.panel.rows.find((r) => !r.later && r.riskIds.length > 1);
   const m = await resolvers.markHandled(req('BIKE-4', { payload: { riskIds: row.riskIds, note: 'done it' } }));
   assert.equal(m.ok, true);
   assert.deepEqual(m.riskIds, row.riskIds);
@@ -325,6 +336,28 @@ test('a handled row shows the mark, offers no Mark handled and sits in the handl
   assert.ok(!find(card, 'Button').some((b) => /Mark handled/.test(textOf(b.children))));
 });
 
+// @doppel:req R43,R44 -- Skip: one click, no note; the row is set aside as skipped and the timeline says who skipped it
+test('Skip sets a question aside without a note, shows who skipped it and logs it', async () => {
+  const { PanelView } = await loadPanelModule();
+  const { resolvers } = setup();
+  const first = await resolvers.getPanel(req('BIKE-4'));
+  const row = first.panel.rows.find((r) => r.state === 'open' && !r.later);
+  const skipped = [];
+  const card = expand(PanelView({ panel: first.panel, rowOpenId: row.id, onSkip: (r) => skipped.push(r.id) }));
+  find(card, 'Button').find((b) => textOf(b.children) === 'Skip').props.onClick();
+  assert.deepEqual(skipped, [row.id]);
+  const m = await resolvers.markHandled(req('BIKE-4', { payload: { riskIds: row.riskIds, note: '', skipped: true, question: row.fullTitleMarks } }));
+  assert.equal(m.ok, true);
+  assert.equal(m.mark.skipped, true);
+  const { panel } = await resolvers.getPanel(req('BIKE-4'));
+  const done = panel.rows.find((r) => r.state === 'handled' && r.rule === row.rule);
+  assert.equal(done.handled.skipped, true);
+  const doneCard = expand(PanelView({ panel, rowOpenId: done.id }));
+  assert.match(textOf(doneCard), /Answer \| Skipped by \| acc-1/);
+  assert.ok(!find(doneCard, 'Button').some((b) => textOf(b.children) === 'Skip'), 'a handled row offers no Skip');
+  assert.equal(panel.timeline[0].what[0], `Skipped: ${row.fullTitle}`);
+});
+
 // @doppel:req R43 -- a block clicked in the diagram filters the rows to that block; Show all clears it
 test('a block filter lists only the rows of that block and offers Show all', async () => {
   const { PanelView } = await loadPanelModule();
@@ -333,10 +366,10 @@ test('a block filter lists only the rows of that block and offers Show all', asy
   const block = 'dock-terminals';
   const tree = expand(PanelView({ panel, filter: block }));
   const text = textOf(tree);
-  const mine = panel.rows.filter((r) => r.state === 'open' && r.blocks.includes(block));
+  const mine = panel.rows.filter((r) => r.state === 'open' && !r.later && r.blocks.includes(block));
   assert.ok(mine.length > 0);
   assert.match(text, new RegExp(`Risks on ${panel.blockNames[block]} \\(${mine.length} open\\)`));
-  assert.equal(riskRows(tree).length, mine.length);
+  assert.equal(riskRows(tabPanel(tree, 0)).length, mine.length);
   let cleared = false;
   find(expand(PanelView({ panel, filter: block, onShowAll: () => { cleared = true; } })), 'Button')
     .find((b) => textOf(b.children) === 'Show all').props.onClick();
@@ -530,7 +563,7 @@ test('the panel lists the rows for now in their tab, what verify will ask in the
   const { resolvers } = setup();
   const { panel } = await resolvers.getPanel(req('BIKE-1'));
   assert.equal(panel.stage, 'build');
-  const [first, second] = panel.rows.filter((r) => r.state === 'open');
+  const [first, second] = panel.rows.filter((r) => r.state === 'open' && !r.later && r.severity !== 'low');
   const later = { ...first, id: 'open:later:X', later: true, stage: 'verify', title: 'Later row', titleMarks: 'Later row' };
   const ai = { ...second, id: 'open:AI-1', suggestion: true, chip: 'AI suggestion', title: 'AI row', titleMarks: 'AI row' };
   const p = { ...panel, statusName: 'In Progress', rows: [...panel.rows, later, ai] };
@@ -543,7 +576,7 @@ test('the panel lists the rows for now in their tab, what verify will ask in the
   assert.ok(flatText(now).indexOf('AI row') > flatText(now).indexOf(shown(first)), 'suggestions come after the rule rows');
   assert.ok(!textOf(now).includes('Later row'));
   // the verify questions of the rows, and the row only verify asks, are in the Verify tab
-  const coming = panel.rows.filter((r) => r.state === 'open' && r.next).length + 1;
+  const coming = panel.rows.filter((r) => r.state === 'open' && (r.later || r.next)).length + 1;
   assert.deepEqual(tabLabels(tree), ['Design & code', `Verify (${coming})`, 'Timeline']);
   const next = tabPanel(tree, 1);
   assert.ok(textOf(next).includes('Later row'));
@@ -599,7 +632,7 @@ test('in verify the design-and-code tab lists the questions and answers, and a c
   const { PanelView, RowDetails, withEarlierAnswer } = await loadPanelModule();
   const { resolvers } = setup();
   const { panel } = await resolvers.getPanel(req('BIKE-1'));
-  const [a, b] = panel.rows.filter((r) => r.state === 'open');
+  const [a, b] = panel.rows.filter((r) => r.state === 'open' && !r.later && r.severity !== 'low');
   const earlierA = { stage: 'build', title: 'Was it planned?', titleMarks: 'Was it planned?', handled: { by: 'Anna', at: Date.UTC(2026, 11, 4), note: 'Firmware 2.3' } };
   const earlierB = { stage: 'build', title: 'Was it changed?', titleMarks: 'Was it changed?', handled: null };
   const rows = [{ ...a, earlier: earlierA, next: null }, { ...b, earlier: earlierB, next: null }];

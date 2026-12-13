@@ -100,7 +100,7 @@ export function createIssuePanelResolvers({
       if (!issueKey) return fail('No valid Jira issue in this context.');
       const by = req?.context?.accountId;
       if (typeof by !== 'string' || !by) return fail('The viewing user is unknown.');
-      const { riskId, riskIds, note = '', evidence = null, question = null } = req?.payload ?? {};
+      const { riskId, riskIds, note = '', evidence = null, question = null, skipped = false } = req?.payload ?? {};
       const ids = Array.isArray(riskIds) ? riskIds : [riskId];
       if (ids.length === 0 || ids.some((id) => typeof id !== 'string' || !id)) return fail('A risk id is required.');
       if (typeof note !== 'string' || note.length > MAX_NOTE) return fail(`The note must be text of up to ${MAX_NOTE} characters.`);
@@ -116,11 +116,11 @@ export function createIssuePanelResolvers({
         if (ids.some((id) => !known.has(id))) return fail('This risk is not in the analysis of the change request.');
         const at = now();
         let mark = null;
-        for (const id of new Set(ids)) mark = await reviewState.markHandled(issueKey, id, { by, at, note: note.trim(), evidence, stage, question });
+        for (const id of new Set(ids)) mark = await reviewState.markHandled(issueKey, id, { by, at, note: note.trim(), evidence, stage, question, skipped: skipped === true });
         // @doppel:req R43 -- the answer goes into the timeline, with the question as it was asked
         if (typeof reviewState.getTimeline === 'function') {
           const title = question ? plainText(question) : '';
-          await reviewState.saveTimeline(issueKey, withEvent(await reviewState.getTimeline(issueKey), answerEvent({ at, by, title, note: note.trim(), stage })));
+          await reviewState.saveTimeline(issueKey, withEvent(await reviewState.getTimeline(issueKey), answerEvent({ at, by, title, note: note.trim(), stage, skipped: skipped === true })));
         }
         return { ok: true, issueKey, riskId: ids[0], riskIds: [...new Set(ids)], mark };
       } catch (e) {

@@ -422,7 +422,7 @@ export function CodeFact({ row, onMore = () => {} }) {
 // @doppel:req R43,R44 -- the card under an opened row: what to do (ticks kept per row), then the facts as a label list
 // (why, about, before release, the answer of the phase before, the answer, the code), then one main button. The
 // buttons open the details window, where the note is written and the mark saved; the earlier answer comes along.
-export function RowCard({ row, checked = [], onCheck = () => {}, onDetails = () => {}, onAsk = null, onTab = null }) {
+export function RowCard({ row, checked = [], onCheck = () => {}, onDetails = () => {}, onAsk = null, onTab = null, onSkip = null }) {
   const open = row.state === 'open';
   const checks = list(row.checks);
   const ticked = list(checked).filter((c) => checks.includes(c));
@@ -473,6 +473,8 @@ export function RowCard({ row, checked = [], onCheck = () => {}, onDetails = () 
             {onAsk ? <Button appearance="subtle" spacing="compact" onClick={() => onAsk(row)}>Ask Phase Advisor</Button> : <Box />}
             <Inline space="space.100" alignBlock="center">
               {!open ? <Button spacing="compact" onClick={() => onDetails(row.id)}>Open details</Button> : null}
+              {/* @doppel:req R43,R44 -- one click, no note: the question is set aside, and the timeline says who did it */}
+              {open && onSkip ? <Button appearance="subtle" spacing="compact" onClick={() => onSkip(row)}>Skip</Button> : null}
               {reuse ? <Button spacing="compact" onClick={() => onDetails(row.id)}>Mark handled…</Button> : null}
               {reuse ? <Button appearance="primary" spacing="compact" onClick={() => onDetails(row.id, { fill: 'earlier' })}>{`Use ${STAGE_LABEL[earlier.stage] ?? 'earlier'} answer…`}</Button> : null}
               {open && !reuse ? <Button appearance="primary" spacing="compact" onClick={() => onDetails(row.id)}>Mark handled…</Button> : null}
@@ -491,8 +493,10 @@ export function AnswerLine({ mark, stage = null }) {
   const rest = [mark?.at ? shortDate(mark.at) : null, mark?.note || null].filter(Boolean).join(': ');
   return (
     <Inline space="space.050" alignBlock="center" shouldWrap>
-      <Text size="small" color="color.text.success">{stage ? `✓ ${STAGE_LABEL[stage] ?? stage} ·` : '✓'}</Text>
-      {by && ACCOUNT_ID.test(by) ? <User accountId={by} /> : <Text size="small" color="color.text.success">{by ?? 'Someone'}</Text>}
+      <Text size="small" color={mark?.skipped ? 'color.text.subtle' : 'color.text.success'}>
+        {mark?.skipped ? (stage ? `Skipped in ${STAGE_LABEL[stage] ?? stage} by` : 'Skipped by') : (stage ? `✓ ${STAGE_LABEL[stage] ?? stage} ·` : '✓')}
+      </Text>
+      {by && ACCOUNT_ID.test(by) ? <User accountId={by} /> : <Text size="small" color={mark?.skipped ? 'color.text.subtle' : 'color.text.success'}>{by ?? 'Someone'}</Text>}
       {rest ? <Text size="small" color="color.text.subtle">{rest}</Text> : null}
     </Inline>
   );
@@ -893,6 +897,7 @@ export function PhaseTabs({
   stage = 'build', rows = [], statusName = null, filter = null, selectedId = null, rowOpenId = null, tab = null,
   timeline = null, freshCount = 0,
   checkedOf = () => [], onTab = () => {}, onToggleRow = () => {}, onDetails = () => {}, onCheck = () => {}, onAsk = null,
+  showLow = false, onShowLow = () => {}, onSkip = null,
 }) {
   const rs = list(rows);
   const nowRows = rs.filter((r) => !r.later);
@@ -901,6 +906,10 @@ export function PhaseTabs({
   const handled = nowRows.filter((r) => r.state === 'handled');
   const gone = nowRows.filter((r) => r.state === 'closed');
   const openCount = openRule.length + openAi.length;
+  // @doppel:req R43 -- low questions fold into one line under the others, unless one of them is open or selected
+  const main = openRule.filter((r) => r.severity !== 'low');
+  const lows = openRule.filter((r) => r.severity === 'low');
+  const showLows = showLow || lows.some((r) => r.id === rowOpenId || r.id === selectedId);
   // an opened row's card starts under its question, as the question does (no line between rows: a 1px line drawn on a
   // scaled screen comes out one or two pixels thick, so the rows looked uneven)
   const rowList = (xs) => xs.map((r) => (
@@ -911,7 +920,7 @@ export function PhaseTabs({
           <Inline space="space.100" alignBlock="start" alignInline="start" grow="fill">
             <Box xcss={lozengeColumn} />
             <Box xcss={factValue}>
-              <RowCard row={r} checked={checkedOf(r.id)} onCheck={(c) => onCheck(c, r.id)} onDetails={onDetails} onAsk={onAsk} onTab={onTab} />
+              <RowCard row={r} checked={checkedOf(r.id)} onCheck={(c) => onCheck(c, r.id)} onDetails={onDetails} onAsk={onAsk} onTab={onTab} onSkip={onSkip} />
             </Box>
           </Inline>
         </Box>
@@ -923,7 +932,17 @@ export function PhaseTabs({
       <Text size="small" color="color.text.subtle">
         {['Now', statusName, counted([[openCount, 'open'], [handled.length, 'handled'], [gone.length, 'gone']]) || 'Nothing to ask'].filter(Boolean).join(' · ')}
       </Text>
-      {rowList([...openRule, ...openAi, ...handled, ...gone])}
+      {rowList(main)}
+      {lows.length && main.length ? (
+        <Box paddingInlineStart="space.075">
+          <Inline space="space.100" alignBlock="center">
+            <Box xcss={lozengeColumn} />
+            <Button appearance="subtle" spacing="compact" onClick={() => onShowLow(!showLows)}>{showLows ? `Hide ${lows.length} low` : `Show ${lows.length} low`}</Button>
+          </Inline>
+        </Box>
+      ) : null}
+      {showLows || !main.length ? rowList(lows) : null}
+      {rowList([...openAi, ...handled, ...gone])}
       {openCount === 0 ? <Text size="small" color="color.text.subtle">{filter ? 'Nothing open on this part.' : 'Nothing open.'}</Text> : null}
     </Stack>
   );
@@ -995,6 +1014,7 @@ export function PanelView({
   panel, openId = null, selectedId = null, filter = null, expanded = false, viewId = null, tab = null, rowOpenId = null, detailTab = null,
   note = '', checked = [], checkedOf = null, busy = false, markError = null, form = null, formError = null,
   onOpen = () => {}, onClose = () => {}, onNote = () => {}, onCheck = () => {}, onMark = () => {}, onShowAll = () => {}, onTab = () => {}, onToggleRow = () => {},
+  showLow = false, onShowLow = () => {}, onSkip = null,
   onExpand = () => {}, onView = () => {}, onAsk = null, askError = null, onSources = null,
   pick = {}, onTogglePart, onSetParts, onPickView, onToggleKind, onDescription, onSave,
 }) {
@@ -1048,12 +1068,13 @@ export function PanelView({
         <SectionMessage appearance="information"><Text>No block was matched. Add block:&lt;block id&gt; labels to the change request.</Text></SectionMessage>
       ) : null}
       <FilterLine filter={filter} selectedId={selectedId} selectedTitle={rows.find((r) => r.id === selectedId)?.title ?? null} blockName={blockName} openCount={openRows.length} inside={inside} onShowAll={onShowAll} onView={onView} />
+      {markError && !open ? <SectionMessage appearance="error"><Text>{markError}</Text></SectionMessage> : null}
       {ok && rows.length > 0 ? (
         <PhaseTabs
           stage={stage} rows={shown} statusName={panel?.statusName ?? null} filter={filter} selectedId={selectedId} rowOpenId={rowOpenId} tab={tab}
           timeline={Array.isArray(panel?.timeline) ? panel.timeline : null} freshCount={panel?.freshCount ?? 0}
           checkedOf={checkedOf ?? ((id) => (id === openId ? checked : []))} onTab={onTab} onToggleRow={onToggleRow}
-          onDetails={onOpen} onCheck={onCheck} onAsk={onAsk}
+          onDetails={onOpen} onCheck={onCheck} onAsk={onAsk} showLow={showLow} onShowLow={onShowLow} onSkip={onSkip}
         />
       ) : null}
       {notRun.length ? (
@@ -1124,6 +1145,7 @@ export const IssuePanel = () => {
   const [tab, setTab] = useState(null);
   const [rowOpenId, setRowOpenId] = useState(null);
   const [detailTab, setDetailTab] = useState(null);
+  const [showLow, setShowLow] = useState(false);
   const [viewId, setViewId] = useState(null);
   // Another view: the filter was a block of the old view, so it goes.
   const showView = useCallback((id) => { setViewId(id); setFilter(null); }, []);
@@ -1240,6 +1262,23 @@ export const IssuePanel = () => {
     }
   };
 
+  // @doppel:req R43,R44 -- Skip: the question is marked with no note, as skipped
+  const skip = async (row) => {
+    setBusy(true);
+    setMarkError(null);
+    try {
+      const r = await invoke('markHandled', { riskIds: list(row.openIds).length ? row.openIds : row.riskIds, note: '', skipped: true, evidence: null, question: String(row.fullTitleMarks ?? row.fullTitle ?? '').slice(0, 1000) || null });
+      if (!r?.ok) { setMarkError(r?.error ?? 'The question could not be skipped.'); return; }
+      setRowOpenId(null);
+      setTicks((m) => { const { [row.id]: _, ...rest } = m; return rest; });
+      await load();
+    } catch (e) {
+      setMarkError(e?.message ?? 'The question could not be skipped.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const toggle = (key) => (v) => setForm((f) => {
     const cur = list(f?.[key]);
     return { ...f, [key]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] };
@@ -1297,6 +1336,9 @@ export const IssuePanel = () => {
         return { ...m, [id]: xs.includes(c) ? xs.filter((x) => x !== c) : [...xs, c] };
       })}
       onMark={mark}
+      onSkip={skip}
+      showLow={showLow}
+      onShowLow={setShowLow}
       onAsk={canAsk ? ask : null}
       askError={askError}
       onSources={openSources}

@@ -123,8 +123,8 @@ export function advanceTimeline(stored, { facts, rows, at }) {
 }
 
 /** An answer given in the panel, as an event of its own. */
-export function answerEvent({ at, by = null, title = '', note = '', stage = null }) {
-  return { at, causes: [{ cause: 'answer', by, title: short(title), note: short(note), stage }], effects: [] };
+export function answerEvent({ at, by = null, title = '', note = '', stage = null, skipped = false }) {
+  return { at, causes: [{ cause: 'answer', by, title: short(title), note: short(note), stage, ...(skipped ? { skipped: true } : {}) }], effects: [] };
 }
 
 /** The timeline with one more event (an answer), the oldest dropped past MAX_EVENTS. */
@@ -170,7 +170,7 @@ export function causeLines(causes, { nameOf = (l) => l } = {}) {
     else if (c.cause === 'status') lines.push(`Moved to ${c.to}${c.stage ? ` · phase ${STAGE_NAME[c.stage] ?? c.stage}` : ''}`);
     else if (c.cause === 'code') {
       lines.push(c.commits ? `${plural(c.commits, 'new commit')}` : `${plural(c.pullRequests, 'pull request')}${c.to ? `, ${String(c.to).toLowerCase()}` : ''}`);
-    } else if (c.cause === 'answer') lines.push(`Answered: ${c.title}`);
+    } else if (c.cause === 'answer') lines.push(`${c.skipped ? 'Skipped' : 'Answered'}: ${c.title}`);
     else lines.push('Changed');
   }
   return lines;

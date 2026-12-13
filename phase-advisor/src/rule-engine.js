@@ -130,6 +130,7 @@ function fieldPresent(model, field) {
   const f = field.trim();
   if (f === 'blocks') return blocks.length > 0;
   if (f === 'edges') return edges.length > 0;
+  if (f === 'constraints') return Array.isArray(model?.constraints) && model.constraints.length > 0;
   if (f.startsWith('block.')) return blocks.some((b) => has(b?.[f.slice(6)]));
   if (f.startsWith('edge.')) return edges.some((e) => has(e?.[f.slice(5)]));
   return blocks.some((b) => has(b?.[f])) || edges.some((e) => has(e?.[f]));
@@ -466,8 +467,119 @@ function externalCounterpart(ctx) {
   return [...sure, ...fewPairs(weak, sure)];
 }
 
+// ------------------------------------------------------------ design checks (SWEBOK v4, ISO 26262-6, Automotive SPICE SWE.2)
+
+/** Interfaces this CR surely changes: the label changed, or the CR names what it carries. Reminders do not count. */
+function changingEdges(ctx) {
+  const out = [];
+  for (const e of modelEdges(ctx)) {
+    if (!ctx.blocks.has(e.from) || !ctx.blocks.has(e.to) || e.from === e.to) continue;
+    const ev = edgeEvidence(ctx, e);
+    if (ev && ev.how !== 'parts') out.push({ e, ev });
+  }
+  return out;
+}
+
+const platformOf = (ctx, id) => arr(ctx.model?.platform).find((p) => arr(p.runs).includes(id)) ?? null;
+/** A part on another machine than the server: a user interface, a part outside the repository, or one a client runs. */
+const isRemote = (ctx, id) => {
+  const b = ctx.blocks.get(id);
+  return b?.type === 'ui' || b?.role === 'external' || ['client', 'external'].includes(platformOf(ctx, id)?.kind);
+};
+const designFinding = (ctx, e, ev, block, lead) => ({
+  target: eKey(e), block, blocks: [e.from, e.to], edges: [e],
+  facts: [...lead, edgeFact(ctx, e), ...ev.reasons],
+  hint: ev.how,
+  ...(ev.topics ? { topics: ev.topics } : {}),
+  ...(ev.change ? { change: ev.change } : {}),
+});
+
+// INT-4: a changed interface with a part outside this repository: for a while, old and new versions talk to each other
+function mixedVersions(ctx) {
+  return changingEdges(ctx)
+    .filter(({ e }) => isExternal(ctx, e.from) !== isExternal(ctx, e.to))
+    .map(({ e, ev }) => {
+      const ext = isExternal(ctx, e.from) ? e.from : e.to;
+      const inner = ext === e.from ? e.to : e.from;
+      return designFinding(ctx, e, ev, inner, [{ text: `${nameOf(ctx, ext)} is outside this repository and is updated on its own schedule`, source: { kind: 'model', element: ext } }]);
+    });
+}
+
+// INT-5: a changed interface between machines (a browser, a terminal, a gateway and the server, or two hosts)
+function acrossMachines(ctx) {
+  return changingEdges(ctx)
+    .filter(({ e }) => {
+      if (isRemote(ctx, e.from) || isRemote(ctx, e.to)) return true;
+      const [a, b] = [platformOf(ctx, e.from), platformOf(ctx, e.to)];
+      return a && b && a.id !== b.id;
+    })
+    .map(({ e, ev }) => {
+      const remote = isRemote(ctx, e.from) ? e.from : isRemote(ctx, e.to) ? e.to : e.to;
+      const other = remote === e.from ? e.to : e.from;
+      const b = ctx.blocks.get(remote);
+      const where = b?.type === 'ui' ? 'runs in the browser' : b?.role === 'external' ? 'is outside this repository' : `runs on ${platformOf(ctx, remote)?.name ?? 'another machine'}`;
+      return designFinding(ctx, e, ev, ctx.direct.has(other) ? other : remote, [{ text: `${nameOf(ctx, remote)} ${where} and reaches ${nameOf(ctx, other)} over the network`, source: { kind: 'model', element: remote } }]);
+    });
+}
+
+// INT-6: a changed message that goes through a queue
+function queuedMessage(ctx) {
+  return changingEdges(ctx)
+    .filter(({ e }) => [e.from, e.to].some((id) => ctx.blocks.get(id)?.type === 'queue'))
+    .map(({ e, ev }) => {
+      const q = ctx.blocks.get(e.from)?.type === 'queue' ? e.from : e.to;
+      const other = q === e.from ? e.to : e.from;
+      return designFinding(ctx, e, ev, other, [{ text: `${nameOf(ctx, q)} is a queue`, source: { kind: 'model', element: q } }]);
+    });
+}
+
+// IMP-4: a link between two parts that was not in the architecture at the first analysis, on a part the CR changes.
+// A link to a new part comes with that part: the question is then the part, not the link, so it is not asked.
+function newLink(ctx) {
+  const first = arr(ctx.firstModel?.edges);
+  if (!first.length) return [];
+  const before = new Set(first.flatMap((e) => [`${e.from}>${e.to}`, `${e.to}>${e.from}`]));
+  const oldParts = new Set(arr(ctx.firstModel?.blocks).map((b) => b.id));
+  return modelEdges(ctx)
+    .filter((e) => e.from !== e.to && oldParts.has(e.from) && oldParts.has(e.to) && ctx.blocks.has(e.from) && ctx.blocks.has(e.to))
+    .filter((e) => !before.has(eKey(e)) && (ctx.direct.has(e.from) || ctx.direct.has(e.to)))
+    .map((e) => ({
+      target: eKey(e), block: e.from, blocks: [e.from, e.to], edges: [e],
+      facts: [{ text: `${nameOf(ctx, e.from)} sends ${nameOf(ctx, e.to)} "${e.verb}", which was not in the architecture at the first analysis`, source: { kind: 'model', element: eKey(e) } }],
+    }));
+}
+
+// IMP-5: what goes into a store changes; the store already holds data from before
+function storedData(ctx) {
+  return changingEdges(ctx)
+    .filter(({ e }) => ctx.blocks.get(e.to)?.type === 'store')
+    .map(({ e, ev }) => designFinding(ctx, e, ev, e.to, [{ text: `${nameOf(ctx, e.to)} stores what ${nameOf(ctx, e.from)} sends it`, source: { kind: 'model', element: e.to } }]));
+}
+
+// IMP-6: platform rules that apply to a changed part, by its id or by the platform that runs it; one finding per part
+function platformRules(ctx) {
+  const out = [];
+  for (const id of [...ctx.direct].filter((x) => ctx.blocks.has(x))) {
+    const rules = arr(ctx.model?.constraints).filter((c) => isStr(c?.text) && c.text.trim()
+      && (arr(c.applies).includes(id) || (platformOf(ctx, id) && arr(c.applies).includes(platformOf(ctx, id).id))));
+    if (!rules.length) continue;
+    out.push({ block: id, facts: rules.map((c) => ({ text: `Platform rule ${c.id} applies to ${nameOf(ctx, id)}: ${c.text.trim()}`, source: { kind: 'model', element: c.id } })) });
+  }
+  return out;
+}
+
+// IMP-7: a changed part whose owner is not the person working on the CR
+function otherOwner(ctx) {
+  const me = String(ctx.cr?.assignee ?? '').trim().toLowerCase();
+  return [...ctx.direct]
+    .map((id) => ctx.blocks.get(id))
+    .filter((b) => b && isStr(b.owner) && b.owner.trim() && b.owner.trim().toLowerCase() !== me)
+    .map((b) => ({ block: b.id, facts: [{ text: `${b.name ?? b.id} is owned by ${b.owner.trim()}`, source: { kind: 'model', element: b.id } }] }));
+}
+
 for (const [name, fn] of Object.entries({
   neighbours, sharedData, carriedRequirements, blockWithoutTests, requirementWithoutTest, changedEdge, multiConsumer, externalCounterpart,
+  mixedVersions, acrossMachines, queuedMessage, newLink, storedData, platformRules, otherOwner,
 })) registerCheck(name, fn);
 
 // ------------------------------------------------------------ security example pack (optional)

@@ -27,11 +27,14 @@ function rowsOf(key, stage = 'build') {
 
 // @doppel:req R43 -- BIKE-1 while building: one row per rule, high first, each a question the team answers, in plain words
 test('BIKE-1 risks merge into one row per rule, each a review question while building', () => {
-  const { risks, rows } = rowsOf('BIKE-1');
-  assert.equal(risks.length, 14);
-  assert.deepEqual(rows.map((r) => r.rule), ['SEC-1', 'SEC-2', 'INT-1', 'INT-3', 'SEC-3', 'IMP-1', 'IMP-3']);
-  assert.deepEqual(rows.map((r) => r.severity), ['high', 'high', 'medium', 'medium', 'medium', 'low', 'low']);
-  const by = (rule) => rows.find((r) => r.rule === rule);
+  const { risks, rows: all } = rowsOf('BIKE-1');
+  assert.equal(risks.length, 20);
+  // "do the neighbours still work" and "are the other requirements retested" wait for Verify
+  assert.deepEqual(all.filter((r) => r.later).map((r) => r.rule), ['IMP-1', 'IMP-3']);
+  const rows = all.filter((r) => !r.later);
+  assert.deepEqual(rows.map((r) => r.rule), ['SEC-1', 'SEC-2', 'IMP-7', 'INT-1', 'INT-3', 'SEC-3']);
+  assert.deepEqual(rows.map((r) => r.severity), ['high', 'high', 'medium', 'medium', 'medium', 'medium']);
+  const by = (rule) => all.find((r) => r.rule === rule);
   assert.equal(by('SEC-1').title, 'Does the change send logins or personal data from Dock terminals, Status page and Technician page to HTTP API?');
   assert.equal(by('SEC-1').detail, 'Those interfaces are plain HTTP from outside, so anything on them can be read on the way.');
   assert.equal(by('SEC-1').riskIds.length, 3);
@@ -45,9 +48,16 @@ test('BIKE-1 risks merge into one row per rule, each a review question while bui
   assert.equal(by('INT-3').detail, 'The CR mentions "technician reset"; one interface carries it. Dock terminals is not in this repository.');
   assert.doesNotMatch(`${by('INT-3').title} ${by('INT-3').detail} ${by('INT-3').checks.join(' ')}`, /owner/);
   assert.equal(by('SEC-3').title, 'Is it recorded who did slot reset or mark repair fixed on HTTP API, and when?');
-  assert.equal(by('IMP-1').title, 'Do Dock network, Ride service, Dock terminals and 2 more still work with the changed parts?');
+  assert.equal(by('IMP-1').title, 'Were Dock network, Ride service, Dock terminals and 2 more tested with the changed parts?');
   assert.ok(!/HTTP API|Maintenance|Technician page/.test(by('IMP-1').detail), 'the changed parts are not their own neighbours');
-  assert.equal(by('IMP-3').title, 'Are the 3 other requirements of HTTP API retested with this change?');
+  assert.equal(by('IMP-3').title, 'Were the 3 other requirements of HTTP API retested?');
+  // design checks: the owners of the changed parts; errors across machines and the rollout of an outside part join
+  // the question about the same interface
+  assert.equal(by('IMP-7').title, 'Have the owners of HTTP API, Maintenance and Technician page agreed to the change?');
+  assert.ok(by('INT-1').checks.includes('Decide what Technician page shows when HTTP API refuses or does not answer'));
+  assert.ok(by('INT-3').checks.includes('Decide what HTTP API does with requests from Dock terminals still on the old version'));
+  assert.ok(!all.some((r) => ['INT-4', 'INT-5'].includes(r.rule)), 'no row of their own');
+  assert.ok(by('INT-3').riskIds.some((id) => id.includes(':INT-4:')), 'the joined risk is handled with the row');
   // the panel draws the marked names: ▣ components, ⇄ interfaces
   assert.equal(by('INT-1').fullTitleMarks, 'Are ⟦c:HTTP API⟧, ⟦c:Dock network⟧ and ⟦c:Riding⟧ all updated for the change to ⟦i:slot reset⟧?');
   for (const r of rows) assert.ok(r.title.endsWith('?') || r.title.endsWith('…'), `${r.rule} asks a question`);
@@ -60,7 +70,7 @@ test('BIKE-1 risks merge into one row per rule, each a review question while bui
     assert.equal(r.later, false);
   }
   // every risk sits in exactly one row
-  assert.deepEqual(rows.flatMap((r) => r.riskIds).sort(), risks.map((r) => r.id).sort());
+  assert.deepEqual(all.flatMap((r) => r.riskIds).sort(), risks.map((r) => r.id).sort());
 });
 
 // @doppel:req R43 -- the same risks asked when verifying: test, try and show instead of build and keep
@@ -110,12 +120,12 @@ test('verify asks the before-release check under the interface and data question
 // @doppel:req R43 -- a risk for a later stage is a row marked later, and the summary counts only the rows for now
 test('rows of a later stage are marked later and not counted', () => {
   const { risks, direct, indirect } = rowsOf('BIKE-1');
-  const marked = risks.map((r) => (r.rule === 'IMP-1' ? { ...r, later: true, stage: 'verify', severity: 'medium' } : r));
+  const marked = risks.map((r) => (r.rule === 'SEC-3' ? { ...r, later: true, stage: 'verify', severity: 'medium' } : r));
   const rows = buildRows(marked, { model, direct, ruleTitles: titles });
-  const imp1 = rows.find((r) => r.rule === 'IMP-1');
-  assert.equal(imp1.later, true);
-  assert.equal(imp1.title, 'Were Dock network, Ride service, Dock terminals and 2 more tested with the changed parts?');
-  assert.deepEqual(summarise(rows, { model, direct, indirect }).open, { high: 2, medium: 3, low: 1 });
+  const sec3 = rows.find((r) => r.rule === 'SEC-3');
+  assert.equal(sec3.later, true);
+  assert.equal(sec3.title, 'Does slot reset or mark repair fixed on HTTP API now record who did it?');
+  assert.deepEqual(summarise(rows, { model, direct, indirect }).open, { high: 2, medium: 3, low: 0 });
 });
 
 // @doppel:req R43 -- the details: why from the rule, one check per item, the evidence as a table, one architecture page
@@ -178,7 +188,7 @@ test('summarise names the touched blocks, the neighbours and open rows per sever
   const s = summarise(rows, { model, direct, indirect });
   assert.deepEqual(s.touches, ['HTTP API', 'Maintenance', 'Technician page']);
   assert.equal(s.neighbours, 5);
-  assert.deepEqual(s.open, { high: 2, medium: 3, low: 2 });
+  assert.deepEqual(s.open, { high: 2, medium: 4, low: 0 });
 });
 
 // @doppel:req R43,R45 -- the approval line is short: day month year and a 7 character commit
@@ -220,10 +230,11 @@ test('requirements of any id scheme are named by their text', () => {
 
 // @doppel:req R43 -- a CR that names no requirement cannot be read as leaving the others alone: ask which it changes
 test('BIKE-6 names no requirement: the row asks which ones the CR changes', () => {
-  const { rows } = rowsOf('BIKE-6');
-  const imp3 = rows.find((r) => r.rule === 'IMP-3');
-  assert.equal(imp3.title, 'Which requirements of Billing and Reservations does the CR change?');
-  assert.equal(imp3.detail, 'The CR names none; the ones it leaves alone need a retest.');
+  // the retest is asked in Verify: while building, the row waits there
+  const imp3 = rowsOf('BIKE-6').rows.find((r) => r.rule === 'IMP-3');
+  assert.equal(imp3.later, true);
+  assert.equal(imp3.title, 'Were the requirements of Billing and Reservations retested?');
+  assert.equal(imp3.detail, 'The CR does not say which ones it changes.');
   assert.equal(rowsOf('BIKE-6', 'verify').rows.find((r) => r.rule === 'IMP-3').title,
     'Were the requirements of Billing and Reservations retested?');
 });
@@ -321,7 +332,8 @@ test('several interfaces changed for the same thing make one question about that
   assert.ok(row.riskIds.length > 1);
   assert.match(row.fullTitle, /^Are .+ (both|all) updated for the change to battery\?$/);
   assert.match(row.fullTitleMarks, /the change to ⟦d:battery⟧\?$/);
-  assert.match(row.fullDetail, new RegExp(`^${row.riskIds.length} interfaces changed for it in the architecture, for example `));
+  const own = row.riskIds.filter((id) => id.includes(':INT-1:')).length;
+  assert.match(row.fullDetail, new RegExp(`^${own} interfaces changed for it in the architecture, for example `));
 });
 
 // @doppel:req R43 -- only both parts mentioned: a low reminder, at most three pairs, never a pair already asked about

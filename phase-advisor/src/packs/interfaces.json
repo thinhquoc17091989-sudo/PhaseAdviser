@@ -69,6 +69,77 @@
         "Plan the change on the other side of the interface, and when it goes live.",
         "Test {block} against the new version of the outside part before release."
       ]
+    },
+    {
+      "id": "INT-4",
+      "pack": "interfaces",
+      "title": "Old and new versions side by side",
+      "check": "mixedVersions",
+      "params": {},
+      "needs": [
+        "block.role"
+      ],
+      "tags": [
+        "design"
+      ],
+      "severity": "medium",
+      "phases": {
+        "build": "medium",
+        "verify": "medium"
+      },
+      "focus": "An interface of {block} with a part outside this repository changes, so old and new versions run side by side for a while.",
+      "why": "The outside part is updated on its own schedule. Until then, old and new versions talk to each other (SWEBOK v4, integration and interoperability).",
+      "checks": [
+        "Decide what {block} does with requests from an outside part still on the old version"
+      ]
+    },
+    {
+      "id": "INT-5",
+      "pack": "interfaces",
+      "title": "Changed interface across machines",
+      "check": "acrossMachines",
+      "params": {},
+      "needs": [
+        "edges"
+      ],
+      "tags": [
+        "design"
+      ],
+      "severity": "medium",
+      "phases": {
+        "build": "medium",
+        "verify": "low"
+      },
+      "focus": "A changed interface of {block} goes over the network to another machine.",
+      "why": "Over the network, a refused, slow or missing answer is a normal case, not a rare one (SWEBOK v4, errors and fault tolerance).",
+      "checks": [
+        "Decide what happens when the other side refuses, is slow, or does not answer",
+        "Make sure a request that fails is reported, not lost"
+      ]
+    },
+    {
+      "id": "INT-6",
+      "pack": "interfaces",
+      "title": "Changed message through a queue",
+      "check": "queuedMessage",
+      "params": {},
+      "needs": [
+        "block.type"
+      ],
+      "tags": [
+        "design"
+      ],
+      "severity": "medium",
+      "phases": {
+        "build": "medium",
+        "verify": "medium"
+      },
+      "focus": "A changed message of {block} goes through a queue.",
+      "why": "A queue can deliver a message twice or late, and still holds messages in the old form when the change goes live (SWEBOK v4, concurrency and events).",
+      "checks": [
+        "Decide what happens when the message arrives twice or out of order",
+        "Decide what happens to messages already waiting in the queue when the change goes live"
+      ]
     }
   ]
 }
