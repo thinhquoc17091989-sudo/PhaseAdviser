@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ForgeReconciler, {
   Box, Button, Checkbox, Code, DynamicTable, Em, Frame, Heading, Inline, Link, Lozenge, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle,
-  ModalTransition, Pressable, SectionMessage, Select, Stack, Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, Tooltip, xcss,
+  ModalTransition, Pressable, SectionMessage, Select, Stack, Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, Tooltip, User, xcss,
 } from '@forge/react';
 import { events, invoke, rovo, router } from '@forge/bridge';
 import { EVENTS, nextFilter, rowsOfBlock } from './diagram-focus.js';
@@ -11,15 +11,23 @@ import { viewOfRow } from './views.js';
 // @doppel:begin block=issue-panel req=R35,R43,R44,R45,R53 design=codegeist-phase-advisor/evidence/analysis
 
 const SEVERITY_APPEARANCE = { high: 'removed', medium: 'moved', low: 'default' };
-const SEVERITY_BAR = { high: 'color.background.danger.bold', medium: 'color.background.warning.bold', low: 'color.background.accent.gray.subtler' };
 const SEVERITIES = ['high', 'medium', 'low'];
 export const DIAGRAM_FRAME = 'diagram-frame';
 
 const rowStyle = xcss({ borderRadius: 'border.radius', width: '100%' });
-const barStyle = xcss({ width: '4px', minHeight: '36px', borderRadius: 'border.radius' });
 // a quiet grey box: the architecture facts, and the line saying what the diagram shows
 const boxStyle = xcss({ borderRadius: 'border.radius.200', width: '100%' });
 const fullWidth = xcss({ width: '100%' });
+// the lozenge column of a row: the same width on every row, so the questions line up
+const lozengeColumn = xcss({ width: '96px', flexShrink: 0 });
+// the card under an opened row: a thin border, rounded; its facts as a label column and a value
+const cardStyle = xcss({ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'border.radius.200', width: '100%', overflow: 'hidden' });
+const factLabel = xcss({ width: '110px', flexShrink: 0 });
+const factValue = xcss({ flexGrow: 1, minWidth: '0' });
+// the order of the phase tabs
+const STAGE_ORDER = ['build', 'verify'];
+// the tab of the details window to open on
+const DETAIL_TAB = { todo: 0, evidence: 1, code: 2 };
 // No public URL of the repository is known, so the document is named by its path in the repository, not linked.
 const EXCHANGE_FORMAT_DOC = 'docs/architecture-format.md';
 
@@ -188,7 +196,7 @@ export function CodePlaces({ places, more = 0 }) {
 
 // @doppel:req R43 -- the details of one row: why it matters, what to check (ticked into the note), the evidence, code and tests
 // Shared by the details modal and the full screen view (which shows them under the diagram instead of a second modal).
-export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}, error = null, onAsk = null }) {
+export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}, error = null, onAsk = null, startTab = null }) {
   const files = list(row.files);
   const tests = list(row.tests);
   const open = row.state === 'open';
@@ -227,7 +235,7 @@ export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}
         </SectionMessage>
       ) : null}
       {/* @doppel:req R43 -- three tabs instead of one long scroll; "What to do" (the checks and the note) opens first */}
-      <Tabs id={`risk-${row.id}`}>
+      <Tabs id={`risk-${row.id}`} defaultSelected={DETAIL_TAB[startTab] ?? 0}>
         <TabList>
           <Tab>{`What to do${checks.length ? ` (${checks.length})` : ''}`}</Tab>
           <Tab>{`Evidence${evidenceCount ? ` (${evidenceCount})` : ''}`}</Tab>
@@ -303,13 +311,13 @@ export function withEarlierAnswer(note, earlier) {
 /** "Rule INT-3 · interfaces": the rule and its pack, in small print. */
 export const ruleLine = (row) => [row?.rule && `Rule ${row.rule}`, row?.pack].filter(Boolean).join(' · ');
 
-export function RowModal({ row, note, onNote, checked = [], onCheck, onMark, onClose, busy = false, error = null, onAsk = null }) {
+export function RowModal({ row, note, onNote, checked = [], onCheck, onMark, onClose, busy = false, error = null, onAsk = null, startTab = null }) {
   return (
     <ModalTransition>
       <Modal onClose={onClose} width="large">
         <ModalHeader><ModalTitle>{titleText(row)}</ModalTitle></ModalHeader>
         {/* the Ask button sits in the footer, so it stays in sight however far the details are scrolled */}
-        <ModalBody><RowDetails row={row} note={note} onNote={onNote} checked={checked} onCheck={onCheck} error={error} /></ModalBody>
+        <ModalBody><RowDetails row={row} note={note} onNote={onNote} checked={checked} onCheck={onCheck} error={error} startTab={startTab} /></ModalBody>
         <ModalFooter>
           {/* the rule on the left; Ask, Close and Mark handled in one row on the right */}
           <Box xcss={fullWidth}>
@@ -328,34 +336,155 @@ export function RowModal({ row, note, onNote, checked = [], onCheck, onMark, onC
   );
 }
 
-// @doppel:req R43 -- one row: a severity bar, the concrete sentence, what it is about, and the block; the whole row opens the details
-export function RiskRow({ row, selected = false, onOpen }) {
+// @doppel:req R43 -- one short row: what state it is in (its severity while open, Handled, Gone) and the question.
+// The rest (what to do, the facts, the code) opens in a card under it; `progress` is "1/2" once checks are ticked.
+export function RiskRow({ row, selected = false, open: unfolded = false, progress = null, onOpen }) {
+  const open = row.state === 'open';
+  const label = open ? (row.severity ?? 'risk') : row.state === 'handled' ? 'Handled' : 'Gone';
+  const appearance = open ? (SEVERITY_APPEARANCE[row.severity] ?? 'default') : row.state === 'handled' ? 'success' : 'default';
   return (
     <Pressable
       onClick={() => onOpen(row.id)}
       padding="space.075"
-      backgroundColor={selected ? 'color.background.selected' : 'color.background.neutral.subtle'}
+      backgroundColor={selected || unfolded ? 'color.background.selected' : 'color.background.neutral.subtle'}
       xcss={rowStyle}
     >
       <Inline space="space.100" alignBlock="start" spread="space-between">
-        <Inline space="space.100" alignBlock="stretch">
-          <Box backgroundColor={SEVERITY_BAR[row.severity] ?? SEVERITY_BAR.low} xcss={barStyle} />
-          <Stack space="space.025">
-            {/* The row is a button, whose text is centred by default: align to the start. */}
-            <Text align="start" weight="medium" as={row.state === 'open' ? undefined : 'strike'}>{marked(row.titleMarks ?? row.title)}</Text>
-            {row.detail ? <Text align="start" size="small" color="color.text.subtle">{marked(row.detailMarks ?? row.detail)}</Text> : null}
-            {row.before && row.state === 'open' ? <Text align="start" size="small"><Strong>Before release:</Strong>{' '}{marked(row.beforeMarks ?? row.before)}</Text> : null}
-          </Stack>
+        <Inline space="space.100" alignBlock="start">
+          <Box xcss={lozengeColumn}><Lozenge appearance={appearance}>{label}</Lozenge></Box>
+          {/* The row is a button, whose text is centred by default: align to the start. */}
+          <Text align="start" weight="medium" as={row.state === 'closed' ? 'strike' : undefined}>{marked(row.titleMarks ?? row.title)}</Text>
         </Inline>
         <Inline space="space.050" alignBlock="center">
+          {progress ? <Text size="small" color="color.text.subtlest">{progress}</Text> : null}
           {row.mark ? <Lozenge appearance={MARK_APPEARANCE[row.mark] ?? 'default'}>{row.mark}</Lozenge> : null}
-          {row.state === 'handled' ? <Lozenge appearance="success">handled</Lozenge> : null}
           {row.chip ? <Lozenge>{row.chip}</Lozenge> : null}
         </Inline>
       </Inline>
     </Pressable>
   );
 }
+
+/** "1/2" when some of an open row's checks are ticked, else null. */
+export function progressOf(row, checked) {
+  const checks = list(row?.checks);
+  const n = list(checked).filter((c) => checks.includes(c)).length;
+  return row?.state === 'open' && n > 0 ? `${n}/${checks.length}` : null;
+}
+
+// one fact of the card: a small grey label on the left, the value beside it
+function Fact({ label, children }) {
+  return (
+    <Inline space="space.150" alignBlock="start">
+      <Box xcss={factLabel}><Text size="small" color="color.text.subtlest">{label}</Text></Box>
+      <Box xcss={factValue}>{children}</Box>
+    </Inline>
+  );
+}
+
+// @doppel:req R43 -- the code of a row in one line: two places (or files) linked at the approved commit, "+n more" opens the Code tab
+export function CodeFact({ row, onMore = () => {} }) {
+  const places = list(row?.places);
+  if (places.length) {
+    const two = places.slice(0, 2);
+    const more = places.length - two.length + (Number(row.morePlaces) || 0);
+    return (
+      <Inline space="space.100" alignBlock="center" shouldWrap>
+        {two.map((p) => (
+          <Inline key={`${p.file}|${p.from}`} space="space.050" alignBlock="center">
+            {p.link ? <Link href={p.link} openNewTab>{p.file}</Link> : <Text>{p.file}</Text>}
+            {p.lines ? <Text size="small" color="color.text.subtlest">{p.lines}</Text> : null}
+          </Inline>
+        ))}
+        {more > 0 ? <Button appearance="subtle" spacing="compact" onClick={onMore}>{`+${more} more`}</Button> : null}
+      </Inline>
+    );
+  }
+  const files = list(row?.files);
+  if (!files.length) return <Text size="small" color="color.text.subtlest">Not mapped</Text>;
+  const linkOf = (f) => list(row.links).find((l) => l.file === f)?.link ?? null;
+  return (
+    <Inline space="space.100" alignBlock="center" shouldWrap>
+      {files.slice(0, 2).map((f) => (linkOf(f) ? <Link key={f} href={linkOf(f)} openNewTab>{f}</Link> : <Text key={f}>{f}</Text>))}
+      {files.length > 2 ? <Button appearance="subtle" spacing="compact" onClick={onMore}>{`+${files.length - 2} more`}</Button> : null}
+    </Inline>
+  );
+}
+
+// @doppel:req R43,R44 -- the card under an opened row: what to do (ticks kept per row), then the facts as a label list
+// (why, about, before release, the answer of the phase before, the answer, the code), then one main button. The
+// buttons open the details window, where the note is written and the mark saved; the earlier answer comes along.
+export function RowCard({ row, checked = [], onCheck = () => {}, onDetails = () => {}, onAsk = null }) {
+  const open = row.state === 'open';
+  const checks = list(row.checks);
+  const ticked = list(checked).filter((c) => checks.includes(c));
+  const earlier = row.earlier ?? null;
+  const reuse = open && earlier?.handled?.note;
+  return (
+    <Box xcss={cardStyle}>
+      <Stack space="space.0">
+        <Box padding="space.150">
+          <Stack space="space.075">
+            <Text size="small" weight="semibold" color="color.text.subtle">
+              {checks.length ? `What to do · ${open ? ticked.length : checks.length} of ${checks.length} done` : 'What to do'}
+            </Text>
+            {checks.length === 0 ? <Text size="small" color="color.text.subtlest">No checks listed.</Text>
+              : open ? checks.map((c) => <Checkbox key={c} label={c} isChecked={ticked.includes(c)} onChange={() => onCheck(c)} />)
+                : checks.map((c) => <Text key={c} color="color.text.subtle">{`✓ ${c}`}</Text>)}
+          </Stack>
+        </Box>
+        <Box padding="space.150" backgroundColor="color.background.neutral.subtle">
+          <Stack space="space.100">
+            {row.why ? <Fact label="Why"><Text>{row.why}</Text></Fact> : null}
+            {row.detail ? <Fact label="About"><Text>{marked(row.detailMarks ?? row.detail)}</Text></Fact> : null}
+            {open && row.before ? <Fact label="Before release"><Text>{marked(row.beforeMarks ?? row.before)}</Text></Fact> : null}
+            {/* @doppel:req R44 -- the answer given in the phase before, to start from */}
+            {earlier ? (
+              <Fact label={STAGE_LABEL[earlier.stage] ?? earlier.stage}>
+                {earlier.handled ? <AnswerLine mark={earlier.handled} /> : <Text color="color.text.subtlest">Not answered</Text>}
+              </Fact>
+            ) : null}
+            {row.state === 'handled' && row.handled ? <Fact label="Answer"><AnswerLine mark={row.handled} /></Fact> : null}
+            {row.state === 'closed' ? <Fact label="Gone"><Text>The current architecture no longer gives this risk.</Text></Fact> : null}
+            <Fact label="Code"><CodeFact row={row} onMore={() => onDetails(row.id, { tab: 'code' })} /></Fact>
+          </Stack>
+        </Box>
+        <Box padding="space.100">
+          <Inline space="space.100" alignBlock="center" spread="space-between">
+            {onAsk ? <Button appearance="subtle" spacing="compact" onClick={() => onAsk(row)}>Ask Phase Advisor</Button> : <Box />}
+            <Inline space="space.100" alignBlock="center">
+              {!open ? <Button spacing="compact" onClick={() => onDetails(row.id)}>Open details</Button> : null}
+              {reuse ? <Button spacing="compact" onClick={() => onDetails(row.id)}>Mark handled…</Button> : null}
+              {reuse ? <Button appearance="primary" spacing="compact" onClick={() => onDetails(row.id, { fill: 'earlier' })}>{`Use ${STAGE_LABEL[earlier.stage] ?? 'earlier'} answer…`}</Button> : null}
+              {open && !reuse ? <Button appearance="primary" spacing="compact" onClick={() => onDetails(row.id)}>Mark handled…</Button> : null}
+            </Inline>
+          </Inline>
+        </Box>
+      </Stack>
+    </Box>
+  );
+}
+
+const ACCOUNT_ID = /^[0-9a-f]{24}$|^\d+:[0-9a-f-]{36}$/i;
+/** Who answered, when, and the note: "✓ <person>, 4 Dec 2026: note"; with `stage`, the phase it was answered in. */
+export function AnswerLine({ mark, stage = null }) {
+  const by = mark?.by ?? null;
+  const rest = [mark?.at ? shortDate(mark.at) : null, mark?.note || null].filter(Boolean).join(': ');
+  return (
+    <Inline space="space.050" alignBlock="center" shouldWrap>
+      <Text size="small" color="color.text.success">{stage ? `✓ ${STAGE_LABEL[stage] ?? stage} ·` : '✓'}</Text>
+      {by && ACCOUNT_ID.test(by) ? <User accountId={by} /> : <Text size="small" color="color.text.success">{by ?? 'Someone'}</Text>}
+      {rest ? <Text size="small" color="color.text.subtle">{rest}</Text> : null}
+    </Inline>
+  );
+}
+
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "4 Dec 2026" */
+export const shortDate = (at) => {
+  const d = new Date(at);
+  return Number.isNaN(d.getTime()) ? String(at) : `${d.getUTCDate()} ${MONTHS_SHORT[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+};
 
 const joinNames = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
@@ -703,61 +832,104 @@ export function FullScreen({
   );
 }
 
-// @doppel:req R43,R44 -- the other phase, folded under the current one: in verify, what was asked and answered in
-// design and code; in design and code, what verify will ask
-export function OtherPhase({ stage, rows, laterRows = [], show = false, onToggle = () => {}, selectedId = null, onOpen = () => {} }) {
-  const rs = list(rows).filter((r) => !r.suggestion);
-  if (stage === 'verify') {
-    const asked = rs.filter((r) => r.earlier);
-    if (!asked.length) return null;
-    const answered = asked.filter((r) => r.earlier.handled).length;
-    const summary = [answered && `${answered} answered`, asked.length - answered && `${asked.length - answered} not answered`].filter(Boolean).join(' · ');
-    return (
-      <Stack space="space.050">
-        <Inline space="space.100" alignBlock="center">
-          <Button appearance="subtle" spacing="compact" onClick={onToggle}>{`${show ? '▾' : '▸'} ${STAGE_LABEL.build}`}</Button>
-          <Text size="small" color="color.text.subtle">{summary}</Text>
-        </Inline>
-        {show ? asked.map((r) => (
-          <Box key={r.id} paddingInlineStart="space.300">
-            <Stack space="space.025">
-              <Text size="small">{marked(r.earlier.titleMarks ?? r.earlier.title)}</Text>
-              <Text size="small" color={r.earlier.handled ? 'color.text.success' : 'color.text.subtlest'}>
-                {r.earlier.handled ? `✓ ${r.earlier.handled.by ?? 'Someone'}${r.earlier.handled.at ? `, ${dateOf(r.earlier.handled.at)}` : ''}${r.earlier.handled.note ? `: ${r.earlier.handled.note}` : ''}` : 'Not answered'}
-              </Text>
-            </Stack>
-          </Box>
-        )) : null}
-      </Stack>
-    );
-  }
-  const coming = rs.filter((r) => r.next && !r.later);
-  const count = coming.length + list(laterRows).length;
-  if (!count) return null;
-  return (
-    <Stack space="space.050">
-      <Inline space="space.100" alignBlock="center">
-        <Button appearance="subtle" spacing="compact" onClick={onToggle}>{`${show ? '▾' : '▸'} ${STAGE_LABEL.verify}`}</Button>
-        <Text size="small" color="color.text.subtle">{`${count} question${count === 1 ? '' : 's'} coming`}</Text>
-      </Inline>
-      {show ? (
-        <Stack space="space.050">
-          {coming.map((r) => (
-            <Box key={r.id} paddingInlineStart="space.300">
-              <Text size="small" color="color.text.subtle">{marked(r.next.titleMarks ?? r.next.title)}</Text>
-            </Box>
-          ))}
-          {list(laterRows).map((r) => <RiskRow key={r.id} row={r} selected={r.id === selectedId} onOpen={onOpen} />)}
-        </Stack>
-      ) : null}
+// @doppel:req R43,R44 -- one tab per phase, Design & code then Verify; the tab of the current phase is selected and
+// says "now". It lists the questions of now (open, AI suggestions, handled, gone) as short rows; a click opens a row's
+// card under it. The other tab lists, in verify, what design and code asked and the answers; in design and code, what
+// verify will ask.
+const counted = (parts) => parts.filter(([n]) => n > 0).map(([n, w]) => `${n} ${w}`).join(' · ');
+
+export function PhaseTabs({
+  stage = 'build', rows = [], statusName = null, filter = null, selectedId = null, rowOpenId = null, tab = null,
+  checkedOf = () => [], onTab = () => {}, onToggleRow = () => {}, onDetails = () => {}, onCheck = () => {}, onAsk = null,
+}) {
+  const rs = list(rows);
+  const nowRows = rs.filter((r) => !r.later);
+  const openRule = nowRows.filter((r) => r.state === 'open' && !r.suggestion);
+  const openAi = nowRows.filter((r) => r.state === 'open' && r.suggestion);
+  const handled = nowRows.filter((r) => r.state === 'handled');
+  const gone = nowRows.filter((r) => r.state === 'closed');
+  const openCount = openRule.length + openAi.length;
+  const rowList = (xs) => xs.map((r) => (
+    <Stack key={r.id} space="space.050">
+      <RiskRow row={r} selected={r.id === selectedId} open={r.id === rowOpenId} progress={progressOf(r, checkedOf(r.id))} onOpen={onToggleRow} />
+      {r.id === rowOpenId ? <RowCard row={r} checked={checkedOf(r.id)} onCheck={(c) => onCheck(c, r.id)} onDetails={onDetails} onAsk={onAsk} /> : null}
     </Stack>
+  ));
+  const current = (
+    <Stack space="space.050">
+      <Text size="small" color="color.text.subtle">
+        {[statusName, counted([[openCount, 'open'], [handled.length, 'handled'], [gone.length, 'gone']]) || 'Nothing to ask'].filter(Boolean).join(' · ')}
+      </Text>
+      {rowList([...openRule, ...openAi, ...handled, ...gone])}
+      {openCount === 0 ? <Text size="small" color="color.text.subtle">{filter ? 'Nothing open on this part.' : 'Nothing open.'}</Text> : null}
+    </Stack>
+  );
+  const ruleRows = rs.filter((r) => !r.suggestion);
+  let otherLabel;
+  let other;
+  if (stage === 'verify') {
+    const asked = ruleRows.filter((r) => r.earlier);
+    const answered = asked.filter((r) => r.earlier.handled);
+    otherLabel = asked.length ? `${STAGE_LABEL.build} · ${answered.length}/${asked.length} answered` : STAGE_LABEL.build;
+    other = asked.length ? (
+      <Stack space="space.050">
+        {asked.map((r) => (
+          <Box key={r.id} padding="space.075">
+            <Inline space="space.100" alignBlock="start">
+              <Box xcss={lozengeColumn}><Lozenge appearance={r.earlier.handled ? 'success' : 'default'}>{r.earlier.handled ? 'Handled' : 'Not answered'}</Lozenge></Box>
+              <Stack space="space.025">
+                <Text>{marked(r.earlier.titleMarks ?? r.earlier.title)}</Text>
+                {r.earlier.handled ? <AnswerLine mark={r.earlier.handled} /> : null}
+              </Stack>
+            </Inline>
+          </Box>
+        ))}
+      </Stack>
+    ) : <Text size="small" color="color.text.subtle">Nothing was asked in design and code.</Text>;
+  } else {
+    const coming = ruleRows.filter((r) => r.next && !r.later);
+    const laterRows = rs.filter((r) => r.later && r.state === 'open');
+    const n = coming.length + laterRows.length;
+    otherLabel = n ? `${STAGE_LABEL.verify} · ${n} coming` : STAGE_LABEL.verify;
+    other = n ? (
+      <Stack space="space.050">
+        <Text size="small" color="color.text.subtle">{`Asked once the work is in test or review: ${n} question${n === 1 ? '' : 's'}.`}</Text>
+        {coming.map((r) => (
+          <Box key={r.id} padding="space.075">
+            <Inline space="space.100" alignBlock="start">
+              <Box xcss={lozengeColumn}><Lozenge>Later</Lozenge></Box>
+              <Stack space="space.025">
+                <Text color="color.text.subtle">{marked(r.next.titleMarks ?? r.next.title)}</Text>
+                {r.next.before ? <Text size="small" color="color.text.subtlest">{'Before release: '}{marked(r.next.beforeMarks ?? r.next.before)}</Text> : null}
+              </Stack>
+            </Inline>
+          </Box>
+        ))}
+        {rowList(laterRows)}
+      </Stack>
+    ) : <Text size="small" color="color.text.subtle">Nothing more to ask in verify.</Text>;
+  }
+  const nowLabel = `${STAGE_LABEL[stage] ?? STAGE_LABEL.build} · now`;
+  const tabs = stage === 'verify'
+    ? [{ key: 'build', label: otherLabel, body: other }, { key: 'verify', label: nowLabel, body: current }]
+    : [{ key: 'build', label: nowLabel, body: current }, { key: 'verify', label: otherLabel, body: other }];
+  const selected = Math.max(0, STAGE_ORDER.indexOf(tab ?? stage));
+  return (
+    <Tabs id="phase-tabs" selected={selected} onChange={(i) => onTab(STAGE_ORDER[i] ?? stage)}>
+      <TabList>{tabs.map((t) => <Tab key={t.key}>{t.label}</Tab>)}</TabList>
+      {tabs.map((t) => (
+        <TabPanel key={t.key}>
+          <Box paddingBlock="space.100" xcss={fullWidth}>{t.body}</Box>
+        </TabPanel>
+      ))}
+    </Tabs>
   );
 }
 
 export function PanelView({
-  panel, openId = null, selectedId = null, filter = null, showDone = false, showLater = false, expanded = false, viewId = null,
-  note = '', checked = [], busy = false, markError = null, form = null, formError = null,
-  onOpen = () => {}, onClose = () => {}, onNote = () => {}, onCheck = () => {}, onMark = () => {}, onShowAll = () => {}, onToggleDone = () => {}, onToggleLater = () => {},
+  panel, openId = null, selectedId = null, filter = null, expanded = false, viewId = null, tab = null, rowOpenId = null, detailTab = null,
+  note = '', checked = [], checkedOf = null, busy = false, markError = null, form = null, formError = null,
+  onOpen = () => {}, onClose = () => {}, onNote = () => {}, onCheck = () => {}, onMark = () => {}, onShowAll = () => {}, onTab = () => {}, onToggleRow = () => {},
   onExpand = () => {}, onView = () => {}, onAsk = null, askError = null, onSources = null,
   pick = {}, onTogglePart, onSetParts, onPickView, onToggleKind, onDescription, onSave,
 }) {
@@ -776,11 +948,8 @@ export function PanelView({
   const rows = list(panel?.rows);
   const open = rows.find((r) => r.id === openId) ?? null;
   const shown = filter ? rowsOfBlock(rows, filter, { all: true }) : rows;
-  // now: the rule rows for the current stage; AI suggestions apart, below them; later stages collapsed
+  // the open rows of the current phase (the full screen lists them for a clicked part)
   const openRows = shown.filter((r) => r.state === 'open' && !r.later && !r.suggestion);
-  const suggestionRows = shown.filter((r) => r.state === 'open' && !r.later && r.suggestion);
-  const laterRows = shown.filter((r) => r.state === 'open' && r.later);
-  const doneRows = shown.filter((r) => r.state !== 'open');
   const stage = panel?.stage ?? 'build';
   const blockName = filter ? (panel?.blockNames?.[filter] ?? filter) : null;
   const notRun = list(panel?.notRun);
@@ -815,34 +984,11 @@ export function PanelView({
       ) : null}
       <FilterLine filter={filter} selectedId={selectedId} selectedTitle={rows.find((r) => r.id === selectedId)?.title ?? null} blockName={blockName} openCount={openRows.length} inside={inside} onShowAll={onShowAll} onView={onView} />
       {ok && rows.length > 0 ? (
-        // the list heading: the stage, the Jira status as a label, the open count on the right
-        <Inline space="space.100" alignBlock="center" spread="space-between" shouldWrap>
-          <Inline space="space.100" alignBlock="center">
-            <Text weight="semibold">{STAGE_LABEL[stage] ?? STAGE_LABEL.build}</Text>
-            <Lozenge appearance="inprogress">now</Lozenge>
-            {panel?.statusName ? <Lozenge>{panel.statusName}</Lozenge> : null}
-          </Inline>
-          <Text size="small" color="color.text.subtle">{`${openRows.length} open`}</Text>
-        </Inline>
-      ) : null}
-      <RowGroups rows={openRows} selectedId={selectedId} onOpen={onOpen} />
-      {ok && rows.length > 0 && openRows.length === 0 ? <Text>{filter ? 'Nothing open on this part for now.' : 'Nothing open for now.'}</Text> : null}
-      {suggestionRows.length ? (
-        <Stack space="space.050">
-          <Text size="small" weight="bold" color="color.text.subtlest">AI SUGGESTIONS</Text>
-          {suggestionRows.map((r) => <RiskRow key={r.id} row={r} selected={r.id === selectedId} onOpen={onOpen} />)}
-        </Stack>
-      ) : null}
-      {ok ? <OtherPhase stage={stage} rows={shown} laterRows={laterRows} show={showLater} onToggle={onToggleLater} selectedId={selectedId} onOpen={onOpen} /> : null}
-      {doneRows.length ? (
-        <Stack space="space.050">
-          <Inline>
-            <Button appearance="subtle" spacing="compact" onClick={onToggleDone}>
-              {`${showDone ? 'Hide' : 'Show'} ${doneRows.length} handled or closed`}
-            </Button>
-          </Inline>
-          {showDone ? doneRows.map((r) => <RiskRow key={r.id} row={r} selected={r.id === selectedId} onOpen={onOpen} />) : null}
-        </Stack>
+        <PhaseTabs
+          stage={stage} rows={shown} statusName={panel?.statusName ?? null} filter={filter} selectedId={selectedId} rowOpenId={rowOpenId} tab={tab}
+          checkedOf={checkedOf ?? ((id) => (id === openId ? checked : []))} onTab={onTab} onToggleRow={onToggleRow}
+          onDetails={onOpen} onCheck={onCheck} onAsk={onAsk}
+        />
       ) : null}
       {notRun.length ? (
         <Text size="small" color="color.text.subtlest">
@@ -857,7 +1003,7 @@ export function PanelView({
         />
       ) : null}
       {open && !(ok && expanded && view?.image) ? (
-        <RowModal row={open} note={note} onNote={onNote} checked={checked} onCheck={onCheck} onMark={onMark} onClose={onClose} busy={busy} error={markError} onAsk={onAsk} />
+        <RowModal row={open} note={note} onNote={onNote} checked={checked} onCheck={onCheck} onMark={onMark} onClose={onClose} busy={busy} error={markError} onAsk={onAsk} startTab={detailTab} />
       ) : null}
     </Stack>
   );
@@ -883,7 +1029,9 @@ export const IssuePanel = () => {
   const [state, setState] = useState({ loading: true, panel: null, error: null });
   const [openId, setOpenId] = useState(null);
   const [note, setNote] = useState('');
-  const [checked, setChecked] = useState([]);
+  // the ticked checks per row, kept while the panel is open, so a card closed and opened again keeps them
+  const [ticks, setTicks] = useState({});
+  const checkedOf = (id) => list(ticks[id]);
   const [busy, setBusy] = useState(false);
   const [markError, setMarkError] = useState(null);
   const [form, setForm] = useState(null);
@@ -906,11 +1054,19 @@ export const IssuePanel = () => {
   const [selectedId, setSelectedId] = useState(null);
   const [filter, setFilter] = useState(null);
   const [expanded, setExpanded] = useState(false);
-  const [showDone, setShowDone] = useState(false);
-  const [showLater, setShowLater] = useState(false);
+  // the phase tab shown (null: the current phase), the row whose card is open, the tab the details window opens on
+  const [tab, setTab] = useState(null);
+  const [rowOpenId, setRowOpenId] = useState(null);
+  const [detailTab, setDetailTab] = useState(null);
   const [viewId, setViewId] = useState(null);
   // Another view: the filter was a block of the old view, so it goes.
   const showView = useCallback((id) => { setViewId(id); setFilter(null); }, []);
+  // a row picked: the diagram shows it, on a view that draws its parts
+  const focusRow = (id) => {
+    const row = list(state.panel?.rows).find((r) => r.id === id);
+    if (row) setViewId((v) => viewOfRow(row, list(state.panel?.views), v ?? list(state.panel?.views)[0]?.id ?? null));
+    setSelectedId(id);
+  };
   // Leaving full screen closes details opened there, so they do not pop up again as a modal.
   const expandTo = useCallback((v) => { setExpanded(v); if (!v) setOpenId(null); }, []);
   // @doppel:req R53 -- the part picker: one view at a time, its diagram read when it is first opened
@@ -1005,11 +1161,11 @@ export const IssuePanel = () => {
     setBusy(true);
     setMarkError(null);
     try {
-      const r = await invoke('markHandled', { riskIds: list(row.openIds).length ? row.openIds : row.riskIds, note: noteWithChecks(note, checked), evidence: null, question: String(row.fullTitleMarks ?? row.fullTitle ?? '').slice(0, 1000) || null });
+      const r = await invoke('markHandled', { riskIds: list(row.openIds).length ? row.openIds : row.riskIds, note: noteWithChecks(note, checkedOf(row.id)), evidence: null, question: String(row.fullTitleMarks ?? row.fullTitle ?? '').slice(0, 1000) || null });
       if (!r?.ok) { setMarkError(r?.error ?? 'The mark could not be saved.'); return; }
       setOpenId(null);
       setNote('');
-      setChecked([]);
+      setTicks((m) => { const { [row.id]: _, ...rest } = m; return rest; });
       await load();
     } catch (e) {
       setMarkError(e?.message ?? 'The mark could not be saved.');
@@ -1047,27 +1203,33 @@ export const IssuePanel = () => {
       selectedId={selectedId}
       filter={filter}
       expanded={expanded}
-      showDone={showDone}
-      showLater={showLater}
-      onToggleLater={() => setShowLater((v) => !v)}
+      tab={tab}
+      onTab={setTab}
+      rowOpenId={rowOpenId}
+      detailTab={detailTab}
       note={note}
       busy={busy}
       markError={markError}
       viewId={viewId}
       onView={showView}
-      onOpen={(id) => {
-        // the diagram moves to a view that draws the row's parts
+      onToggleRow={(id) => { focusRow(id); setRowOpenId((x) => (x === id ? null : id)); }}
+      onOpen={(id, how = {}) => {
+        // the details window: from a card's buttons (with the earlier answer in the note, or on the Code tab), or a row in full screen
         const row = list(state.panel?.rows).find((r) => r.id === id);
-        if (row) setViewId((v) => viewOfRow(row, list(state.panel?.views), v ?? list(state.panel?.views)[0]?.id ?? null));
-        setSelectedId(id); setOpenId(id); setNote(''); setChecked([]); setMarkError(null);
+        focusRow(id);
+        setOpenId(id); setDetailTab(how.tab ?? null); setMarkError(null);
+        setNote(how.fill === 'earlier' && row?.earlier?.handled ? withEarlierAnswer('', row.earlier) : '');
       }}
       onClose={() => setOpenId(null)}
       onShowAll={() => { setFilter(null); setSelectedId(null); }}
-      onToggleDone={() => setShowDone((v) => !v)}
       onExpand={expandTo}
       onNote={setNote}
-      checked={checked}
-      onCheck={(c) => setChecked((xs) => (xs.includes(c) ? xs.filter((x) => x !== c) : [...xs, c]))}
+      checked={checkedOf(openId)}
+      checkedOf={checkedOf}
+      onCheck={(c, id = openId) => setTicks((m) => {
+        const xs = list(m[id]);
+        return { ...m, [id]: xs.includes(c) ? xs.filter((x) => x !== c) : [...xs, c] };
+      })}
       onMark={mark}
       onAsk={canAsk ? ask : null}
       askError={askError}

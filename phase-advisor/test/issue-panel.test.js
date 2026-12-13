@@ -117,7 +117,7 @@ test('markHandled rejects an unknown risk, a missing user and an oversized note'
 async function loadPanelModule() {
   const stubs = {
     '@forge/react': `
-      ${['Box', 'Button', 'Checkbox', 'Code', 'DynamicTable', 'Em', 'Frame', 'Heading', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Pressable', 'SectionMessage', 'Select', 'Stack', 'Strong', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Tooltip'].map((n) => `export const ${n} = '${n}';`).join('\n')}
+      ${['Box', 'Button', 'Checkbox', 'Code', 'DynamicTable', 'Em', 'Frame', 'Heading', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Pressable', 'SectionMessage', 'Select', 'Stack', 'Strong', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Tooltip', 'User'].map((n) => `export const ${n} = '${n}';`).join('\n')}
       export const xcss = (s) => s;
       export default { render() {} };`,
     '@forge/bridge': `export const invoke = async () => ({});
@@ -158,6 +158,11 @@ const flatText = (nodes) => { const out = []; walk(nodes, (n) => { if (n.type ==
 // a row draws interfaces as a code chip (no quotes); a heading, text only, keeps the quotes
 const shown = (row, full = false) => plainText((full ? row.fullTitleMarks : row.titleMarks) ?? row.title, { symbols: true, quotes: full });
 const find = (nodes, type) => { const out = []; walk(nodes, (n) => { if (n.type === type) out.push(n); }); return out; };
+// the risk rows drawn
+const riskRows = (nodes) => find(nodes, 'Pressable').filter((p) => p.props.padding === 'space.075');
+// the phase tabs: their labels, and the panel of one tab by its index
+const tabLabels = (nodes) => find(find(nodes, 'Tabs').find((t) => t.props.id === 'phase-tabs')?.children ?? [], 'Tab').map((t) => textOf(t.children));
+const tabPanel = (nodes, i) => find(find(nodes, 'Tabs').find((t) => t.props.id === 'phase-tabs').children, 'TabPanel')[i].children;
 
 // @doppel:req R43 -- the panel shows the summary, the diagram frame, the approval line and one pressable row per open row, high first
 test('the BIKE-4 panel renders summary, diagram frame, approval line, unknown label and one row per open row', async () => {
@@ -179,9 +184,13 @@ test('the BIKE-4 panel renders summary, diagram frame, approval line, unknown la
   assert.match(text, /terminal-auth" names a part that is not in the approved architecture/);
   const open = panel.rows.filter((r) => r.state === 'open');
   assert.ok(open.length > 0 && open.length < panel.risks.length, 'rows merge the risks of one rule');
-  assert.equal(find(tree, 'Pressable').length, open.length);
+  assert.equal(riskRows(tree).length, open.length);
   for (const r of open) assert.ok(flatText(tree).includes(shown(r)), shown(r));
-  assert.ok(text.indexOf('HIGH') < text.indexOf('MEDIUM'));
+  // one tab per phase: design and code, now, selected; verify next to it
+  assert.deepEqual(tabLabels(tree).map((l) => l.replace(/ · \d+ coming$/, '')), ['Design & code · now', 'Verify']);
+  assert.equal(find(tree, 'Tabs').find((t) => t.props.id === 'phase-tabs').props.selected, 0);
+  const levels = riskRows(tree).map((p) => textOf(find(p.children, 'Lozenge')[0].children));
+  assert.deepEqual(levels, [...levels].sort((x, y) => ['high', 'medium', 'low'].indexOf(x) - ['high', 'medium', 'low'].indexOf(y)));
   assert.equal(find(tree, 'Modal').length, 0);
 });
 
@@ -303,10 +312,17 @@ test('a handled row shows the mark, offers no Mark handled and sits in the handl
   assert.match(textOf(modal), /Marked handled by acc-1.*Note: done it/);
   assert.equal(find(modal, 'TextArea').length, 0);
   assert.ok(!find(modal, 'Button').some((b) => textOf(b.children) === 'Mark handled'));
-  const hidden = expand(PanelView({ panel }));
-  assert.ok(!flatText(hidden).includes(shown(done)));
-  assert.match(textOf(hidden), /Show 1 handled or closed/);
-  assert.ok(flatText(expand(PanelView({ panel, showDone: true }))).includes(shown(done)));
+  // the handled row stays in its phase, under the open ones; its card shows who answered and the note
+  const tree = expand(PanelView({ panel }));
+  assert.ok(flatText(tree).includes(shown(done)));
+  assert.match(textOf(tabPanel(tree, 0)), /\d+ open · 1 handled/);
+  const drawn = riskRows(tree).find((p) => flatText(p.children).includes(shown(done)));
+  assert.equal(textOf(find(drawn.children, 'Lozenge')[0].children), 'Handled');
+  assert.equal(riskRows(tabPanel(tree, 0)).at(-1), drawn, 'after the open rows');
+  const card = expand(PanelView({ panel, rowOpenId: done.id }));
+  assert.match(textOf(card), /Answer \| ✓ \| acc-1 \| .*done it/);
+  assert.ok(find(card, 'Button').some((b) => textOf(b.children) === 'Open details'));
+  assert.ok(!find(card, 'Button').some((b) => /Mark handled/.test(textOf(b.children))));
 });
 
 // @doppel:req R43 -- a block clicked in the diagram filters the rows to that block; Show all clears it
@@ -320,7 +336,7 @@ test('a block filter lists only the rows of that block and offers Show all', asy
   const mine = panel.rows.filter((r) => r.state === 'open' && r.blocks.includes(block));
   assert.ok(mine.length > 0);
   assert.match(text, new RegExp(`Risks on ${panel.blockNames[block]} \\(${mine.length} open\\)`));
-  assert.equal(find(tree, 'Pressable').length, mine.length);
+  assert.equal(riskRows(tree).length, mine.length);
   let cleared = false;
   find(expand(PanelView({ panel, filter: block, onShowAll: () => { cleared = true; } })), 'Button')
     .find((b) => textOf(b.children) === 'Show all').props.onClick();
@@ -373,7 +389,7 @@ test('row title and evidence are aligned to the start', async () => {
   const { RiskRow } = await loadPanelModule();
   const row = { id: 'open:X', state: 'open', severity: 'high', title: 'T', detail: 'D', chip: 'C' };
   const texts = find(expand(RiskRow({ row, onOpen: () => {} })), 'Text');
-  assert.deepEqual(texts.map((t) => t.props.align), ['start', 'start']);
+  assert.deepEqual(texts.map((t) => t.props.align), ['start']);
 });
 
 // @doppel:req R43 -- the frame gets the image, the direct blocks, the rows and the focus
@@ -508,8 +524,8 @@ test('pickPayload and pickPath give the frame and the trail what they need', asy
 
 // ---------------------------------------------------------------- stages and AI suggestions
 
-// @doppel:req R43 -- the rows for now are listed; what verify will ask sits folded under "Verify"; AI suggestions apart
-test('the panel lists the rows for now, keeps the next phase folded and AI suggestions apart', async () => {
+// @doppel:req R43 -- the rows for now are in the tab of now; what verify will ask is in the Verify tab; AI suggestions apart
+test('the panel lists the rows for now in their tab, what verify will ask in the next tab and AI suggestions apart', async () => {
   const { PanelView } = await loadPanelModule();
   const { resolvers } = setup();
   const { panel } = await resolvers.getPanel(req('BIKE-1'));
@@ -518,30 +534,69 @@ test('the panel lists the rows for now, keeps the next phase folded and AI sugge
   const later = { ...first, id: 'open:later:X', later: true, stage: 'verify', title: 'Later row', titleMarks: 'Later row' };
   const ai = { ...second, id: 'open:AI-1', suggestion: true, chip: 'AI suggestion', title: 'AI row', titleMarks: 'AI row' };
   const p = { ...panel, statusName: 'In Progress', rows: [...panel.rows, later, ai] };
-  const text = textOf(expand(PanelView({ panel: p })));
-  // the list heading names the stage, the Jira status as a label, and the open count
-  const tree = expand(PanelView({ panel: p }));
-  assert.ok(text.includes('Design & code'));
-  assert.ok(find(tree, 'Lozenge').some((l) => textOf(l.children) === 'now'));
-  assert.ok(find(tree, 'Lozenge').some((l) => textOf(l.children) === 'In Progress'));
-  assert.match(text, /\d+ open/);
-  assert.ok(text.includes('AI SUGGESTIONS | AI row'));
-  assert.ok(flatText(tree).indexOf('AI SUGGESTIONS') > flatText(tree).indexOf(shown(first)), 'suggestions come after the rule rows');
-  // the verify questions of the rows, and the row only verify asks, are folded under "Verify"
+  const tabs = [];
+  const tree = expand(PanelView({ panel: p, onTab: (t) => tabs.push(t) }));
+  // the tab of now: the Jira status and the counts on top, the rule rows, then the AI suggestions
+  const now = tabPanel(tree, 0);
+  assert.match(textOf(now), /^In Progress · \d+ open/);
+  assert.ok(textOf(now).includes('AI row') && textOf(now).includes('AI suggestion'));
+  assert.ok(flatText(now).indexOf('AI row') > flatText(now).indexOf(shown(first)), 'suggestions come after the rule rows');
+  assert.ok(!textOf(now).includes('Later row'));
+  // the verify questions of the rows, and the row only verify asks, are in the Verify tab
   const coming = panel.rows.filter((r) => r.state === 'open' && r.next).length + 1;
-  assert.match(text, new RegExp(`▸ Verify \| ${coming} questions coming`));
-  assert.ok(!text.includes('Later row'));
-  let toggled = false;
-  const open = expand(PanelView({ panel: p, showLater: true, onToggleLater: () => { toggled = true; } }));
-  assert.ok(textOf(open).includes('Later row'));
-  assert.ok(flatText(open).includes(plainText(first.next.titleMarks, { symbols: true, quotes: false })), 'the verify question of a row is shown');
-  find(open, 'Button').find((b) => /Verify/.test(textOf(b.children))).props.onClick();
-  assert.equal(toggled, true);
+  assert.deepEqual(tabLabels(tree), ['Design & code · now', `Verify · ${coming} coming`]);
+  const next = tabPanel(tree, 1);
+  assert.ok(textOf(next).includes('Later row'));
+  assert.ok(flatText(next).includes(plainText(first.next.titleMarks, { symbols: true, quotes: false })), 'the verify question of a row is shown');
+  // switching tabs goes through onTab; a tab picked stays selected
+  find(tree, 'Tabs').find((t) => t.props.id === 'phase-tabs').props.onChange(1);
+  assert.deepEqual(tabs, ['verify']);
+  assert.equal(find(expand(PanelView({ panel: p, tab: 'verify' })), 'Tabs').find((t) => t.props.id === 'phase-tabs').props.selected, 1);
 });
 
-// @doppel:req R43,R44 -- in verify, what design and code asked is folded, with the answer given then to start from
-test('in verify the design-and-code questions are folded with their answers, and an answer can be used as evidence', async () => {
-  const { PanelView, OtherPhase, RowDetails, withEarlierAnswer } = await loadPanelModule();
+// @doppel:req R43 -- a row opens a card under it: what to do with ticks, the facts, the code, one main button
+test('a clicked row opens its card: checks with progress, facts, two code places and Mark handled', async () => {
+  const { PanelView, progressOf } = await loadPanelModule();
+  const { resolvers } = setup();
+  const { panel } = await resolvers.getPanel(req('BIKE-1'));
+  const found = panel.rows.find((r) => r.rule === 'INT-1');
+  const place = (file, from) => ({ kind: 'part', block: 'x', file, from, to: from + 9, lines: `lines ${from}–${from + 9}`, link: `https://github.com/t/r/blob/abc/${file}#L${from}`, dev: null, about: 'X', how: 'marker' });
+  const row = { ...found, places: [place('src/a.js', 1), place('src/b.js', 20), place('src/c.js', 40)], morePlaces: 1 };
+  const p = { ...panel, rows: panel.rows.map((r) => (r.id === row.id ? row : r)) };
+  const toggled = [];
+  find(expand(PanelView({ panel: p, onToggleRow: (id) => toggled.push(id) })), 'Pressable').find((x) => flatText(x.children).includes(shown(row))).props.onClick();
+  assert.deepEqual(toggled, [row.id]);
+  const calls = [];
+  const ticks = { [row.id]: [row.checks[0]] };
+  const tree = expand(PanelView({
+    panel: p, rowOpenId: row.id, checkedOf: (id) => ticks[id] ?? [],
+    onCheck: (c, id) => calls.push(['check', c, id]), onOpen: (id, how) => calls.push(['details', id, how]),
+  }));
+  assert.equal(find(tree, 'Modal').length, 0, 'the card opens in the list, not as a window');
+  const text = textOf(tree);
+  assert.ok(text.includes(`What to do · 1 of ${row.checks.length} done`), text);
+  const boxes = find(tree, 'Checkbox');
+  assert.deepEqual(boxes.map((b) => b.props.label), row.checks);
+  boxes[1].props.onChange();
+  assert.deepEqual(calls[0], ['check', row.checks[1], row.id]);
+  // the row shows the progress; the facts: why, the code with two places and "+2 more" for the Code tab
+  const drawn = riskRows(tree).find((x) => flatText(x.children).includes(shown(row)));
+  assert.ok(textOf(drawn.children).includes(`1/${row.checks.length}`));
+  assert.equal(progressOf(row, []), null);
+  assert.ok(text.includes(`Why | ${row.why}`));
+  const hrefs = find(tree, 'Link').map((l) => l.props.href);
+  assert.ok(hrefs.includes(row.places[0].link) && hrefs.includes(row.places[1].link) && !hrefs.includes(row.places[2].link));
+  find(tree, 'Button').find((b) => textOf(b.children) === '+2 more').props.onClick();
+  find(tree, 'Button').find((b) => textOf(b.children) === 'Mark handled…').props.onClick();
+  assert.deepEqual(calls.slice(1), [['details', row.id, { tab: 'code' }], ['details', row.id, undefined]]);
+  // the details window opens on the tab asked for
+  const onCode = find(expand(PanelView({ panel: p, openId: row.id, detailTab: 'code' })), 'Modal');
+  assert.equal(find(onCode, 'Tabs')[0].props.defaultSelected, 2);
+});
+
+// @doppel:req R43,R44 -- in verify, the Design & code tab lists what was asked then and the answers; a card offers the answer
+test('in verify the design-and-code tab lists the questions and answers, and a card offers the earlier answer', async () => {
+  const { PanelView, RowDetails, withEarlierAnswer } = await loadPanelModule();
   const { resolvers } = setup();
   const { panel } = await resolvers.getPanel(req('BIKE-1'));
   const [a, b] = panel.rows.filter((r) => r.state === 'open');
@@ -549,12 +604,23 @@ test('in verify the design-and-code questions are folded with their answers, and
   const earlierB = { stage: 'build', title: 'Was it changed?', titleMarks: 'Was it changed?', handled: null };
   const rows = [{ ...a, earlier: earlierA, next: null }, { ...b, earlier: earlierB, next: null }];
   const p = { ...panel, stage: 'verify', rows };
-  assert.ok(textOf(expand(PanelView({ panel: p }))).includes('Verify'));
-  const folded = textOf(expand(OtherPhase({ stage: 'verify', rows })));
-  assert.match(folded, /▸ Design & code | 1 answered · 1 not answered/);
-  const open = textOf(expand(OtherPhase({ stage: 'verify', rows, show: true })));
-  assert.ok(open.includes('Was it planned?') && open.includes('✓ Anna, 2026-12-04: Firmware 2.3') && open.includes('Not answered'));
-  // the details offer the earlier answer; Use as evidence adds it to the note once
+  // design and code comes first, verify is now and selected
+  const tree = expand(PanelView({ panel: p }));
+  assert.deepEqual(tabLabels(tree), ['Design & code · 1/2 answered', 'Verify · now']);
+  assert.equal(find(tree, 'Tabs').find((t) => t.props.id === 'phase-tabs').props.selected, 1);
+  const earlier = textOf(tabPanel(tree, 0));
+  assert.ok(earlier.includes('Was it planned?') && earlier.includes('Anna | 4 Dec 2026: Firmware 2.3') && earlier.includes('Not answered'));
+  // the rows stay short; the card shows the earlier answer and offers it as the main button
+  assert.ok(!textOf(riskRows(tree).find((x) => flatText(x.children).includes(shown(a))).children).includes('Firmware'));
+  const calls = [];
+  const card = expand(PanelView({ panel: p, rowOpenId: rows[0].id, onOpen: (id, how) => calls.push([id, how]) }));
+  assert.ok(textOf(card).includes('Design & code | ✓ | Anna | 4 Dec 2026: Firmware 2.3'), textOf(card));
+  find(card, 'Button').find((x) => textOf(x.children) === 'Use Design & code answer…').props.onClick();
+  assert.deepEqual(calls, [[rows[0].id, { fill: 'earlier' }]]);
+  const cardB = expand(PanelView({ panel: p, rowOpenId: rows[1].id }));
+  assert.ok(textOf(cardB).includes('Design & code | Not answered'));
+  assert.ok(!find(cardB, 'Button').some((x) => /^Use /.test(textOf(x.children))));
+  // the details offer the earlier answer too; Use as evidence adds it to the note once
   let note = 'Tested on staging';
   const details = expand(RowDetails({ row: rows[0], note, onNote: (v) => { note = v; } }));
   assert.ok(find(details, 'SectionMessage').some((m) => m.props.title === 'Answered in Design & code'));
