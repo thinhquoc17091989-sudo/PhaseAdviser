@@ -25,25 +25,32 @@ function rowsOf(key, stage = 'build') {
   return { risks, direct, indirect: impact.indirect.map((d) => d.id), rows: buildRows(risks, { model, direct, ruleTitles: titles }) };
 }
 
-// @doppel:req R43 -- BIKE-1 while building: one row per rule, high first, each asking what to do now in plain words
-test('BIKE-1 risks merge into one row per rule with what to do while building', () => {
+// @doppel:req R43 -- BIKE-1 while building: one row per rule, high first, each a question the team answers, in plain words
+test('BIKE-1 risks merge into one row per rule, each a review question while building', () => {
   const { risks, rows } = rowsOf('BIKE-1');
-  assert.equal(risks.length, 13);
-  assert.deepEqual(rows.map((r) => r.rule), ['SEC-1', 'SEC-2', 'INT-1', 'SEC-3', 'IMP-1', 'IMP-3']);
-  assert.deepEqual(rows.map((r) => r.severity), ['high', 'high', 'medium', 'medium', 'low', 'low']);
+  assert.equal(risks.length, 14);
+  assert.deepEqual(rows.map((r) => r.rule), ['SEC-1', 'SEC-2', 'INT-1', 'INT-3', 'SEC-3', 'IMP-1', 'IMP-3']);
+  assert.deepEqual(rows.map((r) => r.severity), ['high', 'high', 'medium', 'medium', 'medium', 'low', 'low']);
   const by = (rule) => rows.find((r) => r.rule === rule);
-  assert.equal(by('SEC-1').title, 'Do not send new logins or personal data from Dock terminals, Status page and Technician page to HTTP API: it goes over plain HTTP');
-  assert.equal(by('SEC-1').detail, 'Public: Dock terminals, Status page, Technician page · Internal: HTTP API');
+  assert.equal(by('SEC-1').title, 'Does the change send logins or personal data from Dock terminals, Status page and Technician page to HTTP API?');
+  assert.equal(by('SEC-1').detail, 'Those interfaces are plain HTTP from outside, so anything on them can be read on the way.');
   assert.equal(by('SEC-1').riskIds.length, 3);
-  assert.equal(by('SEC-2').title, 'Put the new check on all 6 ways into slot reset and mark repair fixed: the CR mentions only 2');
-  assert.match(by('SEC-2').detail, /^Mentioned: Maintenance, Technician page · Not mentioned: /);
-  assert.equal(by('INT-1').title, 'If what HTTP API exchanges with Maintenance and Technician page changes, update both sides in this CR');
-  assert.equal(by('INT-1').detail, 'Maintenance: "report broken, list, mark fixed" / "open repair items" · Technician page: "repair list JSON" / "list request, mark fixed"');
-  assert.equal(by('INT-1').chip, 'HTTP API');
-  assert.equal(by('SEC-3').title, 'Record who did slot reset or mark repair fixed on HTTP API, and when: nothing does today');
-  assert.equal(by('IMP-1').title, '5 other parts work with the changed parts: keep what they exchange working, or change them in this CR too');
+  assert.equal(by('SEC-2').fullTitle, 'Are Dock network, Dock terminals, Riding and Status page protected for slot reset and mark repair fixed the same way as Maintenance and Technician page?');
+  assert.equal(by('SEC-2').detail, 'All 6 lead into slot reset and mark repair fixed on HTTP API; the CR mentions only Maintenance and Technician page.');
+  // the CR names "slot reset" and "mark fixed", which interfaces carry: a question about the parts that carry it
+  assert.equal(by('INT-1').title, 'Are HTTP API, Dock network and Riding all updated for the change to "slot reset"?');
+  assert.equal(by('INT-1').detail, 'The CR mentions "slot reset"; 2 interfaces carry it. It also mentions "mark fixed".');
+  // Dock terminals is outside this repository: INT-3 asks about its side, and claims no owner
+  assert.equal(by('INT-3').title, 'Is the Dock terminals side of the change to "technician reset" planned?');
+  assert.equal(by('INT-3').detail, 'The CR mentions "technician reset"; one interface carries it. Dock terminals is not in this repository.');
+  assert.doesNotMatch(`${by('INT-3').title} ${by('INT-3').detail} ${by('INT-3').checks.join(' ')}`, /owner/);
+  assert.equal(by('SEC-3').title, 'Is it recorded who did slot reset or mark repair fixed on HTTP API, and when?');
+  assert.equal(by('IMP-1').title, 'Do Dock network, Ride service, Dock terminals and 2 more still work with the changed parts?');
   assert.ok(!/HTTP API|Maintenance|Technician page/.test(by('IMP-1').detail), 'the changed parts are not their own neighbours');
-  assert.equal(by('IMP-3').title, 'Keep 3 other requirements of HTTP API working: the CR does not change them');
+  assert.equal(by('IMP-3').title, 'Are the 3 other requirements of HTTP API retested with this change?');
+  // the panel draws the marked names: ▣ components, ⇄ interfaces
+  assert.equal(by('INT-1').fullTitleMarks, 'Are ⟦c:HTTP API⟧, ⟦c:Dock network⟧ and ⟦c:Riding⟧ all updated for the change to ⟦i:slot reset⟧?');
+  for (const r of rows) assert.ok(r.title.endsWith('?') || r.title.endsWith('…'), `${r.rule} asks a question`);
   // every changed part lists tests: no verification row while building
   assert.ok(!rows.some((r) => r.pack === 'verification'));
   for (const r of rows) {
@@ -60,14 +67,14 @@ test('BIKE-1 risks merge into one row per rule with what to do while building', 
 test('BIKE-1 when verifying asks to test, try and check', () => {
   const { rows } = rowsOf('BIKE-1', 'verify');
   const by = (rule) => rows.find((r) => r.rule === rule);
-  assert.equal(by('SEC-1').title, 'Check what goes from Dock terminals, Status page and Technician page to HTTP API unencrypted: it goes over plain HTTP');
+  assert.equal(by('SEC-1').title, 'Was it checked that no logins or personal data go from Dock terminals, Status page and Technician page to HTTP API?');
   assert.equal(by('SEC-1').severity, 'medium');
-  assert.equal(by('SEC-2').title, 'Try all 6 ways into slot reset and mark repair fixed without permission, not only the 2 the CR mentions');
-  assert.equal(by('INT-1').title, 'Test HTTP API together with Maintenance and Technician page, not each on its own');
-  assert.equal(by('SEC-3').title, 'Check that slot reset or mark repair fixed on HTTP API records who did it');
-  assert.equal(by('IMP-1').title, '5 other parts may be affected: check they still work with the change');
+  assert.equal(by('SEC-2').title, 'Were Dock network, Dock terminals, Riding and Status page tried without permission for slot reset and mark repair fixed?');
+  assert.equal(by('INT-1').title, 'Was "slot reset" tested end to end across HTTP API, Dock network and Riding?');
+  assert.equal(by('SEC-3').title, 'Does slot reset or mark repair fixed on HTTP API now record who did it?');
+  assert.equal(by('IMP-1').title, 'Were Dock network, Ride service, Dock terminals and 2 more tested with the changed parts?');
   assert.equal(by('IMP-1').severity, 'medium');
-  assert.equal(by('IMP-3').title, 'Change to HTTP API could break 3 requirements the CR does not mention: retest them');
+  assert.equal(by('IMP-3').title, 'Were the 3 other requirements of HTTP API retested?');
 });
 
 // @doppel:req R43 -- a risk for a later stage is a row marked later, and the summary counts only the rows for now
@@ -77,8 +84,8 @@ test('rows of a later stage are marked later and not counted', () => {
   const rows = buildRows(marked, { model, direct, ruleTitles: titles });
   const imp1 = rows.find((r) => r.rule === 'IMP-1');
   assert.equal(imp1.later, true);
-  assert.equal(imp1.title, '5 other parts may be affected: check they still work with the change');
-  assert.deepEqual(summarise(rows, { model, direct, indirect }).open, { high: 2, medium: 2, low: 1 });
+  assert.equal(imp1.title, 'Were Dock network, Ride service, Dock terminals and 2 more tested with the changed parts?');
+  assert.deepEqual(summarise(rows, { model, direct, indirect }).open, { high: 2, medium: 3, low: 1 });
 });
 
 // @doppel:req R43 -- the details: why from the rule, one check per item, the evidence as a table, one architecture page
@@ -89,7 +96,7 @@ test('rows carry why, per-item checks, an evidence table and the architecture pa
   assert.deepEqual(by('INT-1').architecture, { pageId: 'p1', version: 1 });
   const int1 = by('INT-1');
   assert.deepEqual(int1.evidence.columns, ['Between', 'What they exchange', 'In the CR']);
-  assert.equal(int1.evidence.rows.length, 2);
+  assert.equal(int1.evidence.rows.length, 4);
   assert.ok(int1.checks.includes('A test runs HTTP API with Maintenance, not each on its own'));
   // SEC-2: only the ways in the CR does not mention are checks
   const sec2 = by('SEC-2');
@@ -119,7 +126,7 @@ test('open and handled risks of one rule make separate rows', () => {
   const open = rows.find((r) => r.rule === 'SEC-1' && r.state === 'open');
   const done = rows.find((r) => r.rule === 'SEC-1' && r.state === 'handled');
   assert.equal(open.riskIds.length, 2);
-  assert.equal(open.title, 'Do not send new logins or personal data from Status page and Technician page to HTTP API: it goes over plain HTTP');
+  assert.equal(open.title, 'Does the change send logins or personal data from Status page and Technician page to HTTP API?');
   assert.deepEqual(done.riskIds, [sec1[0].id]);
   assert.equal(done.handled.by, 'u1');
 });
@@ -141,7 +148,7 @@ test('summarise names the touched blocks, the neighbours and open rows per sever
   const s = summarise(rows, { model, direct, indirect });
   assert.deepEqual(s.touches, ['HTTP API', 'Maintenance', 'Technician page']);
   assert.equal(s.neighbours, 5);
-  assert.deepEqual(s.open, { high: 2, medium: 2, low: 2 });
+  assert.deepEqual(s.open, { high: 2, medium: 3, low: 2 });
 });
 
 // @doppel:req R43,R45 -- the approval line is short: day month year and a 7 character commit
@@ -160,7 +167,7 @@ test('approvalLine shortens the date and the commit', () => {
 // @doppel:req R43 -- a skipped rule says what the architecture lacks, by rule title
 test('notRunLines names the rule and what the architecture lacks', () => {
   assert.deepEqual(notRunLines([{ rule: 'INT-2', missing: ['edge.consumers or edge.data'] }], titles), [
-    '"Data read by more than one consumer": the architecture does not say which parts read which data.',
+    '"Interface used by several parts": the architecture does not say which parts read which data.',
   ]);
   assert.deepEqual(notRunLines([{ rule: 'X-9', missing: [] }]), ['"X-9" did not run.']);
 });
@@ -175,8 +182,9 @@ test('requirements of any id scheme are named by their text', () => {
   ];
   const rows = buildRows(risks, { model: m });
   const by = (rule) => rows.find((r) => r.rule === rule);
-  assert.equal(by('IMP-3').title, 'Change to Brake ECU could break "The brake releases within 50 ms.": not in the CR, retest it');
-  assert.equal(by('VER-2').title, 'Write a test that fails if "The brake releases within 50 ms." breaks: none is listed for Brake ECU');
+  assert.equal(by('IMP-3').title, 'Was "The brake releases within 50 ms." retested?');
+  assert.equal(by('VER-2').title, 'Which test fails if "The brake releases within 50 ms." breaks?');
+  assert.equal(by('VER-2').detail, 'The CR changes it, and no test is listed for Brake ECU.');
   assert.deepEqual(by('IMP-3').evidence.rows.map((r) => r[0]), ['SRS-4.2.1']);
 });
 
@@ -184,9 +192,10 @@ test('requirements of any id scheme are named by their text', () => {
 test('BIKE-6 names no requirement: the row asks which ones the CR changes', () => {
   const { rows } = rowsOf('BIKE-6');
   const imp3 = rows.find((r) => r.rule === 'IMP-3');
-  assert.equal(imp3.title, 'Check which requirements of Billing and Reservations the CR changes, and keep the others working: it names none');
+  assert.equal(imp3.title, 'Which requirements of Billing and Reservations does the CR change?');
+  assert.equal(imp3.detail, 'The CR names none; the ones it leaves alone need a retest.');
   assert.equal(rowsOf('BIKE-6', 'verify').rows.find((r) => r.rule === 'IMP-3').title,
-    'Retest the requirements of Billing and Reservations: the CR does not say which ones it changes');
+    'Were the requirements of Billing and Reservations retested?');
 });
 
 // @doppel:req R43 -- the row is short: a few names then "and N more", cut at a word with "…"; the full text stays for the details
@@ -194,50 +203,92 @@ test('long rows are shortened with "and N more" and "…", and keep the full tex
   assert.equal(clip('short text', 20), 'short text');
   assert.equal(clip('one two three four five six', 15), 'one two three…');
   assert.equal(clip('alpha, beta, gamma delta', 14), 'alpha, beta…');
-  // many pairs without a common part, as BIKE-4 gives on a big architecture
+  // many pairs only mentioned, as an older analysis may hold: three by name, the rest counted
   const ids = model.blocks.map((b) => b.id);
   const edges = [];
   for (let i = 0; i + 1 < ids.length; i += 2) edges.push({ from: ids[i], to: ids[i + 1], verb: 'a message with several words in it' });
-  const risk = { id: 'r1', rule: 'INT-1', pack: 'interfaces', severity: 'medium', blocks: ids, edges, facts: [], checks: [], status: 'open', stage: 'build' };
+  const risk = { id: 'r1', rule: 'INT-1', pack: 'interfaces', severity: 'low', blocks: ids, edges, facts: [], checks: [], status: 'open', stage: 'build' };
   const [row] = buildRows([risk], { model, direct: [], ruleTitles: titles });
   assert.ok(edges.length > 4);
-  // @doppel:req R43 -- many calls and none named in the CR: one thing to do, say which calls change; not a list of all
-  assert.equal(row.fullTitle, `Say in the CR which of the ${edges.length} calls between its ${new Set(edges.flatMap((e) => [e.from, e.to])).size} parts change, then update both sides of each`);
+  assert.match(row.fullTitle, new RegExp(`^Does the CR change the interfaces between .+ or ${edges.length - 3} more\\?$`));
   assert.ok(row.title.length <= TITLE_MAX, row.title);
   assert.ok(row.detail.length <= DETAIL_MAX, row.detail);
-  assert.match(row.fullDetail, /^The CR touches \d+ parts with \d+ calls between them and names none\. For example /);
+  assert.match(row.fullDetail, new RegExp(` · and ${edges.length - 3} more\\. If they stay the same, nothing to do\\.$`));
   assert.equal(row.checks.length, 2);
-  assert.match(row.checks[0], new RegExp(`^The CR says which of the ${edges.length} calls change, if any \\(for example `));
+  assert.match(row.checks[0], new RegExp(`^The CR says which of the ${edges.length} interfaces change, if any \\(for example `));
   assert.equal(row.evidence.rows.length, edges.length);
-  // more calls than the table shows: the rest counted in one row
+  // more interfaces than the table shows: the rest counted in one row
   const more = [...edges, ...edges.map((e) => ({ ...e, from: e.to, to: e.from, verb: 'the answer' }))];
   const ids2 = model.blocks.map((b) => b.id);
   for (let i = 1; i + 1 < ids2.length; i += 2) more.push({ from: ids2[i], to: ids2[i + 1], verb: 'another message' });
   const [wide] = buildRows([{ ...risk, edges: more }], { model, direct: [], ruleTitles: titles });
   assert.equal(wide.evidence.rows.length, 7);
-  assert.match(wide.evidence.rows[6][0], /^and \d+ more calls$/);
+  assert.match(wide.evidence.rows[6][0], /^and \d+ more interfaces$/);
 });
 
-// @doppel:req R43 -- many calls, some named in the CR: lead with those, the others only if they change too
-test('a risk on many calls leads with the calls the CR names', () => {
+// @doppel:req R43 -- the CR names what several interfaces carry: one question about the parts that carry it
+test('many interfaces carrying what the CR names make one question about the parts that carry it', () => {
   const ids = model.blocks.map((b) => b.id);
   const name = (id) => model.blocks.find((b) => b.id === id).name;
-  const edges = [];
-  for (let i = 0; i + 1 < ids.length; i += 2) edges.push({ from: ids[i], to: ids[i + 1], verb: `message ${i}` });
-  const fact = { text: `The change request mentions ${name(ids[2])} and ${name(ids[3])}`, source: { kind: 'cr', field: 'description' } };
-  const risk = { id: 'r1', rule: 'INT-1', pack: 'interfaces', severity: 'medium', blocks: ids, edges, facts: [fact], checks: [], status: 'open', stage: 'build' };
-  const [row] = buildRows([risk], { model, direct: [], ruleTitles: titles });
-  assert.equal(row.fullTitle, `Update both sides of the calls this CR changes: ${name(ids[2])} with ${name(ids[3])}`);
-  assert.equal(row.fullDetail, `${name(ids[2])} and ${name(ids[3])}: "message 2" · ${edges.length - 1} other calls between these parts: only if they change too`);
+  const risks = [];
+  for (let i = 0; i + 1 < ids.length; i += 2) {
+    const e = { from: ids[i], to: ids[i + 1], verb: `message ${i}, slot reset` };
+    const fact = { text: `The change request mentions "slot reset", which ${name(e.from)} sends ${name(e.to)}`, source: { kind: 'cr', field: 'description' } };
+    risks.push({ id: `r${i}`, rule: 'INT-1', pack: 'interfaces', severity: 'medium', hint: 'named', topics: ['slot reset'], blocks: [e.from, e.to], edges: [e], facts: [fact], checks: [], status: 'open', stage: 'build' });
+  }
+  const [row, ...others] = buildRows(risks, { model, direct: [], ruleTitles: titles });
+  assert.equal(others.length, 0, 'one row');
+  assert.match(row.fullTitle, /^Are .+ and \d+ more all updated for the change to "slot reset"\?$/);
+  assert.match(row.fullTitleMarks, /⟦i:slot reset⟧\?$/);
+  assert.equal(row.fullDetail, `The CR mentions "slot reset"; ${risks.length} interfaces carry it.`);
+  // a check per interface for the first three, and the evidence says each is named in the CR
   assert.deepEqual(row.checks.slice(0, 2), [
-    `${name(ids[2])} and ${name(ids[3])} are both updated for "message 2"`,
-    `A test runs ${name(ids[2])} with ${name(ids[3])}, not each on its own`,
+    `${name(ids[0])} and ${name(ids[1])} are both updated for "message 0, slot reset"`,
+    `A test runs ${name(ids[0])} with ${name(ids[1])}, not each on its own`,
   ]);
-  assert.match(row.checks[2], new RegExp(`^The CR says which of the other ${edges.length - 1} calls change, if any`));
-  assert.equal(row.evidence.rows[0][0], `${name(ids[2])} and ${name(ids[3])}`);
+  assert.equal(row.checks.length, 6);
+  assert.equal(row.evidence.rows[0][0], `${name(ids[0])} and ${name(ids[1])}`);
   assert.equal(row.evidence.rows[0][2].text, 'yes');
-  const [verify] = buildRows([{ ...risk, stage: 'verify' }], { model, direct: [], ruleTitles: titles });
-  assert.equal(verify.fullTitle, `Test both sides of the calls this CR changes together: ${name(ids[2])} with ${name(ids[3])}`);
+  const [verify] = buildRows(risks.map((r) => ({ ...r, stage: 'verify' })), { model, direct: [], ruleTitles: titles });
+  assert.match(verify.fullTitle, /^Was "slot reset" tested end to end across .+\?$/);
+});
+
+// @doppel:req R43 -- an interface that changed in the architecture: is the other side updated for what was added?
+test('an interface changed since the first analysis asks whether the other side handles what was added', () => {
+  const issue = issues.find((i) => i.key === 'BIKE-1');
+  const impact = mapImpact({ model, labels: issue.labels, summary: issue.summary, description: issue.description });
+  const first = structuredClone(model);
+  first.edges.find((e) => e.from === 'ride-service' && e.to === 'billing').verb = 'ride ended, member';
+  const ran = runRules({ model, firstModel: first, impact, rules: RULES, cr: { summary: issue.summary, description: issue.description } });
+  const risk = ran.risks.find((r) => r.rule === 'INT-1' && r.hint === 'changed');
+  assert.deepEqual(risk.change, { was: 'ride ended, member', now: 'ride ended, member, duration', added: ['duration'], removed: [] });
+  assert.equal(risk.severity, 'medium');
+  const rows = buildRows(ran.risks.map((r) => ({ ...r, status: 'open' })), { model, direct: impact.direct.map((d) => d.id) });
+  const row = rows.find((r) => r.id === 'open:INT-1:changed');
+  assert.equal(row.fullTitle, 'Is Billing updated for duration that Ride service now sends?');
+  assert.equal(row.fullTitleMarks, 'Is ⟦c:Billing⟧ updated for ⟦d:duration⟧ that ⟦c:Ride service⟧ now sends?');
+  assert.equal(row.fullDetail, 'The interface changed in the architecture: was "ride ended, member".');
+});
+
+// @doppel:req R43 -- only both parts mentioned: a low reminder, at most three pairs, never a pair already asked about
+test('interfaces the CR only mentions are low reminders, a few at most, and not asked twice', () => {
+  const issue = issues.find((i) => i.key === 'BIKE-4');
+  const impact = mapImpact({ model, labels: issue.labels, summary: issue.summary, description: issue.description });
+  const run = (description) => runRules({ model, firstModel: model, impact, rules: RULES, cr: { summary: issue.summary, description } }).risks;
+  const risks = run(issue.description);
+  const reminders = risks.filter((r) => r.rule === 'INT-1' && r.hint === 'parts');
+  assert.ok(reminders.length > 0 && reminders.every((r) => r.severity === 'low'));
+  assert.ok(new Set(reminders.map((r) => [...r.blocks].sort().join('|'))).size <= 3);
+  // INT-1 leaves interfaces with an outside part to INT-3, which asks about "return", the item the CR names
+  assert.ok(!risks.some((r) => r.rule === 'INT-1' && r.blocks.includes('dock-terminals')));
+  const int3 = risks.find((r) => r.rule === 'INT-3');
+  assert.equal(int3.hint, 'named');
+  assert.deepEqual(int3.topics, ['return']);
+  assert.equal(int3.severity, 'medium');
+  assert.match(int3.facts[0].text, /^Dock terminals is drawn as external: its code is not in this repository$/);
+  // a CR that names many parts and nothing they exchange: too thin for a row
+  const many = 'Billing, Dock network, HTTP API, Maintenance, Pricing, Reservations, Ride service, Riding, Status page and Technician page change.';
+  assert.ok(!run(many).some((r) => r.rule === 'INT-1'));
 });
 
 // @doppel:end block=issue-panel

@@ -6,6 +6,7 @@ import { getCrRisks } from '../src/context.js';
 import { createIssuePanelResolvers } from '../src/issue-panel-resolvers.js';
 import { createReviewState } from '../src/review-state.js';
 import { createSettingsStore } from '../src/settings.js';
+import { plainText } from '../src/marks.js';
 
 // @doppel:begin block=issue-panel req=R35,R43,R53 design=codegeist-phase-advisor/evidence/analysis
 
@@ -116,7 +117,7 @@ test('markHandled rejects an unknown risk, a missing user and an oversized note'
 async function loadPanelModule() {
   const stubs = {
     '@forge/react': `
-      ${['Box', 'Button', 'Checkbox', 'DynamicTable', 'Frame', 'Heading', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Pressable', 'SectionMessage', 'Select', 'Stack', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Tooltip'].map((n) => `export const ${n} = '${n}';`).join('\n')}
+      ${['Box', 'Button', 'Checkbox', 'Code', 'DynamicTable', 'Em', 'Frame', 'Heading', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Pressable', 'SectionMessage', 'Select', 'Stack', 'Strong', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Tooltip'].map((n) => `export const ${n} = '${n}';`).join('\n')}
       export const xcss = (s) => s;
       export default { render() {} };`,
     '@forge/bridge': `export const invoke = async () => ({});
@@ -151,6 +152,11 @@ function expand(node) {
 }
 const walk = (nodes, fn) => nodes.forEach((n) => { fn(n); if (n.children) walk(n.children, fn); });
 const textOf = (nodes) => { const out = []; walk(nodes, (n) => { if (n.type === '#text') out.push(n.text); }); return out.join(' | '); };
+// the drawn text with nothing between pieces: a marked name is a symbol and a styled word, drawn as two pieces
+const flatText = (nodes) => { const out = []; walk(nodes, (n) => { if (n.type === '#text') out.push(n.text); }); return out.join(''); };
+/** A row's title as the panel draws it: its names with their symbols. */
+// a row draws interfaces as a code chip (no quotes); a heading, text only, keeps the quotes
+const shown = (row, full = false) => plainText((full ? row.fullTitleMarks : row.titleMarks) ?? row.title, { symbols: true, quotes: full });
 const find = (nodes, type) => { const out = []; walk(nodes, (n) => { if (n.type === type) out.push(n); }); return out; };
 
 // @doppel:req R43 -- the panel shows the summary, the diagram frame, the approval line and one pressable row per open row, high first
@@ -174,7 +180,7 @@ test('the BIKE-4 panel renders summary, diagram frame, approval line, unknown la
   const open = panel.rows.filter((r) => r.state === 'open');
   assert.ok(open.length > 0 && open.length < panel.risks.length, 'rows merge the risks of one rule');
   assert.equal(find(tree, 'Pressable').length, open.length);
-  for (const r of open) assert.ok(text.includes(r.title));
+  for (const r of open) assert.ok(flatText(tree).includes(shown(r)), shown(r));
   assert.ok(text.indexOf('HIGH') < text.indexOf('MEDIUM'));
   assert.equal(find(tree, 'Modal').length, 0);
 });
@@ -298,9 +304,9 @@ test('a handled row shows the mark, offers no Mark handled and sits in the handl
   assert.equal(find(modal, 'TextArea').length, 0);
   assert.ok(!find(modal, 'Button').some((b) => textOf(b.children) === 'Mark handled'));
   const hidden = expand(PanelView({ panel }));
-  assert.ok(!textOf(hidden).includes(done.title));
+  assert.ok(!flatText(hidden).includes(shown(done)));
   assert.match(textOf(hidden), /Show 1 handled or closed/);
-  assert.ok(textOf(expand(PanelView({ panel, showDone: true }))).includes(done.title));
+  assert.ok(flatText(expand(PanelView({ panel, showDone: true }))).includes(shown(done)));
 });
 
 // @doppel:req R43 -- a block clicked in the diagram filters the rows to that block; Show all clears it
@@ -353,7 +359,7 @@ test('in full screen a risk opens its details under the diagram with Back and Ma
   assert.equal(modals[0].props.width, '95%');
   assert.equal(find(tree, 'Frame').length, 1);
   const text = textOf(modals);
-  assert.ok(text.includes(row.title));
+  assert.ok(flatText(modals).includes(shown(row, true)));
   assert.deepEqual(find(modals, 'Checkbox').map((c) => c.props.label), row.checks);
   assert.equal(find(modals, 'TextArea').length, 1);
   assert.equal(find(modals, 'Pressable').length, 0, 'the list gives way to the details');
@@ -509,8 +515,8 @@ test('the panel lists the rows for now, keeps later rows collapsed and AI sugges
   const { panel } = await resolvers.getPanel(req('BIKE-1'));
   assert.equal(panel.stage, 'build');
   const [first, second] = panel.rows.filter((r) => r.state === 'open');
-  const later = { ...first, id: 'open:later:X', later: true, stage: 'verify', title: 'Later row' };
-  const ai = { ...second, id: 'open:AI-1', suggestion: true, chip: 'AI suggestion', title: 'AI row' };
+  const later = { ...first, id: 'open:later:X', later: true, stage: 'verify', title: 'Later row', titleMarks: 'Later row' };
+  const ai = { ...second, id: 'open:AI-1', suggestion: true, chip: 'AI suggestion', title: 'AI row', titleMarks: 'AI row' };
   const p = { ...panel, statusName: 'In Progress', rows: [...panel.rows, later, ai] };
   const text = textOf(expand(PanelView({ panel: p })));
   // the list heading names the stage, the Jira status as a label, and the open count
@@ -519,7 +525,7 @@ test('the panel lists the rows for now, keeps later rows collapsed and AI sugges
   assert.ok(find(tree, 'Lozenge').some((l) => textOf(l.children) === 'In Progress'));
   assert.match(text, /\d+ open/);
   assert.ok(text.includes('AI SUGGESTIONS | AI row'));
-  assert.ok(text.indexOf('AI SUGGESTIONS') > text.indexOf(first.title), 'suggestions come after the rule rows');
+  assert.ok(flatText(tree).indexOf('AI SUGGESTIONS') > flatText(tree).indexOf(shown(first)), 'suggestions come after the rule rows');
   assert.match(text, /Show 1 for later/);
   assert.ok(!text.includes('Later row'));
   let toggled = false;
@@ -587,6 +593,21 @@ test('a snapshot warning is shown above the risks', async () => {
   const w = sections.find((s) => s.props.title === 'The diagrams may not match the approved architecture');
   assert.ok(w);
   assert.match(textOf(w.children), /The diagram of Riding was not found/);
+});
+
+// @doppel:req R2,R43 -- one click asks: the chat opens first with the agent only, the question follows once it is up
+test('askRovo opens the chat, waits for it, then sends the question; a failure stops it', async () => {
+  const { askRovo, ROVO_AGENT, ROVO_CHAT_UP_MS } = await loadPanelModule();
+  const calls = [];
+  await askRovo(async (p) => calls.push(['open', p]), 'Explain the risk "x" on BIKE-4', async (ms) => calls.push(['wait', ms]));
+  assert.deepEqual(calls, [
+    ['open', { ...ROVO_AGENT }],
+    ['wait', ROVO_CHAT_UP_MS],
+    ['open', { ...ROVO_AGENT, prompt: 'Explain the risk "x" on BIKE-4' }],
+  ]);
+  const sent = [];
+  await assert.rejects(askRovo(async (p) => { sent.push(p); throw new Error('no Rovo'); }, 'q', async () => {}), /no Rovo/);
+  assert.equal(sent.length, 1, 'no question after a failed open');
 });
 
 // @doppel:req R2,R43 -- the risk details offer "Ask Phase Advisor" when Rovo is on; it opens the agent with the risk's title

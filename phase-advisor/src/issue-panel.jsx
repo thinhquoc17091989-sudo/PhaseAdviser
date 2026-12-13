@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ForgeReconciler, {
-  Box, Button, Checkbox, DynamicTable, Frame, Heading, Inline, Link, Lozenge, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle,
-  ModalTransition, Pressable, SectionMessage, Select, Stack, Tab, TabList, TabPanel, Tabs, Text, TextArea, Tooltip, xcss,
+  Box, Button, Checkbox, Code, DynamicTable, Em, Frame, Heading, Inline, Link, Lozenge, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle,
+  ModalTransition, Pressable, SectionMessage, Select, Stack, Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, Tooltip, xcss,
 } from '@forge/react';
 import { events, invoke, rovo, router } from '@forge/bridge';
 import { EVENTS, nextFilter, rowsOfBlock } from './diagram-focus.js';
+import { pieces, plainText } from './marks.js';
 import { viewOfRow } from './views.js';
 
 // @doppel:begin block=issue-panel req=R35,R43,R44,R45,R53 design=codegeist-phase-advisor/evidence/analysis
@@ -32,6 +33,19 @@ const MARK_APPEARANCE = { new: 'new', 'no longer applies': 'removed', unchanged:
 
 const list = (v) => (Array.isArray(v) ? v : []);
 
+// @doppel:req R43 -- names in a risk sentence by kind: ▣ component in bold, ⇄ interface as inline code, ▤ data in italics
+const MARK_STYLE = { c: Strong, i: Code, d: Em };
+/** The children of a Text for a marked sentence (src/marks.js); plain text stays as it is. */
+export function marked(s) {
+  return pieces(s).map((p, i) => {
+    if (!p.kind) return p.text;
+    const Style = MARK_STYLE[p.kind];
+    return <React.Fragment key={i}>{`${p.symbol} `}<Style>{p.text}</Style></React.Fragment>;
+  });
+}
+/** A risk title where only text fits (a heading, a modal title): the names keep their symbols. */
+const titleText = (row) => plainText(row.fullTitleMarks ?? row.fullTitle ?? row.title, { symbols: true });
+
 // @doppel:req R2,R43 -- "Ask Phase Advisor": the Rovo agent opens with a question about the risk the user is reading
 export const SETTINGS_MODULE = 'phase-advisor-settings';
 export const ROVO_AGENT = Object.freeze({ type: 'forge', agentKey: 'phase-advisor-agent', agentName: 'Phase Advisor' });
@@ -42,6 +56,19 @@ export function askPrompt(issueKey, row) {
   if (!row) return `Explain the risks on ${key} in plain words: what the change touches, which risk matters most and why, and what I should check first.`;
   const title = String(row.fullTitle ?? row.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
   return `Explain the risk "${title}" on ${key}: what it means, why it applies to this change, which parts and files it is about, what we learnt before on these parts, and what I should check.`;
+}
+
+// How long Rovo's chat takes to come up after it is opened: the question is sent after this.
+export const ROVO_CHAT_UP_MS = 1500;
+
+// @doppel:req R2,R43 -- one click asks: Rovo's chat, opened while it is closed, drops the question sent with it while it
+// loads (the second click worked, as the chat was then up). So the chat is opened first with the agent only, and the
+// question follows once it is up. With the chat already open, the first call only starts an empty conversation.
+/** `open` is rovo.open, `wait(ms)` a pause; resolves when the question is sent, rejects with the reason it could not be. */
+export async function askRovo(open, prompt, wait = (ms) => new Promise((r) => setTimeout(r, ms))) {
+  await open({ ...ROVO_AGENT });
+  await wait(ROVO_CHAT_UP_MS);
+  await open({ ...ROVO_AGENT, prompt });
 }
 
 // @doppel:req R2,R43 -- the expert is one click away at the top of the panel, not only inside a risk
@@ -219,7 +246,7 @@ export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}
               {row.fullDetail && row.fullDetail !== row.detail && !list(row.evidence?.rows).length ? (
                 // @doppel:req R43 -- the row shows the description cut short; the details show all of it, one item per line
                 <Stack space="space.050">
-                  {String(row.fullDetail).split(' · ').map((item) => <Text key={item}>{`- ${item}`}</Text>)}
+                  {String(row.fullDetailMarks ?? row.fullDetail).split(' · ').map((item) => <Text key={item}>{'- '}{marked(item)}</Text>)}
                 </Stack>
               ) : null}
               <Evidence row={row} />
@@ -260,7 +287,7 @@ export function RowModal({ row, note, onNote, checked = [], onCheck, onMark, onC
   return (
     <ModalTransition>
       <Modal onClose={onClose} width="large">
-        <ModalHeader><ModalTitle>{row.fullTitle ?? row.title}</ModalTitle></ModalHeader>
+        <ModalHeader><ModalTitle>{titleText(row)}</ModalTitle></ModalHeader>
         {/* the Ask button sits in the footer, so it stays in sight however far the details are scrolled */}
         <ModalBody><RowDetails row={row} note={note} onNote={onNote} checked={checked} onCheck={onCheck} error={error} /></ModalBody>
         <ModalFooter>
@@ -295,8 +322,8 @@ export function RiskRow({ row, selected = false, onOpen }) {
           <Box backgroundColor={SEVERITY_BAR[row.severity] ?? SEVERITY_BAR.low} xcss={barStyle} />
           <Stack space="space.025">
             {/* The row is a button, whose text is centred by default: align to the start. */}
-            <Text align="start" weight="medium" as={row.state === 'open' ? undefined : 'strike'}>{row.title}</Text>
-            {row.detail ? <Text align="start" size="small" color="color.text.subtle">{row.detail}</Text> : null}
+            <Text align="start" weight="medium" as={row.state === 'open' ? undefined : 'strike'}>{marked(row.titleMarks ?? row.title)}</Text>
+            {row.detail ? <Text align="start" size="small" color="color.text.subtle">{marked(row.detailMarks ?? row.detail)}</Text> : null}
           </Stack>
         </Inline>
         <Inline space="space.050" alignBlock="center">
@@ -633,7 +660,7 @@ export function FullScreen({
             {openRow ? (
               <Stack space="space.100">
                 <Inline><Button appearance="subtle" spacing="compact" onClick={onBack}>‹ Back to the list</Button></Inline>
-                <Heading size="small">{openRow.fullTitle ?? openRow.title}</Heading>
+                <Heading size="small">{titleText(openRow)}</Heading>
                 <RowDetails row={openRow} note={note} onNote={onNote} checked={checked} onCheck={onCheck} error={error} onAsk={onAsk} />
               </Stack>
             ) : (
@@ -896,7 +923,7 @@ export const IssuePanel = () => {
   const [askError, setAskError] = useState(null);
   const openRovo = useCallback((row) => {
     setAskError(null);
-    Promise.resolve(rovo.open({ ...ROVO_AGENT, prompt: askPrompt(state.panel?.issueKey, row) }))
+    askRovo((p) => rovo.open(p), askPrompt(state.panel?.issueKey, row))
       .catch((e) => setAskError(`Rovo could not be opened: ${e?.message ?? 'unknown error'}`));
   }, [state.panel]);
   const ask = useCallback((row) => {

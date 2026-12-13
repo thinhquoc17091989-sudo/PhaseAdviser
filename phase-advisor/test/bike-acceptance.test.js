@@ -43,13 +43,11 @@ function cites(risks, m) {
 // run as todo: they are reported, but do not fail the run, until the rules are changed to meet them.
 const GAPS = {
   'BIKE-1 cite impact R4': 'IMP-3 lists only requirements the CR does not name; R4 is named in the CR',
-  'BIKE-2 cite interfaces dock-terminals': 'INT-1/INT-3 need both block names in one CR field; the BIKE-2 names are split over summary and description',
-  'BIKE-2 cite interfaces dock-terminals->http-api': 'INT-1 needs both block names in one CR field; the BIKE-2 names are split over summary and description',
   'BIKE-2 cite impact R3': 'IMP-3 lists only requirements the CR does not name; R3 is named in the CR',
   'BIKE-3 cite impact R10': 'IMP-3 lists only requirements the CR does not name; R10 is named in the CR',
   'BIKE-3 overlay': 'only high risks colour blocks; while building BIKE-3 has none, so riding is not amber',
   'BIKE-4 cite impact R7': 'IMP-3 lists only requirements the CR does not name; R7 is named in the CR',
-  'BIKE-4 overlay': 'INT-3 (high) makes http-api and dock-terminals red; expected.json wants dock-network red',
+  'BIKE-4 overlay': 'the security risks (high) make http-api and dock-terminals red; expected.json wants dock-network red',
 };
 const check = (name, fn) => (GAPS[name] ? test(name, { todo: GAPS[name] }, fn) : test(name, fn));
 const label = (m) => m.edge ?? m.block ?? m.requirement ?? '';

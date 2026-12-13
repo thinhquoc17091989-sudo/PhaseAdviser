@@ -302,30 +302,80 @@ function requirementWithoutTest(ctx) {
   return out;
 }
 
-/** Why an edge counts as changed: its label differs from the first analysis, or the change request names it. */
-function changedEdgeReasons(ctx, e) {
-  const reasons = [];
+// The protocol a diagram adds to a label ("list request · HTTP") is drawing detail, not what the interface carries.
+const PROTOCOL = /^(HTTPS?|gRPC|MQTT|AMQP|TCP|UDP|WebSocket)$/i;
+/** What an interface carries, item by item: "status query, slot reset · HTTP" -> ['status query', 'slot reset']. */
+export const labelItems = (verb) => String(verb ?? '').split(/\s*[,·/]\s*/).map((s) => s.trim()).filter((s) => s && !PROTOCOL.test(s));
+// An item specific enough to count when the CR names it: two words or more, or one long word ("return" is too common).
+const telling = (item) => item.length >= 5 && (/\s/.test(item) || item.length >= 8);
+
+/**
+ * @doppel:req R43 -- why an interface counts as changing, and how sure that is:
+ *   changed  its label differs from the first analysis (sure)
+ *   named    the CR names something it carries, such as "slot reset"
+ *   parts    the CR names both of its parts and nothing more: only a reminder
+ * -> { how, reasons, topics?, change? } or null when nothing points at it
+ */
+function edgeEvidence(ctx, e) {
+  const [from, to] = [nameOf(ctx, e.from), nameOf(ctx, e.to)];
+  const both = crField(ctx, (t) => [e.from, e.to].every((id) => mentions(t, nameOf(ctx, id)) || mentions(t, id)));
+  const bothFact = both ? [{ text: `The change request mentions ${from} and ${to}`, source: { kind: 'cr', field: both } }] : [];
   const first = arr(ctx.firstModel?.edges).filter((f) => f.from === e.from && f.to === e.to);
   if (first.length > 0 && !first.some((f) => f.verb === e.verb)) {
-    reasons.push({ text: `What ${nameOf(ctx, e.from)} sends ${nameOf(ctx, e.to)} was "${first.map((f) => f.verb).join('", "')}" at the first analysis and is now "${e.verb}"`, source: { kind: 'model', element: eKey(e) } });
+    const before = labelItems(first[0].verb);
+    const now = labelItems(e.verb);
+    return {
+      how: 'changed',
+      reasons: [{ text: `What ${from} sends ${to} was "${first.map((f) => f.verb).join('", "')}" at the first analysis and is now "${e.verb}"`, source: { kind: 'model', element: eKey(e) } }, ...bothFact],
+      change: { was: first[0].verb, now: e.verb, added: now.filter((x) => !before.includes(x)), removed: before.filter((x) => !now.includes(x)) },
+    };
   }
-  const named = (t) => (String(e.verb ?? '').trim().length >= 4 && t.toLowerCase().includes(String(e.verb).trim().toLowerCase()))
-    || ([e.from, e.to].every((id) => mentions(t, nameOf(ctx, id)) || mentions(t, id)));
-  const field = crField(ctx, named);
-  if (field) reasons.push({ text: `The change request mentions ${nameOf(ctx, e.from)} and ${nameOf(ctx, e.to)}`, source: { kind: 'cr', field } });
-  return reasons;
+  // a short item ("return") counts only when the CR names both parts too: alone it is too common a word
+  const topics = labelItems(e.verb).filter((item) => (telling(item) || (both && item.length >= 6)) && crField(ctx, (t) => mentions(t, item)));
+  if (topics.length) {
+    const field = crField(ctx, (t) => mentions(t, topics[0]));
+    return { how: 'named', topics, reasons: [{ text: `The change request mentions "${topics.join('", "')}", which ${from} sends ${to}`, source: { kind: 'cr', field } }] };
+  }
+  return both ? { how: 'parts', reasons: bothFact } : null;
 }
 
-// INT-1: edges whose label changed since the first analysis, or that the change request names
+// Pairs of parts the CR only mentions: up to this many become reminders; above, the evidence is too thin for a row.
+export const FEW_MENTIONED_PAIRS = 3;
+const pairKey = (f) => [...f.blocks].sort().join('|');
+/** The reminders worth a row: pairs not already asked about by a surer finding, and only a few of them. */
+const fewPairs = (findings, sure) => {
+  const asked = new Set(sure.map(pairKey));
+  const left = findings.filter((f) => !asked.has(pairKey(f)));
+  return new Set(left.map(pairKey)).size <= FEW_MENTIONED_PAIRS ? left : [];
+};
+
+/** A finding for one interface with its evidence; `caps` lowers the severity by how sure it is. */
+function interfaceFinding(ctx, e, ev, block, lead, caps) {
+  return {
+    target: eKey(e), block, blocks: [e.from, e.to], edges: [e],
+    facts: [...lead, edgeFact(ctx, e), ...ev.reasons],
+    hint: ev.how,
+    ...(caps[ev.how] ? { cap: caps[ev.how] } : {}),
+    ...(ev.topics ? { topics: ev.topics } : {}),
+    ...(ev.change ? { change: ev.change } : {}),
+  };
+}
+
+const isExternal = (ctx, id) => ctx.blocks.get(id)?.role === 'external';
+
+// INT-1: interfaces that changed since the first analysis, or that the change request points at. An interface with
+// a part outside this repository is INT-3's, so it is not asked twice.
 function changedEdge(ctx) {
-  const out = [];
+  const sure = [];
+  const weak = [];
   for (const e of modelEdges(ctx)) {
-    const reasons = changedEdgeReasons(ctx, e);
-    if (reasons.length === 0) continue;
+    if (isExternal(ctx, e.from) !== isExternal(ctx, e.to)) continue;
+    const ev = edgeEvidence(ctx, e);
+    if (!ev) continue;
     const block = ctx.direct.has(e.from) ? e.from : ctx.direct.has(e.to) ? e.to : e.from;
-    out.push({ target: eKey(e), block, blocks: [e.from, e.to], edges: [e], facts: [edgeFact(ctx, e), ...reasons] });
+    (ev.how === 'parts' ? weak : sure).push(interfaceFinding(ctx, e, ev, block, [], { parts: 'low' }));
   }
-  return out;
+  return [...sure, ...fewPairs(weak, sure)];
 }
 
 // INT-2: an edge whose data is read by two or more consumers
@@ -357,26 +407,23 @@ function multiConsumer(ctx) {
   return out;
 }
 
-// INT-3: a changed edge between an internal block and a block with role external
+// INT-3: an interface between an internal block and a block with role external that changes, or may change.
+// The architecture says the part is outside; it does not say who owns it, so nothing here claims an owner.
 function externalCounterpart(ctx) {
-  const out = [];
+  const sure = [];
+  const weak = [];
   for (const e of modelEdges(ctx)) {
     const from = ctx.blocks.get(e.from);
     const to = ctx.blocks.get(e.to);
     if (!from || !to || (from.role === 'external') === (to.role === 'external')) continue;
-    const reasons = changedEdgeReasons(ctx, e);
-    if (reasons.length === 0) continue;
+    const ev = edgeEvidence(ctx, e);
+    if (!ev) continue;
     const ext = from.role === 'external' ? from : to;
     const inner = ext === from ? to : from;
-    out.push({
-      target: eKey(e),
-      block: inner.id,
-      blocks: [e.from, e.to],
-      edges: [e],
-      facts: [{ text: `${ext.name ?? ext.id} is an external system that someone else owns`, source: { kind: 'model', element: ext.id } }, edgeFact(ctx, e), ...reasons],
-    });
+    const lead = [{ text: `${ext.name ?? ext.id} is drawn as external: its code is not in this repository`, source: { kind: 'model', element: ext.id } }];
+    (ev.how === 'parts' ? weak : sure).push(interfaceFinding(ctx, e, ev, inner.id, lead, { named: 'medium', parts: 'low' }));
   }
-  return out;
+  return [...sure, ...fewPairs(weak, sure)];
 }
 
 for (const [name, fn] of Object.entries({
@@ -481,6 +528,9 @@ function sourceOf(src, ctx) {
   return { kind: 'model', pageId: ctx.pageId ?? null, version: ctx.version ?? null, element: isObj(src) ? (src.element ?? null) : null };
 }
 
+/** A severity no higher than `cap` (a finding's own limit, for reminders); an unknown cap changes nothing. */
+const capped = (severity, cap) => (SEVERITIES.includes(cap) && SEVERITIES.indexOf(cap) > SEVERITIES.indexOf(severity) ? cap : severity);
+
 /** Severity per stage: the rule's own, else its one severity for every stage. */
 const phasesOf = (rule) => rule.phases ?? Object.fromEntries(STAGES.map((s) => [s, rule.severity]));
 
@@ -503,8 +553,9 @@ function buildRisk(rule, finding, ctx) {
     pack: rule.pack,
     rule: rule.id,
     tags: [...(rule.tags ?? [])],
-    // @doppel:req R43 -- the severity of the stage the risk shows in; a later stage's risk is marked later
-    severity: phasesOf(rule)[ctx.shown.stage],
+    // @doppel:req R43 -- the severity of the stage the risk shows in, lowered when the finding is only a reminder;
+    // a later stage's risk is marked later
+    severity: capped(phasesOf(rule)[ctx.shown.stage], finding.cap),
     phases: phasesOf(rule),
     stage: ctx.shown.stage,
     ...(ctx.shown.later ? { later: true } : {}),
@@ -519,6 +570,11 @@ function buildRisk(rule, finding, ctx) {
     // @doppel:req R43 -- why the risk matters, in one sentence, when the rule says so
     ...(rule.why ? { why: fill(rule.why, name) } : {}),
     ...(finding.hint ? { hint: finding.hint } : {}),
+    ...(isStrArray(finding.topics) && finding.topics.length ? { topics: [...finding.topics] } : {}),
+    ...(isObj(finding.change) ? { change: {
+      was: String(finding.change.was ?? ''), now: String(finding.change.now ?? ''),
+      added: isStrArray(finding.change.added) ? [...finding.change.added] : [], removed: isStrArray(finding.change.removed) ? [...finding.change.removed] : [],
+    } } : {}),
     checks: (rule.checks ?? []).map((c) => fill(c, name)),
   };
 }

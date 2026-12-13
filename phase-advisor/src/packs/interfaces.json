@@ -5,7 +5,7 @@
     {
       "id": "INT-1",
       "pack": "interfaces",
-      "title": "Changed edge label",
+      "title": "Interface between changed parts",
       "check": "changedEdge",
       "params": {},
       "needs": [
@@ -18,17 +18,17 @@
         "verify": "medium",
         "release": "high"
       },
-      "focus": "What {block} exchanges with another part changes, so both sides must be updated together.",
-      "why": "If one side ships with the new messages and the other does not, the calls between them fail.",
+      "focus": "An interface of {block} changes, or may change, so both of its sides must change together.",
+      "why": "If one side of an interface changes and the other does not, the interface breaks.",
       "checks": [
-        "Check that {block} and the part it exchanges data with are both updated for the new messages.",
+        "Check that {block} and the part on the other side of the interface are both updated.",
         "Test {block} together with that part, not only on its own."
       ]
     },
     {
       "id": "INT-2",
       "pack": "interfaces",
-      "title": "Data read by more than one consumer",
+      "title": "Interface used by several parts",
       "check": "multiConsumer",
       "params": {
         "scope": "direct"
@@ -37,22 +37,22 @@
         "edge.consumers or edge.data"
       ],
       "tags": [],
-      "severity": "medium",
+      "severity": "low",
       "phases": {
-        "build": "medium",
-        "verify": "medium"
+        "build": "low",
+        "verify": "low"
       },
-      "focus": "Several parts read the data that {block} sends or receives.",
-      "why": "Usually one reader is updated; the others break quietly.",
+      "focus": "Several parts use an interface of {block}.",
+      "why": "Usually one user of an interface is updated; the others break quietly.",
       "checks": [
-        "Check that every part reading the data of {block} accepts the change.",
-        "Test those parts against the new data."
+        "If the CR changes the interface, check that every part that uses it accepts the change.",
+        "Test those parts with the changed interface."
       ]
     },
     {
       "id": "INT-3",
       "pack": "interfaces",
-      "title": "External system must change",
+      "title": "Interface to a part outside this repository",
       "check": "externalCounterpart",
       "params": {},
       "needs": [
@@ -65,11 +65,11 @@
         "verify": "medium",
         "release": "high"
       },
-      "focus": "{block} exchanges data with an external system that has to change too.",
-      "why": "The release cannot go out until the other owner has changed their side.",
+      "focus": "An interface of {block} with a part outside this repository changes, or may change.",
+      "why": "The other side changes outside this CR, so the release depends on it.",
       "checks": [
-        "Agree the change and its release date with the owner of the external system.",
-        "Test {block} against the new version of the external system before release."
+        "Plan the change on the other side of the interface, and when it goes live.",
+        "Test {block} against the new version of the outside part before release."
       ]
     }
   ]

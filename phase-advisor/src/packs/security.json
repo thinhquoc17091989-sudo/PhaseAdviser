@@ -5,7 +5,7 @@
     {
       "id": "SEC-1",
       "pack": "security",
-      "title": "Plain link across a boundary",
+      "title": "Unencrypted interface across a trust boundary",
       "check": "plainAcrossBoundary",
       "params": {},
       "needs": [
@@ -32,7 +32,7 @@
     {
       "id": "SEC-2",
       "pack": "security",
-      "title": "Second entry path to a privileged action",
+      "title": "Privileged action with more entry points than the CR mentions",
       "check": "secondEntryPath",
       "params": {},
       "needs": [
@@ -47,7 +47,7 @@
         "verify": "high"
       },
       "focus": "{block} offers a privileged action that can be reached in more than one way, and the change request mentions only some of them.",
-      "why": "If only the mentioned ways get the new check, the others stay open as a back door.",
+      "why": "If only the entry points the CR mentions are protected, the others stay open as a back door.",
       "checks": [
         "Apply the same permission check on every way into the privileged actions of {block}.",
         "Test the ways in that the change request does not mention too."
