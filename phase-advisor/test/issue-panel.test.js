@@ -579,14 +579,14 @@ test('a clicked row opens its card: checks with progress, facts, two code places
   assert.deepEqual(boxes.map((b) => b.props.label), row.checks);
   boxes[1].props.onChange();
   assert.deepEqual(calls[0], ['check', row.checks[1], row.id]);
-  // the row shows the progress; the facts: why, the code with two places and "+2 more" for the Code tab
+  // the row shows the progress; the facts: why, the code with two places and "All code (4)" for the Code tab
   const drawn = riskRows(tree).find((x) => flatText(x.children).includes(shown(row)));
   assert.ok(textOf(drawn.children).includes(`1/${row.checks.length}`));
   assert.equal(progressOf(row, []), null);
   assert.ok(text.includes(`Why | ${row.why}`));
   const hrefs = find(tree, 'Link').map((l) => l.props.href);
   assert.ok(hrefs.includes(row.places[0].link) && hrefs.includes(row.places[1].link) && !hrefs.includes(row.places[2].link));
-  find(tree, 'Button').find((b) => textOf(b.children) === '+2 more').props.onClick();
+  find(tree, 'Button').find((b) => textOf(b.children) === 'All code (4)').props.onClick();
   find(tree, 'Button').find((b) => textOf(b.children) === 'Mark handled…').props.onClick();
   assert.deepEqual(calls.slice(1), [['details', row.id, { tab: 'code' }], ['details', row.id, undefined]]);
   // the details window opens on the tab asked for

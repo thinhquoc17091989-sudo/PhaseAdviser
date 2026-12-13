@@ -25,6 +25,9 @@ const lozengeColumn = xcss({ width: '96px', minWidth: '96px' });
 const cardStyle = xcss({ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'border.radius.200', width: '100%', overflow: 'hidden' });
 const factLabel = xcss({ width: '96px', minWidth: '96px' });
 const factValue = xcss({ flexGrow: 1 });
+// a thin grey line: between the rows, and between the parts of a card
+const hairline = xcss({ height: '1px', width: '100%' });
+export const Hairline = () => <Box xcss={hairline} backgroundColor="color.background.neutral.hovered" />;
 // the time column of the timeline
 const timeColumn = xcss({ width: '96px', minWidth: '96px' });
 // the order of the tabs: the two phases, then the timeline
@@ -387,12 +390,12 @@ function Fact({ label, children }) {
   );
 }
 
-// @doppel:req R43 -- the code of a row in one line: two places (or files) linked at the approved commit, "+n more" opens the Code tab
+// @doppel:req R43 -- the code of a row in one line: two places (or files) linked at the approved commit, and a button
+// "All code (n)" that opens the Code tab of the details
 export function CodeFact({ row, onMore = () => {} }) {
   const places = list(row?.places);
   if (places.length) {
     const two = places.slice(0, 2);
-    const more = places.length - two.length + (Number(row.morePlaces) || 0);
     return (
       <Inline space="space.100" alignBlock="center" shouldWrap>
         {two.map((p) => (
@@ -401,7 +404,7 @@ export function CodeFact({ row, onMore = () => {} }) {
             {p.lines ? <Text size="small" color="color.text.subtlest">{p.lines}</Text> : null}
           </Inline>
         ))}
-        {more > 0 ? <Button appearance="subtle" spacing="compact" onClick={onMore}>{`+${more} more`}</Button> : null}
+        <Button spacing="compact" onClick={onMore}>{`All code (${places.length + (Number(row.morePlaces) || 0)})`}</Button>
       </Inline>
     );
   }
@@ -411,7 +414,7 @@ export function CodeFact({ row, onMore = () => {} }) {
   return (
     <Inline space="space.100" alignBlock="center" shouldWrap>
       {files.slice(0, 2).map((f) => (linkOf(f) ? <Link key={f} href={linkOf(f)} openNewTab>{f}</Link> : <Text key={f}>{f}</Text>))}
-      {files.length > 2 ? <Button appearance="subtle" spacing="compact" onClick={onMore}>{`+${files.length - 2} more`}</Button> : null}
+      <Button spacing="compact" onClick={onMore}>{`All code (${files.length})`}</Button>
     </Inline>
   );
 }
@@ -438,6 +441,7 @@ export function RowCard({ row, checked = [], onCheck = () => {}, onDetails = () 
                 : checks.map((c) => <Text key={c} color="color.text.subtle">{`✓ ${c}`}</Text>)}
           </Stack>
         </Box>
+        <Hairline />
         <Box padding="space.150">
           <Stack space="space.100">
             {/* @doppel:req R43 -- the latest change that touched the question, with the way to the timeline */}
@@ -897,10 +901,21 @@ export function PhaseTabs({
   const handled = nowRows.filter((r) => r.state === 'handled');
   const gone = nowRows.filter((r) => r.state === 'closed');
   const openCount = openRule.length + openAi.length;
-  const rowList = (xs) => xs.map((r) => (
+  // a thin line between the rows; an opened row's card starts under its question, as the question does
+  const rowList = (xs) => xs.map((r, i) => (
     <Stack key={r.id} space="space.050">
+      {i > 0 ? <Hairline /> : null}
       <RiskRow row={r} selected={r.id === selectedId} open={r.id === rowOpenId} progress={progressOf(r, checkedOf(r.id))} onOpen={onToggleRow} />
-      {r.id === rowOpenId ? <RowCard row={r} checked={checkedOf(r.id)} onCheck={(c) => onCheck(c, r.id)} onDetails={onDetails} onAsk={onAsk} onTab={onTab} /> : null}
+      {r.id === rowOpenId ? (
+        <Box paddingInlineStart="space.075" paddingBlockEnd="space.100">
+          <Inline space="space.100" alignBlock="start" alignInline="start" grow="fill">
+            <Box xcss={lozengeColumn} />
+            <Box xcss={factValue}>
+              <RowCard row={r} checked={checkedOf(r.id)} onCheck={(c) => onCheck(c, r.id)} onDetails={onDetails} onAsk={onAsk} onTab={onTab} />
+            </Box>
+          </Inline>
+        </Box>
+      ) : null}
     </Stack>
   ));
   const current = (
