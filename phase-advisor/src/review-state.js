@@ -7,7 +7,9 @@ export const MAX_VALUE_BYTES = 240 * 1024;
 const CHUNK_CHARS = MAX_VALUE_BYTES / 4;
 
 export const analysisKey = (issue) => `analysis:${issue}`;
-export const handledKey = (issue, risk) => `handled:${issue}:${risk}`;
+// @doppel:req R44 -- one handled mark per stage: an answer in design and code does not answer the verify question.
+// A mark from before stages were kept apart has no stage in its key; it counts as the design-and-code answer.
+export const handledKey = (issue, risk, stage = null) => `handled:${issue}:${risk}${stage ? `:${stage}` : ''}`;
 export const flaggedKey = (issue, transition) => `flagged:${issue}:${transition}`;
 export const transitionKey = (issue) => `transition:${issue}`;
 export const modelKey = (pageId, version) => `model:${pageId}:${version}`;
@@ -95,6 +97,14 @@ export function createReviewState({ kvs } = {}) {
     await db.delete(key);
   }
 
+  // a stage's mark; for design and code, a mark kept before stages were apart counts too
+  async function getHandled(issue, risk, stage = null) {
+    const mark = await get(handledKey(issue, risk, stage));
+    if (mark || stage !== 'build') return mark;
+    const old = await get(handledKey(issue, risk));
+    return old ? { ...old, stage: 'build' } : null;
+  }
+
   return {
     // @doppel:req R44 -- analysis per Change_Request: model page id, version, commit, impacted blocks, risks
     // @doppel:req R44,R45 -- stored shape { modelPageId, modelPageVersion, approved { commit, at, by }, analysedAt, blocks, risks } plus the frozen SVG
@@ -105,22 +115,25 @@ export function createReviewState({ kvs } = {}) {
     setConfirmed: (issue, confirmed) => put(confirmedKey(issue), confirmed),
     getConfirmed: (issue) => get(confirmedKey(issue)),
 
-    // @doppel:req R44 -- handled mark per Change_Request and risk: who, when, note, evidence
-    async markHandled(issue, risk, { by, at = Date.now(), note = '', evidence = null } = {}) {
-      const mark = { by, at, note, evidence };
-      await put(handledKey(issue, risk), mark);
+    // @doppel:req R44 -- handled mark per Change_Request, risk and stage: who, when, note, evidence, and the question
+    // as it was asked (the wording of a later version may differ)
+    async markHandled(issue, risk, { by, at = Date.now(), note = '', evidence = null, stage = null, question = null } = {}) {
+      const mark = { by, at, note, evidence, ...(stage ? { stage } : {}), ...(question ? { question } : {}) };
+      await put(handledKey(issue, risk, stage), mark);
       return mark;
     },
-    getHandled: (issue, risk) => get(handledKey(issue, risk)),
-    clearHandled: (issue, risk) => remove(handledKey(issue, risk)),
+    getHandled,
+    clearHandled: (issue, risk, stage = null) => remove(handledKey(issue, risk, stage)),
 
-    // @doppel:req R44 -- open-risk count = risks without a handled mark
+    // @doppel:req R44 -- open-risk count = risks without a handled mark for the stage of the stored analysis
     async openRiskCount(issue) {
       const analysis = await get(analysisKey(issue));
       const risks = Array.isArray(analysis?.risks) ? analysis.risks : [];
+      const stage = analysis?.stage ?? null;
       let open = 0;
       for (const risk of risks) {
-        if (!present(await get(handledKey(issue, risk.id)))) open += 1;
+        const mark = stage ? await getHandled(issue, risk.id, stage) : await get(handledKey(issue, risk.id));
+        if (!present(mark)) open += 1;
       }
       return open;
     },

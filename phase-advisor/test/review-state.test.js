@@ -41,6 +41,27 @@ test('handled marks survive a re-analysis with the same risk id', async () => {
   assert.equal(await state.getHandled('CR-1', 'c'), null);
 });
 
+// @doppel:req R44 -- a handled mark is per stage: the design-and-code answer does not answer verify; a mark from
+// before stages were apart counts as the design-and-code answer
+test('handled marks are kept per stage, and an old mark counts for design and code', async () => {
+  const kvs = fakeKvs();
+  const state = createReviewState({ kvs });
+  await state.markHandled('CR-1', 'a', { by: 'u1', at: 5, note: 'planned', stage: 'build', question: 'Is it planned?' });
+  assert.equal((await state.getHandled('CR-1', 'a', 'build')).question, 'Is it planned?');
+  assert.equal(await state.getHandled('CR-1', 'a', 'verify'), null);
+  await state.markHandled('CR-1', 'a', { by: 'u2', at: 9, note: 'tested', stage: 'verify' });
+  assert.equal((await state.getHandled('CR-1', 'a', 'verify')).note, 'tested');
+  assert.equal((await state.getHandled('CR-1', 'a', 'build')).note, 'planned');
+  await state.markHandled('CR-1', 'old', { by: 'u1', at: 1, note: 'before' });
+  assert.equal((await state.getHandled('CR-1', 'old', 'build')).stage, 'build');
+  assert.equal(await state.getHandled('CR-1', 'old', 'verify'), null);
+  // the open count is for the stage of the stored analysis
+  await state.saveAnalysis('CR-1', { ...analysis(['a', 'old']), stage: 'verify' });
+  assert.equal(await state.openRiskCount('CR-1'), 1);
+  await state.clearHandled('CR-1', 'a', 'verify');
+  assert.equal(await state.openRiskCount('CR-1'), 2);
+});
+
 // @doppel:req R44 -- the stored analysis has page id, version, approval, blocks, risks and the frozen SVG
 test('stores the analysis with page id, version, approval, blocks, risks and SVG', async () => {
   const state = createReviewState({ kvs: fakeKvs() });

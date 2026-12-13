@@ -27,8 +27,9 @@ const EXCHANGE_FORMAT_DOC = 'docs/architecture-format.md';
 const ROVO_AFTER_CLOSE_MS = 400;
 // The resolver accepts notes of up to 2000 characters.
 const MAX_NOTE = 2000;
-// @doppel:req R43 -- the stage of the work, in words: what the rows ask for now, and what waits for later
-export const STAGE_LABEL = { build: 'while building', verify: 'when testing and reviewing', release: 'before release' };
+// @doppel:req R43 -- the two phases of the work, by name: design and code (requirements, design, implementation),
+// then verify (test, review, deliver)
+export const STAGE_LABEL = { build: 'Design & code', verify: 'Verify' };
 const MARK_APPEARANCE = { new: 'new', 'no longer applies': 'removed', unchanged: 'default' };
 
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -204,6 +205,17 @@ export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}
         {row.chip ? <Lozenge>{row.chip}</Lozenge> : null}
         {row.why ? <Text size="small" color="color.text.subtle">{row.why}</Text> : null}
       </Inline>
+      {row.before ? <Text><Strong>Before release:</Strong>{' '}{marked(row.beforeMarks ?? row.before)}</Text> : null}
+      {/* @doppel:req R44 -- the answer given in the phase before, to start from */}
+      {open && row.earlier?.handled ? (
+        <SectionMessage appearance="information" title={`Answered in ${STAGE_LABEL[row.earlier.stage] ?? row.earlier.stage}`}>
+          <Text>{marked(row.earlier.titleMarks ?? row.earlier.title)}</Text>
+          <Text>{`${row.earlier.handled.by ?? 'Someone'}${row.earlier.handled.at ? ` on ${dateOf(row.earlier.handled.at)}` : ''}: ${row.earlier.handled.note || 'no note'}`}</Text>
+          {row.earlier.handled.note ? (
+            <Inline><Button spacing="compact" onClick={() => onNote(withEarlierAnswer(note, row.earlier))}>Use as evidence</Button></Inline>
+          ) : null}
+        </SectionMessage>
+      ) : null}
       {row.state === 'closed' ? (
         <SectionMessage appearance="information" title="No longer applies">
           <Text>The current architecture no longer gives this risk.</Text>
@@ -280,6 +292,14 @@ export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}
   );
 }
 
+/** The note with the earlier phase's answer added, once. */
+export function withEarlierAnswer(note, earlier) {
+  const line = `From ${STAGE_LABEL[earlier?.stage] ?? earlier?.stage ?? 'before'}: ${earlier?.handled?.note ?? ''}`;
+  const cur = String(note ?? '');
+  if (cur.includes(line)) return cur;
+  return cur.trim() ? `${cur.trim()}\n${line}` : line;
+}
+
 /** "Rule INT-3 · interfaces": the rule and its pack, in small print. */
 export const ruleLine = (row) => [row?.rule && `Rule ${row.rule}`, row?.pack].filter(Boolean).join(' · ');
 
@@ -324,6 +344,7 @@ export function RiskRow({ row, selected = false, onOpen }) {
             {/* The row is a button, whose text is centred by default: align to the start. */}
             <Text align="start" weight="medium" as={row.state === 'open' ? undefined : 'strike'}>{marked(row.titleMarks ?? row.title)}</Text>
             {row.detail ? <Text align="start" size="small" color="color.text.subtle">{marked(row.detailMarks ?? row.detail)}</Text> : null}
+            {row.before && row.state === 'open' ? <Text align="start" size="small"><Strong>Before release:</Strong>{' '}{marked(row.beforeMarks ?? row.before)}</Text> : null}
           </Stack>
         </Inline>
         <Inline space="space.050" alignBlock="center">
@@ -682,6 +703,57 @@ export function FullScreen({
   );
 }
 
+// @doppel:req R43,R44 -- the other phase, folded under the current one: in verify, what was asked and answered in
+// design and code; in design and code, what verify will ask
+export function OtherPhase({ stage, rows, laterRows = [], show = false, onToggle = () => {}, selectedId = null, onOpen = () => {} }) {
+  const rs = list(rows).filter((r) => !r.suggestion);
+  if (stage === 'verify') {
+    const asked = rs.filter((r) => r.earlier);
+    if (!asked.length) return null;
+    const answered = asked.filter((r) => r.earlier.handled).length;
+    const summary = [answered && `${answered} answered`, asked.length - answered && `${asked.length - answered} not answered`].filter(Boolean).join(' · ');
+    return (
+      <Stack space="space.050">
+        <Inline space="space.100" alignBlock="center">
+          <Button appearance="subtle" spacing="compact" onClick={onToggle}>{`${show ? '▾' : '▸'} ${STAGE_LABEL.build}`}</Button>
+          <Text size="small" color="color.text.subtle">{summary}</Text>
+        </Inline>
+        {show ? asked.map((r) => (
+          <Box key={r.id} paddingInlineStart="space.300">
+            <Stack space="space.025">
+              <Text size="small">{marked(r.earlier.titleMarks ?? r.earlier.title)}</Text>
+              <Text size="small" color={r.earlier.handled ? 'color.text.success' : 'color.text.subtlest'}>
+                {r.earlier.handled ? `✓ ${r.earlier.handled.by ?? 'Someone'}${r.earlier.handled.at ? `, ${dateOf(r.earlier.handled.at)}` : ''}${r.earlier.handled.note ? `: ${r.earlier.handled.note}` : ''}` : 'Not answered'}
+              </Text>
+            </Stack>
+          </Box>
+        )) : null}
+      </Stack>
+    );
+  }
+  const coming = rs.filter((r) => r.next && !r.later);
+  const count = coming.length + list(laterRows).length;
+  if (!count) return null;
+  return (
+    <Stack space="space.050">
+      <Inline space="space.100" alignBlock="center">
+        <Button appearance="subtle" spacing="compact" onClick={onToggle}>{`${show ? '▾' : '▸'} ${STAGE_LABEL.verify}`}</Button>
+        <Text size="small" color="color.text.subtle">{`${count} question${count === 1 ? '' : 's'} coming`}</Text>
+      </Inline>
+      {show ? (
+        <Stack space="space.050">
+          {coming.map((r) => (
+            <Box key={r.id} paddingInlineStart="space.300">
+              <Text size="small" color="color.text.subtle">{marked(r.next.titleMarks ?? r.next.title)}</Text>
+            </Box>
+          ))}
+          {list(laterRows).map((r) => <RiskRow key={r.id} row={r} selected={r.id === selectedId} onOpen={onOpen} />)}
+        </Stack>
+      ) : null}
+    </Stack>
+  );
+}
+
 export function PanelView({
   panel, openId = null, selectedId = null, filter = null, showDone = false, showLater = false, expanded = false, viewId = null,
   note = '', checked = [], busy = false, markError = null, form = null, formError = null,
@@ -746,7 +818,8 @@ export function PanelView({
         // the list heading: the stage, the Jira status as a label, the open count on the right
         <Inline space="space.100" alignBlock="center" spread="space-between" shouldWrap>
           <Inline space="space.100" alignBlock="center">
-            <Text weight="semibold">{`What to look at ${STAGE_LABEL[stage] ?? STAGE_LABEL.build}`}</Text>
+            <Text weight="semibold">{STAGE_LABEL[stage] ?? STAGE_LABEL.build}</Text>
+            <Lozenge appearance="inprogress">now</Lozenge>
             {panel?.statusName ? <Lozenge>{panel.statusName}</Lozenge> : null}
           </Inline>
           <Text size="small" color="color.text.subtle">{`${openRows.length} open`}</Text>
@@ -760,25 +833,7 @@ export function PanelView({
           {suggestionRows.map((r) => <RiskRow key={r.id} row={r} selected={r.id === selectedId} onOpen={onOpen} />)}
         </Stack>
       ) : null}
-      {laterRows.length ? (
-        <Stack space="space.050">
-          <Inline>
-            <Button appearance="subtle" spacing="compact" onClick={onToggleLater}>
-              {`${showLater ? 'Hide' : 'Show'} ${laterRows.length} for later`}
-            </Button>
-          </Inline>
-          {showLater ? ['verify', 'release'].map((st) => {
-            const rs = laterRows.filter((r) => r.stage === st);
-            if (rs.length === 0) return null;
-            return (
-              <Stack key={st} space="space.050">
-                <Text size="small" weight="bold" color="color.text.subtlest">{(STAGE_LABEL[st] ?? st).toUpperCase()}</Text>
-                {rs.map((r) => <RiskRow key={r.id} row={r} selected={r.id === selectedId} onOpen={onOpen} />)}
-              </Stack>
-            );
-          }) : null}
-        </Stack>
-      ) : null}
+      {ok ? <OtherPhase stage={stage} rows={shown} laterRows={laterRows} show={showLater} onToggle={onToggleLater} selectedId={selectedId} onOpen={onOpen} /> : null}
       {doneRows.length ? (
         <Stack space="space.050">
           <Inline>
@@ -950,7 +1005,7 @@ export const IssuePanel = () => {
     setBusy(true);
     setMarkError(null);
     try {
-      const r = await invoke('markHandled', { riskIds: list(row.openIds).length ? row.openIds : row.riskIds, note: noteWithChecks(note, checked), evidence: null });
+      const r = await invoke('markHandled', { riskIds: list(row.openIds).length ? row.openIds : row.riskIds, note: noteWithChecks(note, checked), evidence: null, question: String(row.fullTitleMarks ?? row.fullTitle ?? '').slice(0, 1000) || null });
       if (!r?.ok) { setMarkError(r?.error ?? 'The mark could not be saved.'); return; }
       setOpenId(null);
       setNote('');

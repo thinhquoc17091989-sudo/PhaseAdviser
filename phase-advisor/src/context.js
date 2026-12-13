@@ -664,10 +664,17 @@ export async function buildPanel(analysis, deps = {}) {
   const model = current?.model ?? { views: [], blocks: [], edges: [] };
   const names = new Map((model.blocks ?? []).map((b) => [b.id, b.name ?? b.id]));
 
+  // @doppel:req R44 -- the marks of the stage the issue is in; in verify also the design-and-code answers, shown folded
+  const stage = analysis.stage ?? 'build';
   const marks = new Map();
+  const earlier = new Map();
   for (const risk of analysis.risks) {
-    const mark = await reviewState.getHandled(analysis.issueKey, risk.id);
+    const mark = await reviewState.getHandled(analysis.issueKey, risk.id, stage);
     if (mark) marks.set(risk.id, mark);
+    if (stage === 'verify') {
+      const before = await reviewState.getHandled(analysis.issueKey, risk.id, 'build');
+      if (before) earlier.set(risk.id, before);
+    }
   }
   // @doppel:req R43 -- the files and tests of a risk are the code and tests of its blocks in the model, so the modal can list them
   const blockById = new Map((model.blocks ?? []).map((b) => [b.id, b]));
@@ -686,6 +693,7 @@ export async function buildPanel(analysis, deps = {}) {
   const shape = (r, extra = {}) => {
     const mark = marks.get(r.id);
     const withFiles = { ...r, files: mapped(r, 'code'), tests: mapped(r, 'tests'), ...extra };
+    if (earlier.has(r.id)) withFiles.earlier = earlier.get(r.id);
     if (historyMarks[r.id]) withFiles.mark = historyMarks[r.id];
     return mark
       ? { ...withFiles, status: 'handled', handled: { by: mark.by ?? null, at: mark.at ?? null, note: mark.note ?? '' } }
@@ -722,7 +730,7 @@ export async function buildPanel(analysis, deps = {}) {
   const headline = headlineOf(analysis, risks);
   // @doppel:req R45 -- risks that no longer apply are shown from the stored record, marked, and never counted as open
   for (const r of history?.gone ?? []) {
-    const mark = await reviewState.getHandled(analysis.issueKey, r.id);
+    const mark = await reviewState.getHandled(analysis.issueKey, r.id, stage);
     risks.push({
       ...r, files: mapped(r, 'code'), tests: mapped(r, 'tests'), mark: 'no longer applies', status: 'closed',
       ...(mark ? { handled: { by: mark.by ?? null, at: mark.at ?? null, note: mark.note ?? '' } } : {}),
@@ -730,7 +738,7 @@ export async function buildPanel(analysis, deps = {}) {
   }
 
   // @doppel:req R43 -- the panel reads rows: the risks of one rule merged, with a concrete sentence, high first
-  const rows = buildRows(risks, { model, direct: directIds, ruleTitles: ruleTitles() });
+  const rows = buildRows(risks, { model, direct: directIds, ruleTitles: ruleTitles(), stage });
   // @doppel:req R43 -- the files of a row open in the repository at the approved commit, when the project names its repository
   const knowledgeStore = deps.knowledgeStore ?? createKnowledgeStore();
   const knowledge = await knowledgeStore.getKnowledge(analysis.projectKey).catch(() => null);
@@ -772,7 +780,7 @@ export async function buildPanel(analysis, deps = {}) {
     headline,
     summary: summarise(rows, { model, direct: directIds, indirect: indirectIds }),
     phase: analysis.phase ?? null,
-    stage: analysis.stage ?? 'build',
+    stage,
     statusName: analysis.statusName ?? null,
     rows,
     directBlocks: directIds,

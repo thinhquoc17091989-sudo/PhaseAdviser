@@ -508,8 +508,8 @@ test('pickPayload and pickPath give the frame and the trail what they need', asy
 
 // ---------------------------------------------------------------- stages and AI suggestions
 
-// @doppel:req R43 -- the rows for now are listed; rows for a later stage sit behind "Show N for later"; AI suggestions apart
-test('the panel lists the rows for now, keeps later rows collapsed and AI suggestions apart', async () => {
+// @doppel:req R43 -- the rows for now are listed; what verify will ask sits folded under "Verify"; AI suggestions apart
+test('the panel lists the rows for now, keeps the next phase folded and AI suggestions apart', async () => {
   const { PanelView } = await loadPanelModule();
   const { resolvers } = setup();
   const { panel } = await resolvers.getPanel(req('BIKE-1'));
@@ -521,18 +521,47 @@ test('the panel lists the rows for now, keeps later rows collapsed and AI sugges
   const text = textOf(expand(PanelView({ panel: p })));
   // the list heading names the stage, the Jira status as a label, and the open count
   const tree = expand(PanelView({ panel: p }));
-  assert.ok(text.includes('What to look at while building'));
+  assert.ok(text.includes('Design & code'));
+  assert.ok(find(tree, 'Lozenge').some((l) => textOf(l.children) === 'now'));
   assert.ok(find(tree, 'Lozenge').some((l) => textOf(l.children) === 'In Progress'));
   assert.match(text, /\d+ open/);
   assert.ok(text.includes('AI SUGGESTIONS | AI row'));
   assert.ok(flatText(tree).indexOf('AI SUGGESTIONS') > flatText(tree).indexOf(shown(first)), 'suggestions come after the rule rows');
-  assert.match(text, /Show 1 for later/);
+  // the verify questions of the rows, and the row only verify asks, are folded under "Verify"
+  const coming = panel.rows.filter((r) => r.state === 'open' && r.next).length + 1;
+  assert.match(text, new RegExp(`▸ Verify \| ${coming} questions coming`));
   assert.ok(!text.includes('Later row'));
   let toggled = false;
   const open = expand(PanelView({ panel: p, showLater: true, onToggleLater: () => { toggled = true; } }));
-  assert.ok(textOf(open).includes('WHEN TESTING AND REVIEWING | Later row'));
-  find(open, 'Button').find((b) => /for later/.test(textOf(b.children))).props.onClick();
+  assert.ok(textOf(open).includes('Later row'));
+  assert.ok(flatText(open).includes(plainText(first.next.titleMarks, { symbols: true, quotes: false })), 'the verify question of a row is shown');
+  find(open, 'Button').find((b) => /Verify/.test(textOf(b.children))).props.onClick();
   assert.equal(toggled, true);
+});
+
+// @doppel:req R43,R44 -- in verify, what design and code asked is folded, with the answer given then to start from
+test('in verify the design-and-code questions are folded with their answers, and an answer can be used as evidence', async () => {
+  const { PanelView, OtherPhase, RowDetails, withEarlierAnswer } = await loadPanelModule();
+  const { resolvers } = setup();
+  const { panel } = await resolvers.getPanel(req('BIKE-1'));
+  const [a, b] = panel.rows.filter((r) => r.state === 'open');
+  const earlierA = { stage: 'build', title: 'Was it planned?', titleMarks: 'Was it planned?', handled: { by: 'Anna', at: Date.UTC(2026, 11, 4), note: 'Firmware 2.3' } };
+  const earlierB = { stage: 'build', title: 'Was it changed?', titleMarks: 'Was it changed?', handled: null };
+  const rows = [{ ...a, earlier: earlierA, next: null }, { ...b, earlier: earlierB, next: null }];
+  const p = { ...panel, stage: 'verify', rows };
+  assert.ok(textOf(expand(PanelView({ panel: p }))).includes('Verify'));
+  const folded = textOf(expand(OtherPhase({ stage: 'verify', rows })));
+  assert.match(folded, /▸ Design & code | 1 answered · 1 not answered/);
+  const open = textOf(expand(OtherPhase({ stage: 'verify', rows, show: true })));
+  assert.ok(open.includes('Was it planned?') && open.includes('✓ Anna, 2026-12-04: Firmware 2.3') && open.includes('Not answered'));
+  // the details offer the earlier answer; Use as evidence adds it to the note once
+  let note = 'Tested on staging';
+  const details = expand(RowDetails({ row: rows[0], note, onNote: (v) => { note = v; } }));
+  assert.ok(find(details, 'SectionMessage').some((m) => m.props.title === 'Answered in Design & code'));
+  find(details, 'Button').find((x) => textOf(x.children) === 'Use as evidence').props.onClick();
+  assert.equal(note, 'Tested on staging\nFrom Design & code: Firmware 2.3');
+  assert.equal(withEarlierAnswer(note, earlierA), note, 'added once');
+  assert.equal(withEarlierAnswer('', earlierA), 'From Design & code: Firmware 2.3');
 });
 
 // ---------------------------------------------------------------- views of the snapshot

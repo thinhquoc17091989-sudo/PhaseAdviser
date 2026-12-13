@@ -15,8 +15,7 @@
       "severity": "medium",
       "phases": {
         "build": "medium",
-        "verify": "medium",
-        "release": "high"
+        "verify": "high"
       },
       "focus": "An interface of {block} changes, or may change, so both of its sides must change together.",
       "why": "If one side of an interface changes and the other does not, the interface breaks.",
@@ -62,8 +61,7 @@
       "severity": "high",
       "phases": {
         "build": "high",
-        "verify": "medium",
-        "release": "high"
+        "verify": "high"
       },
       "focus": "An interface of {block} with a part outside this repository changes, or may change.",
       "why": "The other side changes outside this CR, so the release depends on it.",

@@ -381,17 +381,23 @@ test('SEC-3 is skipped when block.privileged is missing', () => {
 // @doppel:req R43 -- a phase maps to a stage; a risk takes the severity of its stage, a later stage's risk is marked later
 test('stages: severity per stage, later risks, and rules with nothing to ask are not run', async () => {
   const { stageOf, stageFor } = await import('../src/rule-engine.js');
-  assert.deepEqual(['implementation', 'design', 'test', 'review', 'deliver', 'unknown'].map(stageOf), ['build', 'build', 'verify', 'verify', 'release', 'build']);
+  assert.deepEqual(['implementation', 'design', 'test', 'review', 'deliver', 'unknown'].map(stageOf), ['build', 'build', 'verify', 'verify', 'verify', 'build']);
   assert.deepEqual(stageFor({ build: 'low', verify: 'high' }, 'build'), { stage: 'build', later: false });
   assert.deepEqual(stageFor({ verify: 'high' }, 'build'), { stage: 'verify', later: true });
-  assert.equal(stageFor({ build: 'low', verify: 'high' }, 'release'), null);
+  assert.equal(stageFor({ build: 'low' }, 'verify'), null);
   const m = { blocks: [blk('a', { tests: [] })] };
   const build = runOne('VER-1', m, { impact: direct('a') }).risks[0];
   assert.equal(build.severity, 'low');
   assert.equal(build.stage, 'build');
   assert.equal(runOne('VER-1', m, { impact: direct('a'), stage: 'verify' }).risks[0].severity, 'high');
-  // VER-1 asks nothing before release: it does not run then
-  assert.equal(runOne('VER-1', m, { impact: direct('a'), stage: 'release' }).risks.length, 0);
+  // the old "release" stage is verify now
+  assert.equal(runOne('VER-1', m, { impact: direct('a'), stage: 'release' }).risks[0].severity, 'high');
+  // a rule that still names "release" is valid; it counts as verify, at the higher severity
+  const { phasesOf } = await import('../src/rule-engine.js');
+  assert.equal(validateRule({ ...ALL_RULES[0], phases: { build: 'low', verify: 'medium', release: 'high' } }), null);
+  assert.deepEqual(phasesOf({ phases: { build: 'low', verify: 'medium', release: 'high' } }), { build: 'low', verify: 'high' });
+  // with nothing for verify, a rule asks nothing there and does not run
+  assert.equal(runRules({ model: m, impact: direct('a'), stage: 'verify', rules: [{ ...ALL_RULES.find((r) => r.id === 'VER-1'), phases: { build: 'low' } }] }).risks.length, 0);
   // a rule known only for a later stage shows as later and colours nothing
   const later = runRules({ model: m, impact: direct('a'), rules: [{ ...ALL_RULES.find((r) => r.id === 'VER-1'), severity: 'high', phases: { verify: 'high' } }] });
   assert.equal(later.risks[0].later, true);

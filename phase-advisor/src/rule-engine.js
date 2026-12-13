@@ -24,7 +24,7 @@ import { adfToText } from './adf.js';
  * ctx also carries `firstModel` (the first-analysis model, or null) and `cr` = { summary, description (ADF or text) }.
  *
  * runRules({ model, firstModel, impact, packs, rules, issueKey, pageId, version, handled, cr, stage })
- *   stage   build (default), verify or release: which severity a risk gets, and whether it shows now or later
+ *   stage   build (default) or verify: which severity a risk gets, and whether it shows now or later
  *   -> { risks, skipped: [{ rule, missing: [field] }], invalid: [{ rule, error }], colours: { [blockId]: 'red'|'amber' } }
  */
 
@@ -32,10 +32,14 @@ export const CORE_PACKS = ['impact', 'verification', 'interfaces'];
 export const SEVERITIES = ['high', 'medium', 'low'];
 export const MAX_RED_PER_VIEW = 2;
 
-// @doppel:req R43 -- a risk is asked differently per stage of the work: while building, while verifying (test and
-// review), and before release. A rule says its severity per stage; a stage it leaves out does not show it.
-export const STAGES = ['build', 'verify', 'release'];
-const PHASE_STAGE = { requirements: 'build', design: 'build', implementation: 'build', test: 'verify', review: 'verify', deliver: 'release', done: 'verify' };
+// @doppel:req R43 -- a risk is asked differently per stage of the work: in design and code (build), and in verify (test,
+// review and deliver; what must hold before release is asked there too). A rule says its severity per stage; a stage
+// it leaves out does not show it. "release" was a third stage: a rule that still names it counts it as verify.
+export const STAGES = ['build', 'verify'];
+const LEGACY_STAGE = { release: 'verify' };
+const PHASE_STAGE = { requirements: 'build', design: 'build', implementation: 'build', test: 'verify', review: 'verify', deliver: 'verify', done: 'verify' };
+/** A stage name as the engine knows it: a legacy name ("release") is its stage now; an unknown name is build. */
+export const stageOfName = (s) => (STAGES.includes(s) ? s : LEGACY_STAGE[s] ?? 'build');
 /** The stage of a lifecycle phase; an unknown phase counts as building. */
 export const stageOf = (phase) => PHASE_STAGE[phase] ?? 'build';
 
@@ -72,7 +76,7 @@ export function validateRule(rule) {
   if (rule.phases !== undefined) {
     if (!isObj(rule.phases) || Object.keys(rule.phases).length === 0) return 'phases must be an object with at least one stage';
     for (const [k, v] of Object.entries(rule.phases)) {
-      if (!STAGES.includes(k)) return `phases: unknown stage "${k}" (${STAGES.join(', ')})`;
+      if (!STAGES.includes(k) && !LEGACY_STAGE[k]) return `phases: unknown stage "${k}" (${STAGES.join(', ')})`;
       if (!SEVERITIES.includes(v)) return `phases.${k} must be one of ${SEVERITIES.join(', ')}`;
     }
   }
@@ -568,7 +572,17 @@ function sourceOf(src, ctx) {
 const capped = (severity, cap) => (SEVERITIES.includes(cap) && SEVERITIES.indexOf(cap) > SEVERITIES.indexOf(severity) ? cap : severity);
 
 /** Severity per stage: the rule's own, else its one severity for every stage. */
-const phasesOf = (rule) => rule.phases ?? Object.fromEntries(STAGES.map((s) => [s, rule.severity]));
+/** A rule's severity per stage; a legacy stage ("release") joins the stage it now belongs to, at the higher severity. */
+export function phasesOf(rule) {
+  if (!rule.phases) return Object.fromEntries(STAGES.map((s) => [s, rule.severity]));
+  const out = {};
+  for (const [k, v] of Object.entries(rule.phases)) {
+    const st = LEGACY_STAGE[k] ?? k;
+    if (!STAGES.includes(st)) continue;
+    if (!out[st] || SEVERITIES.indexOf(v) < SEVERITIES.indexOf(out[st])) out[st] = v;
+  }
+  return out;
+}
 
 /** The stage a risk shows in: the current one, else the next one the rule names (later), else none. */
 export function stageFor(phases, stage) {
@@ -652,7 +666,7 @@ export function colourBlocks(model, risks, impact, handled) {
 export function runRules({
   model, firstModel = null, impact = {}, packs = [], rules = [], custom = [], issueKey = null, pageId = null, version = null, handled = null, cr = {}, changeKinds = [], stage = 'build',
 } = {}) {
-  const now = STAGES.includes(stage) ? stage : 'build';
+  const now = stageOfName(stage);
   const enabled = new Set([...CORE_PACKS, ...packs]);
   const invalid = [];
   const customRules = [];

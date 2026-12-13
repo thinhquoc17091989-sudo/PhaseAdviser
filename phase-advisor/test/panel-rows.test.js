@@ -22,7 +22,7 @@ function rowsOf(key, stage = 'build') {
   });
   const direct = impact.direct.map((d) => d.id);
   const risks = ran.risks.map((r) => ({ ...r, status: 'open' }));
-  return { risks, direct, indirect: impact.indirect.map((d) => d.id), rows: buildRows(risks, { model, direct, ruleTitles: titles }) };
+  return { risks, direct, indirect: impact.indirect.map((d) => d.id), rows: buildRows(risks, { model, direct, ruleTitles: titles, stage }) };
 }
 
 // @doppel:req R43 -- BIKE-1 while building: one row per rule, high first, each a question the team answers, in plain words
@@ -75,6 +75,36 @@ test('BIKE-1 when verifying asks to test, try and check', () => {
   assert.equal(by('IMP-1').title, 'Were Dock network, Ride service, Dock terminals and 2 more tested with the changed parts?');
   assert.equal(by('IMP-1').severity, 'medium');
   assert.equal(by('IMP-3').title, 'Were the 3 other requirements of HTTP API retested?');
+});
+
+// @doppel:req R43,R44 -- each row knows the question of the other phase: in design and code what verify will ask; in
+// verify what design and code asked, with the answer given then (and the question as it was asked, when kept)
+test('rows carry the next phase question in design and code, and the earlier question and answer in verify', () => {
+  const build = rowsOf('BIKE-1').rows.find((r) => r.rule === 'SEC-1');
+  assert.equal(build.earlier, null);
+  assert.equal(build.next.stage, 'verify');
+  assert.equal(build.next.title, 'Was it checked that no logins or personal data go from Dock terminals, Status page and Technician page to HTTP API?');
+  const { risks, direct } = rowsOf('BIKE-1', 'verify');
+  const sec1 = risks.filter((r) => r.rule === 'SEC-1');
+  const answer = { stage: 'build', by: 'Anna', at: 5, note: 'Only status codes', question: 'Asked ⟦c:then⟧?' };
+  const withAnswer = risks.map((r) => (r.id === sec1[0].id ? { ...r, earlier: answer } : r));
+  const row = buildRows(withAnswer, { model, direct, ruleTitles: titles, stage: 'verify' }).find((r) => r.rule === 'SEC-1');
+  assert.equal(row.next, null);
+  assert.equal(row.earlier.stage, 'build');
+  assert.equal(row.earlier.title, 'Asked then?', 'the question as it was asked then');
+  assert.deepEqual(row.earlier.handled, { by: 'Anna', at: 5, note: 'Only status codes' });
+  const plain = buildRows(risks, { model, direct, ruleTitles: titles, stage: 'verify' }).find((r) => r.rule === 'SEC-1');
+  assert.equal(plain.earlier.handled, null);
+  assert.equal(plain.earlier.title, build.title, 'without a kept question, the design-and-code question as it is asked now');
+});
+
+// @doppel:req R43 -- what must hold before release is asked in verify, under the verify question
+test('verify asks the before-release check under the interface and data questions', () => {
+  const { rows } = rowsOf('BIKE-1', 'verify');
+  const int1 = rows.find((r) => r.rule === 'INT-1');
+  assert.equal(int1.severity, 'high');
+  assert.equal(int1.before, 'Are they released together?');
+  assert.equal(rowsOf('BIKE-1').rows.find((r) => r.rule === 'INT-1').before, null, 'not in design and code');
 });
 
 // @doppel:req R43 -- a risk for a later stage is a row marked later, and the summary counts only the rows for now

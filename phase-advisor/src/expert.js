@@ -38,7 +38,7 @@ const BEHAVIOUR = {
   activity: 'an activity view: the steps it takes, in order, with the decisions on the way',
   seq: 'a sequence view: the messages it exchanges with other parts, in order',
 };
-const STAGE_WORDS = { build: 'while building', verify: 'when testing and reviewing', release: 'before release' };
+const STAGE_WORDS = { build: 'in design and code', verify: 'in verify (test, review, deliver)' };
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 const norm = (v) => (typeof v === 'string' ? v.trim().toUpperCase() : '');

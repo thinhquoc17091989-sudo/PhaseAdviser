@@ -165,8 +165,8 @@ function interfaceQuestion(risks, { part, blocks, stage }, outside) {
           build: outside ? `Is the ${X} side planned for ${about}?`
             : `Are ${parts.length === 2 ? `${part(parts[0])} and ${part(parts[1])} both` : `${some(parts.map(part), 4)} all`} updated for ${about}?`,
           verify: `Were ${some(parts.map(part), 4)} tested together for ${about}?`,
-          release: outside ? `Is the new ${X} live before this release?` : `Are ${some(parts.map(part), 4)} released together for ${about}?`,
         }),
+        before: stage === 'verify' ? (outside ? `Is the new ${X} live?` : 'Are they released together?') : null,
         detail: `${changes.length} interfaces changed for it in the architecture, for example ${part(changes[0].e.from)} to ${part(changes[0].e.to)}: ${mark('i', message(changes[0].e.verb))}.${notHere}`,
       };
     }
@@ -188,11 +188,9 @@ function interfaceQuestion(risks, { part, blocks, stage }, outside) {
             : removed.length ? `Is ${B} updated now that ${A} no longer sends ${list(removed)}?`
               : `Are ${A} and ${B} both updated for ${now}?`,
         verify: outside ? `Was ${inner} tested against the new ${X}?` : `Were ${A} and ${B} tested together with ${now}?`,
-        release: outside ? `Is the new ${X} live before this release?` : `Are ${A} and ${B} released together?`,
       }),
-      detail: stage === 'release' && !outside
-        ? `${now} changed; one without the other breaks it.`
-        : `The interface changed in the architecture${c?.was ? `: was ${mark('i', message(c.was))}` : ''}.${notHere}`,
+      detail: `The interface changed in the architecture${c?.was ? `: was ${mark('i', message(c.was))}` : ''}.${notHere}`,
+      before: stage === 'verify' ? (outside ? `Is the new ${X} live?` : 'Are they released together? One without the other breaks it.') : null,
     };
   }
   if (how === 'named') {
@@ -207,8 +205,8 @@ function interfaceQuestion(risks, { part, blocks, stage }, outside) {
       title: pick(stage, {
         build: outside ? `Is the ${X} side of the change to ${mark('i', t)} planned?` : `Are ${who} updated for the change to ${mark('i', t)}?`,
         verify: `Was ${mark('i', t)} tested end to end across ${some(parts.map(part), 4)}?`,
-        release: outside ? `Is the new ${X} live before this release?` : `Are ${some(parts.map(part), 4)} released together for ${mark('i', t)}?`,
       }),
+      before: stage === 'verify' ? (outside ? `Is the new ${X} live?` : 'Are they released together?') : null,
       detail: `The CR mentions ${mark('i', t)}; ${n === 1 ? 'one interface carries' : `${n} interfaces carry`} it.${notHere}${also}`,
     };
   }
@@ -221,8 +219,8 @@ function interfaceQuestion(risks, { part, blocks, stage }, outside) {
       title: pick(stage, {
         build: outside ? `Does the CR change ${what} with ${X}?` : `Does the CR change ${what} between ${A} and ${B}?`,
         verify: `If ${what} changed, were ${A} and ${B} tested together?`,
-        release: `If ${what} changed, are ${A} and ${B} released together?`,
       }),
+      before: stage === 'verify' ? 'If it changed, are they released together?' : null,
       detail: outside
         ? `${notHere.trim()} If it stays the same, nothing to do; if it changes, ${X} must change too.`
         : 'If not, nothing to do; if it does, update and test both together.',
@@ -235,8 +233,8 @@ function interfaceQuestion(risks, { part, blocks, stage }, outside) {
     title: pick(stage, {
       build: `Does the CR change the interfaces between ${between}?`,
       verify: `Were both sides of each interface that changed tested together: ${between}?`,
-      release: `Are both sides of each interface that changed released together: ${between}?`,
     }),
+    before: stage === 'verify' ? 'Are both sides of each released together?' : null,
     detail: `${markedPairs(pairs.slice(0, 3), part).join(' · ')}${pairs.length > 3 ? ` · and ${pairs.length - 3} more` : ''}. If they stay the same, nothing to do.${notHere}`,
   };
 }
@@ -278,13 +276,12 @@ const SENTENCES = {
       title: pick(stage, {
         build: `Does the CR change ${what}?`,
         verify: `${n === 1 ? 'Does' : 'Do'} ${who} still read ${what} correctly?`,
-        release: `Is ${what} stored in the old form migrated before release?`,
       }),
       detail: pick(stage, {
         build: `${uses} If it stays the same, nothing to do; if it changes, test ${n === 1 ? 'it' : n === 2 ? 'both' : `all ${n}`} with it.`,
         verify: `${uses} A changed field can make ${n === 1 ? 'it' : 'them'} work wrongly.`,
-        release: uses,
       }),
+      before: stage === 'verify' ? `Is ${what} stored in the old form migrated?` : null,
     };
   },
   'IMP-3': (risks, { part, reqText, stage }) => {
@@ -573,7 +570,13 @@ const DETAILS = {
 
 const stateOf = (r) => (r.status === 'closed' ? 'closed' : r.status === 'handled' ? 'handled' : 'open');
 
-export function buildRows(risks, { model, direct = [], ruleTitles = new Map() } = {}) {
+/** The stage before and after `stage` (two stages: design and code, then verify). */
+const STAGE_ORDER = ['build', 'verify'];
+const otherStage = (stage, step) => STAGE_ORDER[STAGE_ORDER.indexOf(stage) + step] ?? null;
+
+// @doppel:req R43,R44 -- `stage` is the stage of the issue now. A row also carries the question of the stage before
+// (`earlier`, with the answer given then) and of the stage after (`next`), so the panel can fold one phase into the other.
+export function buildRows(risks, { model, direct = [], ruleTitles = new Map(), stage: now = null } = {}) {
   const { blocks, name, reqText, part, byName } = namer(model);
   const ctx = { blocks, name, reqText, part, byName, direct };
   const groups = new Map();
@@ -592,6 +595,22 @@ export function buildRows(risks, { model, direct = [], ruleTitles = new Map() } 
     // an AI suggestion outside the catalogue has no sentence of its own: its focus is the title
     const make = first.suggestion ? null : SENTENCES[first.rule];
     const sentence = make ? make(rs, rowCtx) : null;
+    // the question of another stage, and (for the stage before) the answer given then
+    const askAt = (st) => {
+      if (!make || !st) return null;
+      const s = make(rs, { ...ctx, stage: st });
+      return s?.title ? { stage: st, titleMarks: s.title, title: plainText(s.title), beforeMarks: s.before ?? null, before: s.before ? plainText(s.before) : null } : null;
+    };
+    const atNow = now ?? rowCtx.stage;
+    const prevStage = first.later ? null : otherStage(atNow, -1);
+    const answered = prevStage ? rs.map((r) => r.earlier).find((m) => m && m.stage === prevStage) ?? null : null;
+    const earlier = prevStage ? askAt(prevStage) : null;
+    if (earlier) {
+      // the question as it was asked then, when the answer kept it; else as it is asked now
+      if (answered?.question) Object.assign(earlier, { titleMarks: answered.question, title: plainText(answered.question) });
+      earlier.handled = answered ? { by: answered.by ?? null, at: answered.at ?? null, note: answered.note ?? '' } : null;
+    }
+    const next = first.later ? null : askAt(otherStage(atNow, 1));
     const details = !first.suggestion && DETAILS[first.rule] ? DETAILS[first.rule](rs, rowCtx) : null;
     // The architecture page the facts come from: one link instead of one per fact.
     const page = rs.flatMap((r) => arr(r.facts)).map((f) => f?.source).find((s) => s?.kind === 'model' && s.pageId) ?? null;
@@ -623,6 +642,11 @@ export function buildRows(risks, { model, direct = [], ruleTitles = new Map() } 
       fullTitleMarks: titleMarks,
       fullDetailMarks: detailMarks ?? null,
       chip: first.suggestion ? 'AI suggestion' : (sentence?.chip ?? chipOf(rs, name)),
+      // what must hold before release, asked in verify
+      beforeMarks: sentence?.before ?? null,
+      before: sentence?.before ? plainText(sentence.before) : null,
+      earlier,
+      next,
       stage: first.stage ?? 'build',
       later: first.later === true,
       suggestion: first.suggestion === true,

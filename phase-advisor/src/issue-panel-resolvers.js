@@ -6,6 +6,7 @@ import { createReviewState } from './review-state.js';
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
 const MAX_NOTE = 2000;
+const MAX_QUESTION = 1000;
 
 const MAX_DESCRIPTION = 2000;
 const CHANGE_KINDS = ['behaviour', 'data', 'interface', 'UI'];
@@ -88,20 +89,23 @@ export function createIssuePanelResolvers({
       if (!issueKey) return fail('No valid Jira issue in this context.');
       const by = req?.context?.accountId;
       if (typeof by !== 'string' || !by) return fail('The viewing user is unknown.');
-      const { riskId, riskIds, note = '', evidence = null } = req?.payload ?? {};
+      const { riskId, riskIds, note = '', evidence = null, question = null } = req?.payload ?? {};
       const ids = Array.isArray(riskIds) ? riskIds : [riskId];
       if (ids.length === 0 || ids.some((id) => typeof id !== 'string' || !id)) return fail('A risk id is required.');
       if (typeof note !== 'string' || note.length > MAX_NOTE) return fail(`The note must be text of up to ${MAX_NOTE} characters.`);
       if (evidence !== null && typeof evidence !== 'string' && (typeof evidence !== 'object' || Array.isArray(evidence))) {
         return fail('The evidence must be text or an object.');
       }
+      if (question !== null && (typeof question !== 'string' || question.length > MAX_QUESTION)) return fail(`The question must be text of up to ${MAX_QUESTION} characters.`);
       try {
         const analysis = await reviewState.getAnalysis(issueKey);
+        // @doppel:req R44 -- the mark is for the stage the issue is in now, with the question as it was asked
+        const stage = analysis?.stage ?? 'build';
         const known = new Set((analysis?.risks ?? []).map((r) => r.id));
         if (ids.some((id) => !known.has(id))) return fail('This risk is not in the analysis of the change request.');
         const at = now();
         let mark = null;
-        for (const id of new Set(ids)) mark = await reviewState.markHandled(issueKey, id, { by, at, note: note.trim(), evidence });
+        for (const id of new Set(ids)) mark = await reviewState.markHandled(issueKey, id, { by, at, note: note.trim(), evidence, stage, question });
         return { ok: true, issueKey, riskId: ids[0], riskIds: [...new Set(ids)], mark };
       } catch (e) {
         return fail(e?.message ?? 'The mark could not be saved.');

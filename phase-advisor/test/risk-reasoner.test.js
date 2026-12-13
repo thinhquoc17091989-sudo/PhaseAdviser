@@ -95,6 +95,7 @@ test('a risk naming a catalogue rule is that rule; others are AI suggestions cap
     llmRisk({ rule: 'INT-1', severity: 'low', blocks: [], edges: [{ from: 'a', to: 'b' }] }),
     llmRisk({ rule: 'cache stale', severity: 'high' }),
   ]);
+  // "release" was a third stage: it is verify now, and a rule's release severity joins verify at the higher one
   const out = await reasonRisks({ ...base, rules, stage: 'release' }, { llm });
   const [known, other] = out.slice(1);
   assert.equal(known.pack, 'interfaces');
@@ -105,10 +106,10 @@ test('a risk naming a catalogue rule is that rule; others are AI suggestions cap
   assert.equal(other.rule, 'AI-cachestale');
   assert.equal(other.severity, 'medium');
   assert.equal(other.suggestion, true);
-  assert.equal(other.stage, 'release');
+  assert.equal(other.stage, 'verify');
   // the stage and the catalogue travel to the LLM
   const sent = JSON.parse(llm.calls[0].messages[1].content);
-  assert.equal(sent.stage, 'release');
+  assert.equal(sent.stage, 'verify');
   assert.deepEqual(sent.catalogue.map((c) => c.rule), ['INT-1']);
   assert.match(llm.calls[0].messages[0].content, /already reviewed/);
 });
