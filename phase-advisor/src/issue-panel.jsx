@@ -19,13 +19,14 @@ const rowStyle = xcss({ borderRadius: 'border.radius', width: '100%' });
 const boxStyle = xcss({ borderRadius: 'border.radius.200', width: '100%' });
 const fullWidth = xcss({ width: '100%' });
 // the lozenge column of a row: the same width on every row, so the questions line up
-const lozengeColumn = xcss({ width: '96px', flexShrink: 0 });
+// minWidth too: a long question would squeeze a plain width, and each row would start its question elsewhere
+const lozengeColumn = xcss({ width: '96px', minWidth: '96px' });
 // the card under an opened row: a thin border, rounded; its facts as a label column and a value
 const cardStyle = xcss({ borderColor: 'color.border', borderStyle: 'solid', borderWidth: 'border.width', borderRadius: 'border.radius.200', width: '100%', overflow: 'hidden' });
-const factLabel = xcss({ width: '110px', flexShrink: 0 });
-const factValue = xcss({ flexGrow: 1, minWidth: '0' });
+const factLabel = xcss({ width: '96px', minWidth: '96px' });
+const factValue = xcss({ flexGrow: 1 });
 // the time column of the timeline
-const timeColumn = xcss({ width: '96px', flexShrink: 0 });
+const timeColumn = xcss({ width: '96px', minWidth: '96px' });
 // the order of the tabs: the two phases, then the timeline
 const STAGE_ORDER = ['build', 'verify', 'timeline'];
 // the tab of the details window to open on
@@ -40,7 +41,6 @@ const MAX_NOTE = 2000;
 // @doppel:req R43 -- the two phases of the work, by name: design and code (requirements, design, implementation),
 // then verify (test, review, deliver)
 export const STAGE_LABEL = { build: 'Design & code', verify: 'Verify' };
-const MARK_APPEARANCE = { new: 'new', 'no longer applies': 'removed', unchanged: 'default' };
 
 const list = (v) => (Array.isArray(v) ? v : []);
 
@@ -351,19 +351,20 @@ export function RiskRow({ row, selected = false, open: unfolded = false, progres
       backgroundColor={selected || unfolded ? 'color.background.selected' : 'color.background.neutral.subtle'}
       xcss={rowStyle}
     >
-      <Inline space="space.100" alignBlock="start" spread="space-between">
-        <Inline space="space.100" alignBlock="start">
-          <Box xcss={lozengeColumn}><Lozenge appearance={appearance}>{label}</Lozenge></Box>
-          {/* The row is a button, whose text is centred by default: align to the start. */}
+      {/* The row is a button, whose content is centred by default: everything is laid out from the start. */}
+      <Inline space="space.100" alignBlock="start" alignInline="start" grow="fill">
+        <Box xcss={lozengeColumn}><Inline alignInline="start"><Lozenge appearance={appearance}>{label}</Lozenge></Inline></Box>
+        <Box xcss={factValue}>
           <Text align="start" weight="medium" as={row.state === 'closed' ? 'strike' : undefined}>{marked(row.titleMarks ?? row.title)}</Text>
-        </Inline>
-        <Inline space="space.050" alignBlock="center">
-          {/* @doppel:req R43 -- a dot: the question changed since this person last opened the panel */}
-          {row.change?.fresh ? <Tooltip content={`Changed: ${row.change.what}`}><Text size="small" color="color.text.discovery">●</Text></Tooltip> : null}
-          {progress ? <Text size="small" color="color.text.subtlest">{progress}</Text> : null}
-          {row.mark ? <Lozenge appearance={MARK_APPEARANCE[row.mark] ?? 'default'}>{row.mark}</Lozenge> : null}
-          {row.chip ? <Lozenge>{row.chip}</Lozenge> : null}
-        </Inline>
+        </Box>
+        {/* @doppel:req R43 -- on the right only what asks for attention: changed since the last visit, checks begun, an AI suggestion */}
+        {row.change?.fresh || progress || row.suggestion ? (
+          <Inline space="space.050" alignBlock="center">
+            {row.change?.fresh ? <Tooltip content={`Changed: ${row.change.what}`}><Text size="small" color="color.text.discovery">●</Text></Tooltip> : null}
+            {progress ? <Text size="small" color="color.text.subtlest">{progress}</Text> : null}
+            {row.suggestion && row.chip ? <Lozenge>{row.chip}</Lozenge> : null}
+          </Inline>
+        ) : null}
       </Inline>
     </Pressable>
   );
@@ -379,7 +380,7 @@ export function progressOf(row, checked) {
 // one fact of the card: a small grey label on the left, the value beside it
 function Fact({ label, children }) {
   return (
-    <Inline space="space.150" alignBlock="start">
+    <Inline space="space.150" alignBlock="start" alignInline="start" grow="fill">
       <Box xcss={factLabel}><Text size="small" color="color.text.subtlest">{label}</Text></Box>
       <Box xcss={factValue}>{children}</Box>
     </Inline>
@@ -437,7 +438,7 @@ export function RowCard({ row, checked = [], onCheck = () => {}, onDetails = () 
                 : checks.map((c) => <Text key={c} color="color.text.subtle">{`✓ ${c}`}</Text>)}
           </Stack>
         </Box>
-        <Box padding="space.150" backgroundColor="color.background.neutral.subtle">
+        <Box padding="space.150">
           <Stack space="space.100">
             {/* @doppel:req R43 -- the latest change that touched the question, with the way to the timeline */}
             {row.change ? (
@@ -449,6 +450,7 @@ export function RowCard({ row, checked = [], onCheck = () => {}, onDetails = () 
               </Fact>
             ) : null}
             {row.why ? <Fact label="Why"><Text>{row.why}</Text></Fact> : null}
+            {row.chip && !row.suggestion ? <Fact label="Parts"><Text>{row.chip}</Text></Fact> : null}
             {row.detail ? <Fact label="About"><Text>{marked(row.detailMarks ?? row.detail)}</Text></Fact> : null}
             {open && row.before ? <Fact label="Before release"><Text>{marked(row.beforeMarks ?? row.before)}</Text></Fact> : null}
             {/* @doppel:req R44 -- the answer given in the phase before, to start from */}
@@ -462,7 +464,7 @@ export function RowCard({ row, checked = [], onCheck = () => {}, onDetails = () 
             <Fact label="Code"><CodeFact row={row} onMore={() => onDetails(row.id, { tab: 'code' })} /></Fact>
           </Stack>
         </Box>
-        <Box padding="space.100">
+        <Box padding="space.100" backgroundColor="color.background.neutral">
           <Inline space="space.100" alignBlock="center" spread="space-between">
             {onAsk ? <Button appearance="subtle" spacing="compact" onClick={() => onAsk(row)}>Ask Phase Advisor</Button> : <Box />}
             <Inline space="space.100" alignBlock="center">
@@ -862,7 +864,7 @@ export function TimelineList({ events = [] }) {
     <Stack space="space.0">
       {es.map((e, i) => (
         <Box key={`${e.at}-${i}`} padding="space.075">
-          <Inline space="space.150" alignBlock="start">
+          <Inline space="space.150" alignBlock="start" alignInline="start" grow="fill">
             <Box xcss={timeColumn}><Text size="small" color="color.text.subtlest">{timeOf(e.at)}</Text></Box>
             <Stack space="space.025">
               {list(e.what).map((w, j) => (
