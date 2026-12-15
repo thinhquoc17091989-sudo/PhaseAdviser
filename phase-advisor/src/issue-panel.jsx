@@ -893,11 +893,44 @@ export function TimelineList({ events = [] }) {
 // verify will ask.
 const counted = (parts) => parts.filter(([n]) => n > 0).map(([n, w]) => `${n} ${w}`).join(' · ');
 
+// @doppel:req R43 -- who moved the ticket to its stage and when: a person with the button, a reopen, or kept from before
+export function MoveLine({ stage = 'build', move = null }) {
+  if (!move?.at) return null;
+  const when = shortDate(move.at);
+  const subtle = (t) => <Text size="small" color="color.text.subtle">{t}</Text>;
+  if (move.reason === 'reopened') return subtle(`Reopened on ${when}: back to ${STAGE_LABEL.build}`);
+  if (move.reason === 'kept' || !move.by) return subtle(`${STAGE_LABEL[stage] ?? stage} since ${when}`);
+  return (
+    <Inline space="space.050" alignBlock="center" shouldWrap>
+      {subtle(stage === 'verify' ? 'Verify started by' : 'Moved back by')}
+      {ACCOUNT_ID.test(move.by) ? <User accountId={move.by} /> : subtle(move.by)}
+      {subtle(`on ${when}`)}
+    </Inline>
+  );
+}
+
+// @doppel:req R43 -- the one control that moves the stage, for everyone: on the tab of the other stage. A tab only looks.
+function StageButton({ to, busy = false, onStage = null }) {
+  if (!onStage) return null;
+  const verify = to === 'verify';
+  return (
+    <Inline space="space.100" alignBlock="center" shouldWrap>
+      <Button appearance={verify ? 'primary' : 'default'} spacing="compact" isDisabled={busy} onClick={() => onStage(to)}>
+        {verify ? 'Start verifying' : 'Back to design & code'}
+      </Button>
+      <Text size="small" color="color.text.subtle">
+        {verify ? 'Moves this ticket to Verify for everyone. The Design & code answers are kept.' : 'Moves this ticket back for everyone. The Verify answers are kept.'}
+      </Text>
+    </Inline>
+  );
+}
+
 export function PhaseTabs({
   stage = 'build', rows = [], statusName = null, filter = null, selectedId = null, rowOpenId = null, tab = null,
   timeline = null, freshCount = 0,
   checkedOf = () => [], onTab = () => {}, onToggleRow = () => {}, onDetails = () => {}, onCheck = () => {}, onAsk = null,
   showLow = false, onShowLow = () => {}, onSkip = null,
+  stageMove = null, onStage = null, busy = false,
 }) {
   const rs = list(rows);
   const nowRows = rs.filter((r) => !r.later);
@@ -932,6 +965,7 @@ export function PhaseTabs({
       <Text size="small" color="color.text.subtle">
         {['Now', statusName, counted([[openCount, 'open'], [handled.length, 'handled'], [gone.length, 'gone']]) || 'Nothing to ask'].filter(Boolean).join(' · ')}
       </Text>
+      <MoveLine stage={stage} move={stageMove} />
       {rowList(main)}
       {lows.length && main.length ? (
         <Box paddingInlineStart="space.075">
@@ -953,8 +987,10 @@ export function PhaseTabs({
     const asked = ruleRows.filter((r) => r.earlier);
     const answered = asked.filter((r) => r.earlier.handled);
     otherLabel = asked.length ? `${STAGE_LABEL.build} (${answered.length}/${asked.length})` : STAGE_LABEL.build;
+    const back = <StageButton to="build" busy={busy} onStage={onStage} />;
     other = asked.length ? (
       <Stack space="space.050">
+        {back}
         {asked.map((r) => (
           <Box key={r.id} padding="space.075">
             <Inline space="space.100" alignBlock="start">
@@ -967,15 +1003,17 @@ export function PhaseTabs({
           </Box>
         ))}
       </Stack>
-    ) : <Text size="small" color="color.text.subtle">Nothing was asked in design and code.</Text>;
+    ) : <Stack space="space.050">{back}<Text size="small" color="color.text.subtle">Nothing was asked in design and code.</Text></Stack>;
   } else {
     const coming = ruleRows.filter((r) => r.next && !r.later);
     const laterRows = rs.filter((r) => r.later && r.state === 'open');
     const n = coming.length + laterRows.length;
     otherLabel = n ? `${STAGE_LABEL.verify} (${n})` : STAGE_LABEL.verify;
+    const start = <StageButton to="verify" busy={busy} onStage={onStage} />;
     other = n ? (
       <Stack space="space.050">
-        <Text size="small" color="color.text.subtle">{`Asked once the work is in test or review: ${n} question${n === 1 ? '' : 's'}.`}</Text>
+        {start}
+        <Text size="small" color="color.text.subtle">{`Asked once verifying starts: ${n} question${n === 1 ? '' : 's'}.`}</Text>
         {coming.map((r) => (
           <Box key={r.id} padding="space.075">
             <Inline space="space.100" alignBlock="start">
@@ -989,7 +1027,7 @@ export function PhaseTabs({
         ))}
         {rowList(laterRows)}
       </Stack>
-    ) : <Text size="small" color="color.text.subtle">Nothing more to ask in verify.</Text>;
+    ) : <Stack space="space.050">{start}<Text size="small" color="color.text.subtle">Nothing more to ask in verify.</Text></Stack>;
   }
   // short labels, plain text (a tab shows text only): the phase of now by its name, the others with a count
   const nowLabel = STAGE_LABEL[stage] ?? STAGE_LABEL.build;
@@ -1014,7 +1052,7 @@ export function PanelView({
   panel, openId = null, selectedId = null, filter = null, expanded = false, viewId = null, tab = null, rowOpenId = null, detailTab = null,
   note = '', checked = [], checkedOf = null, busy = false, markError = null, form = null, formError = null,
   onOpen = () => {}, onClose = () => {}, onNote = () => {}, onCheck = () => {}, onMark = () => {}, onShowAll = () => {}, onTab = () => {}, onToggleRow = () => {},
-  showLow = false, onShowLow = () => {}, onSkip = null,
+  showLow = false, onShowLow = () => {}, onSkip = null, onStage = null,
   onExpand = () => {}, onView = () => {}, onAsk = null, askError = null, onSources = null,
   pick = {}, onTogglePart, onSetParts, onPickView, onToggleKind, onDescription, onSave,
 }) {
@@ -1075,6 +1113,7 @@ export function PanelView({
           timeline={Array.isArray(panel?.timeline) ? panel.timeline : null} freshCount={panel?.freshCount ?? 0}
           checkedOf={checkedOf ?? ((id) => (id === openId ? checked : []))} onTab={onTab} onToggleRow={onToggleRow}
           onDetails={onOpen} onCheck={onCheck} onAsk={onAsk} showLow={showLow} onShowLow={onShowLow} onSkip={onSkip}
+          stageMove={panel?.stageMove ?? null} busy={busy} onStage={panel?.history?.frozen ? null : onStage}
         />
       ) : null}
       {notRun.length ? (
@@ -1279,6 +1318,23 @@ export const IssuePanel = () => {
     }
   };
 
+  // @doppel:req R43 -- Start verifying / Back to design and code, then the panel is read again in the new stage
+  const moveStage = async (to) => {
+    setBusy(true);
+    setMarkError(null);
+    try {
+      const r = await invoke('setStage', { stage: to });
+      if (!r?.ok) { setMarkError(r?.error ?? 'The stage could not be changed.'); return; }
+      setTab(null);
+      setRowOpenId(null);
+      await load();
+    } catch (e) {
+      setMarkError(e?.message ?? 'The stage could not be changed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const toggle = (key) => (v) => setForm((f) => {
     const cur = list(f?.[key]);
     return { ...f, [key]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] };
@@ -1337,6 +1393,7 @@ export const IssuePanel = () => {
       })}
       onMark={mark}
       onSkip={skip}
+      onStage={moveStage}
       showLow={showLow}
       onShowLow={setShowLow}
       onAsk={canAsk ? ask : null}

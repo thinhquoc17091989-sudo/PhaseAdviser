@@ -17,6 +17,8 @@ export const confirmedKey = (issue) => `confirmed:${issue}`;
 export const impactKey = (hash) => `impact:${hash}`;
 export const timelineKey = (issue) => `timeline:${issue}`;
 export const seenKey = (issue, account) => `seen:${issue}:${account}`;
+// @doppel:req R43 -- the stage a person moved the ticket to, with the button in the panel: { stage, by, at, reason }
+export const stageKey = (issue) => `stage:${issue}`;
 const metaKey = (key) => `${key}:meta`;
 const chunkKey = (key, n) => `${key}:chunk:${n}`;
 
@@ -122,6 +124,10 @@ export function createReviewState({ kvs } = {}) {
 
     // @doppel:req R53 -- the blocks and change kinds the user picked: { blocks, changeKinds, description, by, at }
     setConfirmed: (issue, confirmed) => put(confirmedKey(issue), confirmed),
+    // @doppel:req R43 -- the stage of a Change_Request is moved only by a person (Start verifying, Back to design and
+    // code) or by a reopen; never by the name of a status
+    setStage: (issue, choice) => put(stageKey(issue), choice),
+    getStage: (issue) => get(stageKey(issue)),
     getConfirmed: (issue) => get(confirmedKey(issue)),
 
     // @doppel:req R44 -- handled mark per Change_Request, risk and stage: who, when, note, evidence, and the question

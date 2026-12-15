@@ -82,6 +82,10 @@ The submission targets the Rovo, `rovo:mcp` and Teamwork Graph bonus prizes, and
 - The block boxes for a clickable diagram are in the exchange format, but the app shows the view as an image. It has no clickable renderer yet.
 - The unattended specialist panel, phase inference and the scheduled scan are parked in the code and not wired into the manifest. This text claims nothing about them. **Before submitting**, decide whether the text on Forge LLMs (Requirement 7.6) is needed. If it is left out, the description does not make that claim either.
 
+## What's next
+
+- **Read what a pull request changed, as an organization add-on.** Today Phase Advisor sees only what Jira gives every project about the code of a ticket: how many pull requests and commits there are, their state and when they last changed. It notes that in the Timeline. Reading the files a pull request changes would let it say which architecture parts the code touches and which questions the change already covers. That needs access to the code host (Bitbucket or GitHub), which is set up differently in each organization, so it is planned as an add-on per organization, not as part of the app. Until then, Doppelgeist keeps the architecture in step with the code, and Phase Advisor re-checks the questions when a new architecture version is published.
+
 ## Install and test
 
 - **Sharing link:** **TO DO before submitting.** The last `forge deploy` was blocked by a corporate proxy (see `phase-advisor/README.md`). Deploy, install on a Jira and Confluence Cloud site, and put the sharing link here.

@@ -3,7 +3,7 @@ import { inferPhase } from './phase.js';
 import { adfPictures, adfToText } from './adf.js';
 import { createModelReader, ModelReaderError } from './model-reader.js';
 import { mapImpactWithFallback } from './impact-mapper.js';
-import { colourBlocks, loadCorePackRules, loadSecurityPackRules, runRules, stageOf } from './rule-engine.js';
+import { colourBlocks, loadCorePackRules, loadSecurityPackRules, runRules } from './rule-engine.js';
 import { overlayDiagram } from './diagram-overlay.js';
 import { reasonRisks } from './risk-reasoner.js';
 import { createReviewState } from './review-state.js';
@@ -172,6 +172,66 @@ export async function readChangelog(client, issueKey, profileMap) {
     }
   }
   return moves.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+}
+
+// @doppel:req R43 -- the stage of a ticket in the panel. Workflows differ per team, so no status name decides it:
+// a ticket is in design and code until a person presses Start verifying, and stays in verify until a person presses
+// Back to design and code, or the ticket is reopened (its status leaves a Done status after that press).
+const STATUS_CATEGORY_CACHE = new Map();
+async function statusCategoryOf(client, statusId) {
+  const id = String(statusId ?? '');
+  if (!id) return null;
+  if (!STATUS_CATEGORY_CACHE.has(id)) {
+    const r = await client.jira(`/rest/api/3/status/${encodeURIComponent(id)}`, { headers: { Accept: 'application/json' } });
+    STATUS_CATEGORY_CACHE.set(id, r?.ok ? ((await r.json())?.statusCategory?.key ?? null) : null);
+  }
+  return STATUS_CATEGORY_CACHE.get(id);
+}
+
+/** When the issue left a Done status after `since` (ms), or null. Reads the changelog, at most 10 pages. */
+export async function reopenedSince(client, issueKey, since) {
+  const key = requireKey(issueKey);
+  for (let startAt = 0, page = 0; page < 10; page += 1) {
+    const data = await readJson(
+      await client.jira(`/rest/api/3/issue/${key}/changelog?startAt=${startAt}&maxResults=100`, { headers: { Accept: 'application/json' } }),
+      `read the changelog of ${key}`,
+    );
+    const values = Array.isArray(data?.values) ? data.values : [];
+    for (const entry of values) {
+      const at = Date.parse(entry?.created);
+      if (!(at > since)) continue;
+      for (const item of entry.items ?? []) {
+        if (item.field !== 'status' && item.fieldId !== 'status') continue;
+        if ((await statusCategoryOf(client, item.from)) === DONE) return at;
+      }
+    }
+    if (data?.isLast !== false || values.length === 0) break;
+    startAt += values.length;
+  }
+  return null;
+}
+
+const STAGES_KNOWN = ['build', 'verify'];
+/**
+ * The stage of a ticket now: `{ stage, by, at, reason }`. `by` and `at` say who moved it and when (null for the
+ * default). A ticket analysed in verify before the stage was kept apart stays in verify ("kept").
+ */
+export async function decideStage(cr, { client, reviewState, previous = null, now = () => Date.now() }) {
+  let chosen = typeof reviewState?.getStage === 'function' ? await reviewState.getStage(cr.issueKey) : null;
+  if (!STAGES_KNOWN.includes(chosen?.stage)) chosen = null;
+  if (!chosen && previous?.stage === 'verify' && typeof reviewState?.setStage === 'function') {
+    chosen = { stage: 'verify', by: null, at: Number.isFinite(previous.analysedAt) ? previous.analysedAt : now(), reason: 'kept' };
+    await reviewState.setStage(cr.issueKey, chosen);
+  }
+  if (chosen?.stage === 'verify' && client && Number.isFinite(chosen.at)) {
+    const reopened = await reopenedSince(client, cr.issueKey, chosen.at).catch(() => null);
+    if (reopened) {
+      chosen = { stage: 'build', by: null, at: reopened, reason: 'reopened' };
+      await reviewState.setStage(cr.issueKey, chosen);
+    }
+  }
+  return chosen ? { stage: chosen.stage, by: chosen.by ?? null, at: chosen.at ?? null, reason: chosen.reason ?? null }
+    : { stage: 'build', by: null, at: null, reason: null };
 }
 
 const READ_FIELDS = 'summary,issuetype,status,resolution,labels,components,fixVersions,parent,issuelinks,subtasks';
@@ -552,9 +612,10 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
   }
 
   const packSettings = await settingsStore.getPackSettings(cr.projectKey);
-  // @doppel:req R43 -- the phase of the issue decides what each risk asks: build, verify (test and review) or release
-  const { phase } = inferPhase({ statusName: cr.statusName, statusCategoryKey: cr.statusCategory ?? '' });
-  const stage = stageOf(phase);
+  // @doppel:req R43 -- the stage decides what each risk asks: design and code, or verify. A person moves it, not a status name.
+  const moved = await decideStage(cr, { client, reviewState, previous, now });
+  const stage = moved.stage;
+  const phase = stage === 'verify' ? 'test' : (cr.statusCategory === 'new' ? 'requirements' : 'implementation');
   const packs = packSettings.security ? ['security'] : [];
   const rules = [...loadCorePackRules(), ...(packSettings.security ? loadSecurityPackRules() : [])];
   const crText = { summary: cr.summary, description: fullText };
@@ -587,6 +648,7 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
     blocks: impactedIds,
     phase,
     stage,
+    stageMove: moved.at != null ? { by: moved.by, at: moved.at, reason: moved.reason } : null,
     statusName: cr.statusName ?? null,
     views,
     snapshot,
@@ -605,7 +667,7 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
     colours: ran.colours,
     packs: [...new Set(rules.map((r) => r.pack).concat(packSettings.custom.filter((p) => p.on === true).map((p) => p.pack)))],
     // @doppel:req R43,R45 -- what the timeline compares: hashes, names and ids of the ticket, the architecture version
-    facts: ticketFacts(cr, { version: current.version, stage }),
+    facts: ticketFacts(cr, { version: current.version, stage, stageReason: moved.reason }),
   };
   // @doppel:req R45 -- compare risk ids with the stored analysis, add the update notice, store the new record
   const history = decideHistory({
@@ -810,6 +872,8 @@ export async function buildPanel(analysis, deps = {}) {
     summary: summarise(rows, { model, direct: directIds, indirect: indirectIds }),
     phase: analysis.phase ?? null,
     stage,
+    // @doppel:req R43 -- who moved the ticket to its stage and when; null while it is in design and code by default
+    stageMove: frozen ? null : (analysis.stageMove ?? null),
     statusName: analysis.statusName ?? null,
     rows,
     directBlocks: directIds,

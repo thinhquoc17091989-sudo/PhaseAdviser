@@ -12,6 +12,7 @@ const MAX_QUESTION = 1000;
 
 const MAX_DESCRIPTION = 2000;
 const CHANGE_KINDS = ['behaviour', 'data', 'interface', 'UI'];
+const STAGES = ['build', 'verify'];
 
 const fail = (error) => ({ ok: false, error });
 
@@ -111,7 +112,8 @@ export function createIssuePanelResolvers({
       try {
         const analysis = await reviewState.getAnalysis(issueKey);
         // @doppel:req R44 -- the mark is for the stage the issue is in now, with the question as it was asked
-        const stage = analysis?.stage ?? 'build';
+        const moved = typeof reviewState.getStage === 'function' ? await reviewState.getStage(issueKey) : null;
+        const stage = STAGES.includes(moved?.stage) ? moved.stage : (analysis?.stage ?? 'build');
         const known = new Set((analysis?.risks ?? []).map((r) => r.id));
         if (ids.some((id) => !known.has(id))) return fail('This risk is not in the analysis of the change request.');
         const at = now();
@@ -125,6 +127,28 @@ export function createIssuePanelResolvers({
         return { ok: true, issueKey, riskId: ids[0], riskIds: [...new Set(ids)], mark };
       } catch (e) {
         return fail(e?.message ?? 'The mark could not be saved.');
+      }
+    },
+
+    // @doppel:req R43 -- Start verifying and Back to design and code: the one control that moves the stage of the
+    // ticket, for everyone who opens it. Opening a tab only looks; it moves nothing.
+    async setStage(req) {
+      const issueKey = issueKeyOf(req);
+      if (!issueKey) return fail('No valid Jira issue in this context.');
+      const by = req?.context?.accountId;
+      if (typeof by !== 'string' || !by) return fail('The viewing user is unknown.');
+      const stage = req?.payload?.stage;
+      if (!STAGES.includes(stage)) return fail('The stage must be "build" or "verify".');
+      try {
+        const analysis = await reviewState.getAnalysis(issueKey);
+        if (!analysis) return fail('This change request has no analysis yet.');
+        const was = (await reviewState.getStage(issueKey))?.stage ?? analysis.stage ?? 'build';
+        if (was === stage) return { ok: true, issueKey, stage, unchanged: true };
+        const move = { stage, by, at: now(), reason: 'button' };
+        await reviewState.setStage(issueKey, move);
+        return { ok: true, issueKey, stage, move };
+      } catch (e) {
+        return fail(e?.message ?? 'The stage could not be changed.');
       }
     },
 

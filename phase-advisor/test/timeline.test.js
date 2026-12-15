@@ -29,14 +29,19 @@ test('compareFacts names each change to the ticket', () => {
     { cause: 'description' },
     { cause: 'attachment', added: ['notes.txt'], removed: [] },
     { cause: 'comment', added: 2 },
-    { cause: 'status', from: 'In Progress', to: 'In Review', stage: 'verify' },
+    { cause: 'status', from: 'In Progress', to: 'In Review' },
+    { cause: 'stage', to: 'verify' },
     { cause: 'code', pullRequests: 1, from: null, to: 'OPEN' },
   ]);
   const names = new Map([['ride-service', 'Ride service']]);
   assert.deepEqual(causeLines(compareFacts(a, b), { nameOf: labelNamer(names) }), [
     'Architecture v3 → v4', 'Label Ride service added', 'Label change-request removed', 'Description edited',
-    'Attachment notes.txt added', '2 comments added', 'Moved to In Review · phase Verify', '1 pull request, open',
+    'Attachment notes.txt added', '2 comments added', 'Moved to In Review', 'Verify started', '1 pull request, open',
   ]);
+  // the stage moves on its own line: by the button, or back by a reopen
+  assert.deepEqual(causeLines([{ cause: 'stage', to: 'build' }]), ['Back to Design & code']);
+  assert.deepEqual(causeLines([{ cause: 'stage', to: 'build', reason: 'reopened' }]), ['Reopened: back to Design & code']);
+  assert.deepEqual(compareFacts(facts({}, { stage: 'verify' }), facts({}, { stage: 'build', stageReason: 'reopened' })), [{ cause: 'stage', to: 'build', reason: 'reopened' }]);
 });
 
 const row = (rule, title, riskIds, over = {}) => ({ rule, title, riskIds, state: 'open', ...over });
@@ -69,8 +74,8 @@ test('advanceTimeline adds an event only when something changed, and keeps the l
   assert.deepEqual(effectLines(moved.event), ['The questions are now for Verify.']);
   const answered = withEvent(moved.timeline, answerEvent({ at: 4, by: 'acc-1', title: 'Was it tested?', note: 'Yes, on staging', stage: 'verify' }));
   const view = timelineView(answered.events, { seen: 2 });
-  assert.deepEqual(view.map((e) => [e.what[0], e.fresh]), [['Answered: Was it tested?', true], ['Moved to In Review · phase Verify', true], ['First analysis', false]]);
-  assert.deepEqual(flatChanges(answered.events).map((c) => [c.kind, c.cause]), [['note', 'answer'], ['note', 'status'], ['note', 'first']]);
+  assert.deepEqual(view.map((e) => [e.what[0], e.fresh]), [['Answered: Was it tested?', true], ['Moved to In Review', true], ['First analysis', false]]);
+  assert.deepEqual(flatChanges(answered.events).map((c) => [c.kind, c.cause]), [['note', 'answer'], ['note', 'stage'], ['note', 'first']]);
   let t = answered;
   for (let i = 0; i < MAX_EVENTS + 5; i += 1) t = withEvent(t, answerEvent({ at: 10 + i, title: 'q' }));
   assert.equal(t.events.length, MAX_EVENTS);

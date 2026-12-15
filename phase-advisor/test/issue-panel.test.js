@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
-import { getCrRisks } from '../src/context.js';
+import { decideStage, getCrRisks } from '../src/context.js';
 import { createIssuePanelResolvers } from '../src/issue-panel-resolvers.js';
 import { createReviewState } from '../src/review-state.js';
 import { createSettingsStore } from '../src/settings.js';
@@ -356,6 +356,53 @@ test('Skip sets a question aside without a note, shows who skipped it and logs i
   assert.match(textOf(doneCard), /Answer \| Skipped by \| acc-1/);
   assert.ok(!find(doneCard, 'Button').some((b) => textOf(b.children) === 'Skip'), 'a handled row offers no Skip');
   assert.equal(panel.timeline[0].what[0], `Skipped: ${row.fullTitle}`);
+});
+
+// @doppel:req R43 -- the stage moves only with the button, for everyone; opening a tab only looks
+test('Start verifying moves the stage for everyone; a tab only looks; Back to design & code moves it back', async () => {
+  const { PanelView } = await loadPanelModule();
+  const { resolvers } = setup();
+  assert.equal((await resolvers.setStage(req('BIKE-4', { payload: { stage: 'verify' } }))).ok, false, 'no analysis yet');
+  const first = await resolvers.getPanel(req('BIKE-4'));
+  assert.equal(first.panel.stage, 'build');
+  assert.equal(first.panel.stageMove, null);
+  const moves = [];
+  const tree = expand(PanelView({ panel: first.panel, tab: 'verify', onStage: (s) => moves.push(s) }));
+  const start = find(tree, 'Button').find((b) => textOf(b.children) === 'Start verifying');
+  assert.ok(start, 'the Verify tab offers Start verifying');
+  assert.ok(!find(tree, 'Button').some((b) => textOf(b.children) === 'Back to design & code'));
+  assert.equal((await resolvers.getPanel(req('BIKE-4'))).panel.stage, 'build', 'looking at the tab moved nothing');
+  start.props.onClick();
+  assert.deepEqual(moves, ['verify']);
+
+  assert.equal((await resolvers.setStage(req('BIKE-4', { payload: { stage: 'review' } }))).ok, false);
+  const moved = await resolvers.setStage(req('BIKE-4', { payload: { stage: 'verify' } }));
+  assert.deepEqual(moved.move, { stage: 'verify', by: 'acc-1', at: 777, reason: 'button' });
+  assert.equal((await resolvers.setStage(req('BIKE-4', { payload: { stage: 'verify' } }))).unchanged, true);
+  const { panel } = await resolvers.getPanel(req('BIKE-4', { context: { extension: { issue: { key: 'BIKE-4' } }, accountId: 'acc-2' } }));
+  assert.equal(panel.stage, 'verify', 'another person sees the same stage');
+  assert.deepEqual(panel.stageMove, { by: 'acc-1', at: 777, reason: 'button' });
+  assert.ok(panel.timeline[0].what.includes('Verify started'));
+  const after = expand(PanelView({ panel, onStage: (s) => moves.push(s) }));
+  assert.match(textOf(after), /Verify started by \| acc-1 \| on /);
+  find(after, 'Button').find((b) => textOf(b.children) === 'Back to design & code').props.onClick();
+  assert.deepEqual(moves, ['verify', 'build']);
+  // an answer now is a verify answer
+  const row = panel.rows.find((r) => r.state === 'open' && !r.later && !r.suggestion);
+  const m = await resolvers.markHandled(req('BIKE-4', { payload: { riskIds: row.riskIds, note: 'tested', question: row.fullTitleMarks } }));
+  assert.equal(m.mark.stage, 'verify');
+  // a done ticket offers no button
+  const frozen = expand(PanelView({ panel: { ...panel, history: { ...panel.history, frozen: true } }, onStage: () => {} }));
+  assert.ok(!find(frozen, 'Button').some((b) => /Start verifying|Back to design/.test(textOf(b.children))));
+});
+
+// @doppel:req R43 -- a new ticket is in design and code; one analysed in verify before the button existed stays there
+test('the stage starts in design and code; a ticket analysed in verify before keeps verify', async () => {
+  const reviewState = createReviewState({ kvs: fakeKvs() });
+  const cr = { issueKey: 'BIKE-9' };
+  assert.deepEqual(await decideStage(cr, { reviewState }), { stage: 'build', by: null, at: null, reason: null });
+  assert.deepEqual(await decideStage(cr, { reviewState, previous: { stage: 'verify', analysedAt: 5 } }), { stage: 'verify', by: null, at: 5, reason: 'kept' });
+  assert.equal((await reviewState.getStage('BIKE-9')).reason, 'kept', 'kept once, then it is a stage like any other');
 });
 
 // @doppel:req R43 -- a block clicked in the diagram filters the rows to that block; Show all clears it

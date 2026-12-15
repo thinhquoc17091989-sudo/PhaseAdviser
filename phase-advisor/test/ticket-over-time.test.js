@@ -40,7 +40,8 @@ function world() {
   const store = { get: async (k) => kvs.get(k), set: async (k, v) => void kvs.set(k, v), delete: async (k) => void kvs.delete(k) };
   const reviewState = createReviewState({ kvs: store });
   const settingsStore = createSettingsStore({ kvs: store });
-  const issue = { ...structuredClone(BIKE4), status: STATUS.progress, attachment: [], comments: [] };
+  const issue = { ...structuredClone(BIKE4), status: STATUS.progress, attachment: [], comments: [], changelog: [] };
+  const statusCategories = { 1: 'indeterminate', 3: 'done' };
   const files = new Map();
   const arch = { version: 1, model: MODEL_V1 };
   let dev = null;
@@ -48,6 +49,9 @@ function world() {
     jira: async (path) => {
       const file = /\/attachment\/content\/([^?]+)/.exec(path)?.[1];
       if (file) return files.has(file) ? ok(files.get(file)) : fail(404);
+      if (path.includes(`/issue/${issue.key}/changelog`)) return ok({ values: issue.changelog, isLast: true });
+      const status = /\/status\/([^/?]+)$/.exec(path)?.[1];
+      if (status) return statusCategories[status] ? ok({ id: status, statusCategory: { key: statusCategories[status] } }) : fail(404);
       if (!path.includes(`/issue/${issue.key}?`)) return fail(404);
       return ok({ key: issue.key, fields: {
         summary: issue.summary, description: issue.description, labels: issue.labels, status: issue.status,
@@ -81,6 +85,11 @@ function world() {
       const r = await resolvers.getPanel(req());
       assert.equal(r.ok, true, r.error);
       return r.panel;
+    },
+    async move(stage) {
+      const r = await resolvers.setStage(req({ stage }));
+      assert.equal(r.ok, true, r.error);
+      return r;
     },
     async answer(row, note) {
       const r = await resolvers.markHandled(req({ riskIds: row.openIds, note, question: row.fullTitleMarks }));
@@ -185,10 +194,20 @@ test('BIKE-4 over time: the panel after each change to the ticket', async (t) =>
     assert.ok(before.rows.some((r) => r.suggestedAnswers?.some((a) => a.source === 'comment' && /fleet-battery\.test\.js/.test(a.text))));
   });
 
-  await t.test('step 6: moved to In Review, the questions are for verify and the design-and-code answers come along', async () => {
+  await t.test('step 6: moved to In Review, the stage stays: a status name never moves it', async () => {
     w.issue.status = STATUS.review;
     const p = await w.open();
+    assert.equal(p.stage, 'build');
+    assert.equal(p.stageMove, null);
+    assert.deepEqual(p.timeline[0].what, ['Moved to In Review']);
+  });
+
+  await t.test('step 6: Start verifying, the questions are for verify and the design-and-code answers come along', async () => {
+    await w.move('verify');
+    const p = await w.open();
     assert.equal(p.stage, 'verify');
+    assert.equal(p.stageMove.by, 'acc-thinh', 'who pressed the button');
+    assert.equal(p.stageMove.reason, 'button');
     // answered in design and code: open again for verify, with the answer given then
     const again = rowOf(p, 'IMP-3');
     assert.ok(again, 'the verify question is open');
@@ -198,7 +217,7 @@ test('BIKE-4 over time: the panel after each change to the ticket', async (t) =>
     assert.equal(again.earlier.title, retest.fullTitle, 'the question as it was asked then');
     assert.ok(p.rows.some((r) => r.before), 'what must hold before release is asked');
     assert.ok(p.rows.every((r) => !r.next), 'nothing comes after verify');
-    assert.deepEqual(p.timeline[0].what, ['Moved to In Review · phase Verify']);
+    assert.deepEqual(p.timeline[0].what, ['Verify started']);
     // the answers given in design and code are in the timeline too, with the question
     assert.ok(p.timeline.some((e) => e.what[0]?.startsWith('Answered: ') && e.effects[0] === '“R5 and R6 retested in the dock suite”'));
     before = p;
@@ -243,6 +262,17 @@ test('BIKE-4 over time: the panel after each change to the ticket', async (t) =>
     const later = await w.open();
     assert.deepEqual(diff(p, later), { added: [], gone: [] });
     assert.ok(!later.directBlocks.includes('billing'));
+  });
+
+  await t.test('step 10: reopened, back to design and code without a click', async () => {
+    w.issue.status = STATUS.progress;
+    w.issue.changelog.push({ id: '900', created: '2027-01-05T09:00:00.000+0000', items: [{ field: 'status', from: '3', fromString: 'Done', to: '1', toString: 'In Progress' }] });
+    const p = await w.open();
+    assert.equal(p.history.frozen, false);
+    assert.equal(p.stage, 'build');
+    assert.equal(p.stageMove.reason, 'reopened');
+    assert.ok(p.timeline[0].what.includes('Reopened: back to Design & code'));
+    assert.ok(p.timeline[0].what.includes('Moved to In Progress'));
   });
 });
 

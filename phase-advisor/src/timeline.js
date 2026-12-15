@@ -20,7 +20,7 @@ const sorted = (xs) => [...new Set(list(xs).filter((x) => typeof x === 'string')
 const short = (s) => { const t = String(s ?? ''); return t.length > MAX_TITLE ? `${t.slice(0, MAX_TITLE - 1)}…` : t; };
 
 /** What the timeline compares, from the change request as read and the architecture page used. */
-export function ticketFacts(cr, { version = null, stage = null, code = null } = {}) {
+export function ticketFacts(cr, { version = null, stage = null, stageReason = null, code = null } = {}) {
   return {
     summary: hash(cr?.summary),
     description: hash(cr?.description),
@@ -32,6 +32,7 @@ export function ticketFacts(cr, { version = null, stage = null, code = null } = 
     comments: sorted(list(cr?.comments).map((c) => String(c))),
     statusName: String(cr?.statusName ?? ''),
     stage,
+    ...(stageReason ? { stageReason } : {}),
     version: Number.isFinite(version) ? version : null,
     code: code ? { pullRequests: code.pullRequests ?? 0, prState: code.prState ?? null, commits: code.commits ?? 0 } : null,
   };
@@ -53,9 +54,9 @@ export function compareFacts(before, now) {
   if (newFiles.length || goneFiles.length) causes.push({ cause: 'attachment', added: newFiles, removed: goneFiles });
   const newComments = now.comments.filter((c) => !list(before.comments).includes(c)).length;
   if (newComments) causes.push({ cause: 'comment', added: newComments });
-  if (before.statusName !== now.statusName && now.statusName) {
-    causes.push({ cause: 'status', from: before.statusName || null, to: now.statusName, ...(before.stage !== now.stage ? { stage: now.stage } : {}) });
-  }
+  if (before.statusName !== now.statusName && now.statusName) causes.push({ cause: 'status', from: before.statusName || null, to: now.statusName });
+  // @doppel:req R43 -- a person moved the stage (or a reopen brought it back): a line of its own, not part of a status move
+  if (before.stage && now.stage && before.stage !== now.stage) causes.push({ cause: 'stage', to: now.stage, ...(now.stageReason ? { reason: now.stageReason } : {}) });
   const b = before.code ?? { pullRequests: 0, prState: null, commits: 0 };
   const c = now.code;
   if (c && (c.pullRequests !== b.pullRequests || c.prState !== b.prState)) causes.push({ cause: 'code', pullRequests: c.pullRequests, from: b.prState, to: c.prState });
@@ -134,7 +135,7 @@ export function withEvent(stored, event) {
 }
 
 // the cause an effect is put down to when one event has several: the most likely first
-const CAUSE_ORDER = ['architecture', 'label', 'description', 'summary', 'attachment', 'status', 'code', 'comment', 'answer', 'first', 'unknown'];
+const CAUSE_ORDER = ['architecture', 'label', 'description', 'summary', 'attachment', 'stage', 'status', 'code', 'comment', 'answer', 'first', 'unknown'];
 export const mainCause = (causes) => [...list(causes)].sort((a, b) => CAUSE_ORDER.indexOf(a.cause) - CAUSE_ORDER.indexOf(b.cause))[0]?.cause ?? 'unknown';
 
 /** The log flat, newest first: one entry per question that came, went or changed, and one per change that touched none. */
@@ -150,6 +151,9 @@ export function flatChanges(events) {
 
 const STAGE_NAME = { build: 'Design & code', verify: 'Verify' };
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** "Verify started", "Back to Design & code", or "Reopened: back to Design & code". */
+export const stageLine = (c) => (c.to === 'verify' ? 'Verify started'
+  : c.reason === 'reopened' ? `Reopened: back to ${STAGE_NAME.build}` : `Back to ${STAGE_NAME.build}`);
 const joinNames = (xs) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
 /** One line per cause, for people: "Label Ride service added". `nameOf` turns a label into a part's name. */
@@ -167,7 +171,8 @@ export function causeLines(causes, { nameOf = (l) => l } = {}) {
       for (const f of c.added) lines.push(`Attachment ${f} added`);
       for (const f of c.removed) lines.push(`Attachment ${f} removed`);
     } else if (c.cause === 'comment') lines.push(c.added === 1 ? 'Comment added' : `${c.added} comments added`);
-    else if (c.cause === 'status') lines.push(`Moved to ${c.to}${c.stage ? ` · phase ${STAGE_NAME[c.stage] ?? c.stage}` : ''}`);
+    else if (c.cause === 'status') lines.push(`Moved to ${c.to}`);
+    else if (c.cause === 'stage') lines.push(stageLine(c));
     else if (c.cause === 'code') {
       lines.push(c.commits ? `${plural(c.commits, 'new commit')}` : `${plural(c.pullRequests, 'pull request')}${c.to ? `, ${String(c.to).toLowerCase()}` : ''}`);
     } else if (c.cause === 'answer') lines.push(`${c.skipped ? 'Skipped' : 'Answered'}: ${c.title}`);
@@ -185,8 +190,8 @@ export function effectLines(event, { max = 4 } = {}) {
   }
   if (event?.count != null) return [`${plural(event.count, 'open question')}`];
   if (!fx.length) {
-    const status = event?.causes?.find((c) => c.cause === 'status' && c.stage);
-    return [status ? `The questions are now for ${STAGE_NAME[status.stage] ?? status.stage}.` : 'No question changed.'];
+    const moved = event?.causes?.find((c) => c.cause === 'stage');
+    return [moved ? `The questions are now for ${STAGE_NAME[moved.to] ?? moved.to}.` : 'No question changed.'];
   }
   const word = { new: 'New', gone: 'Gone', changed: 'Changed' };
   const lines = fx.slice(0, max).map((x) => `${word[x.kind] ?? x.kind}: ${x.title}${x.kind === 'gone' && x.note ? ` (answered: “${x.note}”)` : ''}`);
