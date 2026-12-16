@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase Advisor: how AI helps the analysis</title>
+<style>
+  /* Layout: one narrow reading column; diagrams are inline SVG that use the same colour tokens as the page. */
+  :root {
+    color-scheme: light;
+    --bg: #f7f8fa;
+    --panel: #ffffff;
+    --ink: #1c2330;
+    --muted: #5b6678;
+    --line: #d5dae3;
+    --rules: #1f6fb2;
+    --rules-bg: #e3effa;
+    --ai: #7a4fb5;
+    --ai-bg: #efe8f8;
+    --person: #1d7a4d;
+    --person-bg: #e0f3e8;
+    --warn: #a55b00;
+    --warn-bg: #fdf0dc;
+    --off: #6b7385;
+    --off-bg: #eceef2;
+    --font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #12161d;
+      --panel: #1a2029;
+      --ink: #e6e9ef;
+      --muted: #9aa5b8;
+      --line: #313a49;
+      --rules: #6db3f0;
+      --rules-bg: #1b3045;
+      --ai: #b995ec;
+      --ai-bg: #2c2340;
+      --person: #5fcf94;
+      --person-bg: #16372a;
+      --warn: #f0b259;
+      --warn-bg: #3a2c14;
+      --off: #98a2b5;
+      --off-bg: #262d39;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #12161d;
+    --panel: #1a2029;
+    --ink: #e6e9ef;
+    --muted: #9aa5b8;
+    --line: #313a49;
+    --rules: #6db3f0;
+    --rules-bg: #1b3045;
+    --ai: #b995ec;
+    --ai-bg: #2c2340;
+    --person: #5fcf94;
+    --person-bg: #16372a;
+    --warn: #f0b259;
+    --warn-bg: #3a2c14;
+    --off: #98a2b5;
+    --off-bg: #262d39;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.55 var(--font);
+    padding-block: 32px 64px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  main { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 36px; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; text-wrap: balance; }
+  h2 { font-size: 21px; margin: 0 0 6px; text-wrap: balance; }
+  p { margin: 0 0 10px; max-width: 70ch; }
+  section { display: flex; flex-direction: column; gap: 12px; }
+  .meta { color: var(--muted); font-size: 14px; }
+  .lead { font-size: 18px; color: var(--ink); }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+  .scroll { overflow-x: auto; }
+  code { font-family: var(--mono); font-size: 0.9em; background: var(--off-bg); padding: 1px 5px; border-radius: 4px; }
+  ul { margin: 0; padding-left: 20px; }
+  li { margin-bottom: 4px; max-width: 70ch; }
+
+  .label { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+  .three .box h3 { margin: 4px 0 6px; font-size: 17px; }
+  .three .box p { font-size: 15px; margin: 0; }
+  .bar-rules { border-top: 4px solid var(--rules); }
+  .bar-ai { border-top: 4px solid var(--ai); }
+  .bar-person { border-top: 4px solid var(--person); }
+
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  th { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .pill.yes { background: var(--ai-bg); color: var(--ai); }
+  .pill.no { background: var(--off-bg); color: var(--off); }
+  .pill.maybe { background: var(--warn-bg); color: var(--warn); }
+
+  svg { display: block; width: 100%; height: auto; min-width: 560px; }
+  svg text { font-family: var(--font); font-size: 14px; fill: var(--ink); }
+  svg .small { font-size: 12.5px; fill: var(--muted); }
+  svg .bold { font-weight: 600; }
+  svg .n { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+  svg .r { fill: var(--rules-bg); stroke: var(--rules); stroke-width: 1.5; }
+  svg .a { fill: var(--ai-bg); stroke: var(--ai); stroke-width: 1.5; }
+  svg .p { fill: var(--person-bg); stroke: var(--person); stroke-width: 1.5; }
+  svg .o { fill: var(--off-bg); stroke: var(--off); stroke-width: 1.5; }
+  svg .arrow { stroke: var(--muted); stroke-width: 1.8; fill: none; }
+  svg .head { fill: var(--muted); }
+
+  .decision { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; }
+  .decision .num { width: 30px; height: 30px; border-radius: 50%; background: var(--warn-bg); color: var(--warn); font-weight: 700; display: grid; place-items: center; }
+  .decision h3 { margin: 0 0 4px; font-size: 16px; }
+  .decision p { margin: 0 0 4px; font-size: 15px; }
+  .rec { color: var(--person); font-weight: 600; }
+  @media (max-width: 520px) { td:first-child { white-space: normal; } }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <div class="label">Phase Advisor · design note</div>
+  <h1>How AI helps the analysis, and what the person decides</h1>
+  <p class="lead">Rules give the answer. AI only suggests. A person confirms. This note says when the AI runs by itself, what each kind of change does, and what that means for the automated tests.</p>
+  <p class="meta">Status: agreed and built 2026-12-16 (tests: <code>test/ai-helpers.test.js</code>, <code>test/lessons.test.js</code>, <code>test/sketch.test.js</code>). Sections 1 to 7 cover the AI helpers and changes. Section 8 covers lessons learnt and the top 3 concerns.</p>
+</header>
+
+<section>
+  <h2>1. The three players</h2>
+  <div class="three">
+    <div class="box bar-rules">
+      <div class="label">Always</div>
+      <h3>Rules</h3>
+      <p>Fixed checks over the architecture. Same input, same answer. This is the result the panel stands on.</p>
+    </div>
+    <div class="box bar-ai">
+      <div class="label">Automatic, only suggests</div>
+      <h3>AI helpers</h3>
+      <p>Read the CR and the architecture and offer a suggestion. They must quote the CR or name something that exists. They never change the result alone.</p>
+    </div>
+    <div class="box bar-person">
+      <div class="label">Last word</div>
+      <h3>Person</h3>
+      <p>Accepts or rejects a suggestion, picks blocks, presses Start verifying. A person's choice always wins.</p>
+    </div>
+  </div>
+
+  <div class="box scroll">
+    <svg viewBox="0 0 760 190" role="img" aria-label="Priority: person above rules above AI suggestion">
+      <rect class="p" x="10" y="10" width="520" height="50" rx="8"/>
+      <text x="26" y="40" class="bold">1  Person's choice</text>
+      <text x="548" y="40" class="small">wins over everything below</text>
+      <rect class="r" x="10" y="70" width="520" height="50" rx="8"/>
+      <text x="26" y="100" class="bold">2  Rules</text>
+      <text x="548" y="100" class="small">decide the risks and the rows</text>
+      <rect class="a" x="10" y="130" width="520" height="50" rx="8"/>
+      <text x="26" y="160" class="bold">3  AI suggestion</text>
+      <text x="548" y="160" class="small">shown apart, counts only once confirmed</text>
+    </svg>
+  </div>
+  <p>If two of them disagree, the higher one wins. If the AI is slow, absent or wrong, the panel looks exactly as it does without AI.</p>
+</section>
+
+<section>
+  <h2>2. What the AI helpers do</h2>
+  <table>
+    <thead><tr><th>Helper</th><th>Question it answers</th><th>Today</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>A. Find the blocks</td>
+        <td>Which blocks of the architecture does this CR touch? Runs only when the plain matching found nothing.</td>
+        <td>Built</td>
+      </tr>
+      <tr>
+        <td>B. Is it new?</td>
+        <td>Does the CR ask for something no block or requirement covers? Answer: covered, partly new, or new. For new, it names the closest blocks and a suggested name.</td>
+        <td>Proposed</td>
+      </tr>
+      <tr>
+        <td>B2. Sketch the path</td>
+        <td>Starting from the blocks the person picked, which other blocks will this behaviour pass through? Only along existing edges. Done in the same call as B.</td>
+        <td>Proposed</td>
+      </tr>
+      <tr>
+        <td>D. Match lessons</td>
+        <td>Which lessons learnt describe the same kind of situation as this CR? It must quote the CR. See section 8.</td>
+        <td>Proposed</td>
+      </tr>
+      <tr>
+        <td>E. Read a 5-why</td>
+        <td>Fill the lesson form from a pasted 5-why. The person checks every field before it is saved.</td>
+        <td>Proposed</td>
+      </tr>
+      <tr>
+        <td>C. Extra risks</td>
+        <td>Is there a risk the rules did not find? Shown below the rule risks and never above medium.</td>
+        <td>Built, off by default</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>Every answer is checked before it is shown. A block must exist in the model. A quote must occur word for word in the CR. If the check fails, the answer is dropped without any message to the user.</p>
+</section>
+
+<section>
+  <h2>3. When does the AI run?</h2>
+  <p>Only when the text of the CR or the list of blocks changed. Then the answer is stored, so the same CR is never sent twice.</p>
+  <div class="box scroll">
+    <svg viewBox="0 0 820 230" role="img" aria-label="Flow from a change to AI helpers or rules only">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+      <rect class="n" x="10" y="85" width="150" height="60" rx="8"/>
+      <text x="85" y="112" text-anchor="middle" class="bold">Something</text>
+      <text x="85" y="130" text-anchor="middle" class="bold">changes</text>
+
+      <rect class="n" x="200" y="85" width="150" height="60" rx="8"/>
+      <text x="275" y="112" text-anchor="middle" class="bold">Panel opens,</text>
+      <text x="275" y="130" text-anchor="middle" class="bold">facts compared</text>
+
+      <rect class="o" x="390" y="85" width="170" height="60" rx="8"/>
+      <text x="475" y="109" text-anchor="middle" class="bold">CR text or block</text>
+      <text x="475" y="127" text-anchor="middle" class="bold">list different?</text>
+
+      <rect class="a" x="610" y="20" width="200" height="66" rx="8"/>
+      <text x="710" y="46" text-anchor="middle" class="bold">AI helpers run once</text>
+      <text x="710" y="66" text-anchor="middle" class="small">answer is stored</text>
+
+      <rect class="r" x="610" y="144" width="200" height="66" rx="8"/>
+      <text x="710" y="170" text-anchor="middle" class="bold">Rules only</text>
+      <text x="710" y="190" text-anchor="middle" class="small">no AI call</text>
+
+      <line class="arrow" x1="160" y1="115" x2="198" y2="115" marker-end="url(#ah)"/>
+      <line class="arrow" x1="350" y1="115" x2="388" y2="115" marker-end="url(#ah)"/>
+      <path class="arrow" d="M560 105 L585 105 L585 53 L608 53" marker-end="url(#ah)"/>
+      <path class="arrow" d="M560 125 L585 125 L585 177 L608 177" marker-end="url(#ah)"/>
+      <text x="588" y="82" class="small" text-anchor="start">yes</text>
+      <text x="588" y="158" class="small" text-anchor="start">no</text>
+    </svg>
+  </div>
+  <p>Nothing runs in the background. The first person to open the panel after a change pays for the AI call, and later visitors read the stored answer.</p>
+</section>
+
+<section>
+  <h2>4. Each kind of change</h2>
+  <div class="box scroll">
+  <table>
+    <thead><tr><th>What changes</th><th>AI runs?</th><th>What the panel does</th><th>The person can</th></tr></thead>
+    <tbody>
+      <tr><td>New CR, first open</td><td><span class="pill yes">Yes</span></td><td>Rules run. A and B run if needed. Suggestions appear on a card.</td><td>Confirm or reject each suggestion, pick blocks by hand.</td></tr>
+      <tr><td>Summary or description</td><td><span class="pill yes">Yes</span></td><td>Rules re-run. A and B re-run. A rejected suggestion may come back (section 5). Timeline: "Description changed".</td><td>Review the new suggestion. Earlier confirmed choices stay.</td></tr>
+      <tr><td>Attachment added or removed</td><td><span class="pill yes">Yes</span></td><td>Same as a text change, when the file could be read. A file that cannot be read is listed as "not read".</td><td>Describe the change in a few words instead.</td></tr>
+      <tr><td>Label changed</td><td><span class="pill yes">Yes</span></td><td>Rules re-map the blocks from the label. The touched parts changed, so the path sketch and the lessons near them are checked again.</td><td>Add or remove <code>block:&lt;id&gt;</code>.</td></tr>
+      <tr><td>New architecture version</td><td><span class="pill yes">Yes</span></td><td>Rules re-run. B re-checks, because the block list changed. A suggested new block that now exists is shown as "Now in the architecture".</td><td>Keep or clear the earlier choice.</td></tr>
+      <tr><td>Comment added</td><td><span class="pill no">No</span></td><td>Timeline line only (decision 2).</td><td>Edit the description if the request really changed.</td></tr>
+      <tr><td>Status moved</td><td><span class="pill no">No</span></td><td>Timeline line only. The status never moves the stage.</td><td>Nothing needed.</td></tr>
+      <tr><td>Start verifying, Back, reopen</td><td><span class="pill no">No</span></td><td>The stage changes and the questions switch. Suggestions stay as they are.</td><td>Press the stage button.</td></tr>
+      <tr><td>Pull request or commit</td><td><span class="pill no">No</span></td><td>Timeline line with counts and state only.</td><td>Nothing needed.</td></tr>
+      <tr><td>Done</td><td><span class="pill no">No</span></td><td>The panel is frozen. No new AI call, no new card.</td><td>Reopen the ticket to continue.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Rule of thumb: the AI reads words and the block list. Anything that is only a number, a status or a date does not need it.</p>
+</section>
+
+<section>
+  <h2>5. Life of one suggestion</h2>
+  <div class="box scroll">
+    <svg viewBox="0 0 820 256" role="img" aria-label="States of a suggestion: none, suggested, confirmed, rejected, covered">
+      <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+
+      <rect class="o" x="10" y="95" width="120" height="56" rx="28"/>
+      <text x="70" y="128" text-anchor="middle" class="bold">None</text>
+
+      <rect class="a" x="200" y="95" width="140" height="56" rx="28"/>
+      <text x="270" y="128" text-anchor="middle" class="bold">Suggested</text>
+
+      <rect class="p" x="430" y="20" width="140" height="56" rx="28"/>
+      <text x="500" y="53" text-anchor="middle" class="bold">Confirmed</text>
+
+      <rect class="o" x="430" y="170" width="140" height="56" rx="28"/>
+      <text x="500" y="203" text-anchor="middle" class="bold">Rejected</text>
+
+      <rect class="r" x="650" y="20" width="160" height="56" rx="28"/>
+      <text x="730" y="46" text-anchor="middle" class="bold">Now in the</text>
+      <text x="730" y="64" text-anchor="middle" class="bold">architecture</text>
+
+      <line class="arrow" x1="130" y1="123" x2="198" y2="123" marker-end="url(#ah2)"/>
+      <text x="164" y="112" text-anchor="middle" class="small">AI offers</text>
+
+      <path class="arrow" d="M340 110 L385 110 L385 48 L428 48" marker-end="url(#ah2)"/>
+      <text x="352" y="76" class="small">person says yes</text>
+
+      <path class="arrow" d="M340 136 L385 136 L385 198 L428 198" marker-end="url(#ah2)"/>
+      <text x="352" y="170" class="small">person says no</text>
+
+      <line class="arrow" x1="570" y1="48" x2="648" y2="48" marker-end="url(#ah2)"/>
+      <text x="609" y="38" text-anchor="middle" class="small">block is added</text>
+
+      <path class="arrow" d="M500 226 L500 242 L270 242 L270 153" marker-end="url(#ah2)"/>
+      <text x="285" y="234" class="small">text changed: ask again</text>
+    </svg>
+  </div>
+  <ul>
+    <li><b>Confirmed</b> stays until the person clears it. If the text changes later, the card shows "The CR changed since you confirmed" and does not remove the choice.</li>
+    <li><b>Rejected</b> is stored together with the CR text it was about. It stays hidden until the text changes. Then the AI may offer it again.</li>
+    <li><b>Ignored</b> (no click) is the same as None. Nothing counts and nothing is stored.</li>
+    <li>Every change of state is a line in the Timeline: who, what, when.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>6. What this means for the automated tests</h2>
+  <p>The model is already passed in from outside (<code>llm</code> in the analysis code). Tests give it a fake one, so no test needs a real AI. That keeps the tests quick and the same every run.</p>
+  <div class="box scroll">
+  <table>
+    <thead><tr><th>Test group</th><th>What it proves</th></tr></thead>
+    <tbody>
+      <tr><td>One test per row of section 4</td><td>For each kind of change, the fake model is called or not called as the table says. Comment, status, stage, code, label and Done give zero calls.</td></tr>
+      <tr><td>Bad AI answers</td><td>An unknown block, a quote that is not in the CR, bad JSON, a timeout and no model at all each give the same panel as without AI. No error is shown.</td></tr>
+      <tr><td>Cache</td><td>The same text and block list make no second call. A changed text, or a new block list, makes one.</td></tr>
+      <tr><td>Life of a suggestion</td><td>Each arrow of section 5: yes, no, text changed, block added, and clearing a choice. Rejected stays hidden until the text changes.</td></tr>
+      <tr><td>Priority</td><td>A person's pick beats a rule, and a rule beats an AI suggestion. An unconfirmed suggestion never changes the risk list.</td></tr>
+      <tr><td>Same answer everywhere</td><td>The panel, <code>get-cr-risks</code> and <code>analyze_change_request</code> return the same suggestion and the same stored choice.</td></tr>
+      <tr><td>Timeline</td><td>Confirm, reject, clear and "CR changed since you confirmed" each write one line with the person and the date.</td></tr>
+      <tr><td>Frozen</td><td>A Done ticket makes no AI call and shows no new card.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>One live check with the real model can exist, but it stays out of the normal test run. A real model can answer differently each time, so it cannot be a pass or fail test. It is run by hand before the demo.</p>
+  <p>The older tests in <code>test/ticket-over-time.test.js</code>, <code>test/timeline.test.js</code> and the impact mapper tests stay valid. Only the section 4 rows for text, attachment and architecture changes need new cases.</p>
+</section>
+
+<section>
+  <h2>7. Decisions</h2>
+  <div class="box scroll">
+  <table>
+    <thead><tr><th>Question</th><th>Decision</th></tr></thead>
+    <tbody>
+      <tr><td>When does the AI run?</td><td>On panel open, only when the CR text or the block list changed. No background run. (Recommended; not overruled yet.)</td></tr>
+      <tr><td>Does a comment count?</td><td>No. It is a Timeline line only. (Recommended; not overruled yet.)</td></tr>
+      <tr><td>Can a rejected suggestion come back?</td><td>Only when the CR text changed since the rejection. (Recommended; not overruled yet.)</td></tr>
+      <tr><td>A confirmed new part now exists</td><td>Show "Now in the architecture"; the person clears it. (Recommended; not overruled yet.)</td></tr>
+      <tr><td>Where are lessons kept?</td><td>Confluence pages, labelled <code>lessons-learnt</code> and <code>phase-advisor-lesson</code>. The app now writes to Confluence, but only when a person presses Save on a lesson. (Agreed 2026-12-16.)</td></tr>
+      <tr><td>What guides the person?</td><td>A step-by-step form in the panel. The AI only fills suggestions in it. (Agreed 2026-12-16.)</td></tr>
+      <tr><td>What is in scope?</td><td>All of sections 2 to 8, before the submission on 2026-12-22. (Agreed 2026-12-16.)</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>8. Lessons learnt and the top 3 concerns</h2>
+  <p>In practice, the engineer who picks up a CR usually knows the main part it changes. What they often miss is the parts around it and what went wrong there before. So the panel starts from the parts the person picked and brings up the closest lessons.</p>
+
+  <div class="box scroll">
+    <svg viewBox="0 0 820 330" role="img" aria-label="From picked parts to top 3 concerns">
+      <defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+      <rect class="p" x="10" y="20" width="200" height="60" rx="8"/>
+      <text x="110" y="46" text-anchor="middle" class="bold">Person picks parts</text>
+      <text x="110" y="66" text-anchor="middle" class="small">or a label or name matches</text>
+
+      <rect class="a" x="300" y="20" width="220" height="60" rx="8"/>
+      <text x="410" y="46" text-anchor="middle" class="bold">AI sketches the path</text>
+      <text x="410" y="66" text-anchor="middle" class="small">along existing links only</text>
+
+      <rect class="a" x="600" y="20" width="210" height="60" rx="8"/>
+      <text x="705" y="46" text-anchor="middle" class="bold">Is something new?</text>
+      <text x="705" y="66" text-anchor="middle" class="small">suggestion card, person decides</text>
+
+      <rect class="n" x="300" y="135" width="220" height="60" rx="8"/>
+      <text x="410" y="161" text-anchor="middle" class="bold">Lessons on these parts</text>
+      <text x="410" y="181" text-anchor="middle" class="small">from Confluence</text>
+
+      <rect class="a" x="600" y="135" width="210" height="60" rx="8"/>
+      <text x="705" y="161" text-anchor="middle" class="bold">AI: same situation?</text>
+      <text x="705" y="181" text-anchor="middle" class="small">must quote the CR</text>
+
+      <rect class="r" x="300" y="250" width="510" height="64" rx="8"/>
+      <text x="555" y="276" text-anchor="middle" class="bold">Top 3 concerns in the panel</text>
+      <text x="555" y="298" text-anchor="middle" class="small">the lesson · why it matches · the check that would catch it · link to the page</text>
+
+      <line class="arrow" x1="210" y1="50" x2="298" y2="50" marker-end="url(#ah3)"/>
+      <line class="arrow" x1="520" y1="50" x2="598" y2="50" marker-end="url(#ah3)"/>
+      <line class="arrow" x1="410" y1="80" x2="410" y2="133" marker-end="url(#ah3)"/>
+      <line class="arrow" x1="520" y1="165" x2="598" y2="165" marker-end="url(#ah3)"/>
+      <line class="arrow" x1="705" y1="195" x2="705" y2="248" marker-end="url(#ah3)"/>
+    </svg>
+  </div>
+
+  <p><b>How the 3 are chosen.</b> Each lesson gets points, and the top 3 above a minimum are shown.</p>
+  <div class="box scroll">
+  <table>
+    <thead><tr><th>Points</th><th>Reason</th></tr></thead>
+    <tbody>
+      <tr><td>3</td><td>The lesson is about a part the CR changes directly.</td></tr>
+      <tr><td>2</td><td>The lesson is about a part on the sketched path.</td></tr>
+      <tr><td>1</td><td>The lesson is about a neighbour, one link away.</td></tr>
+      <tr><td>+3 / +2</td><td>The AI says it is the same situation, with high or medium confidence, quoting the CR.</td></tr>
+      <tr><td>+1</td><td>The same kind of change (behaviour, data, interface or UI).</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Without AI, only the part points and the kind count. A lesson on a part the CR changes still shows, so the panel is useful with no model.</p>
+
+  <h2 style="margin-top:12px">Adding a lesson</h2>
+  <div class="box scroll">
+    <svg viewBox="0 0 820 250" role="img" aria-label="Add a lesson: with or without a 5-why">
+      <defs><marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+      <rect class="p" x="10" y="95" width="150" height="60" rx="8"/>
+      <text x="85" y="121" text-anchor="middle" class="bold">Add a lesson</text>
+      <text x="85" y="141" text-anchor="middle" class="small">button in the panel</text>
+
+      <rect class="o" x="220" y="95" width="150" height="60" rx="8"/>
+      <text x="295" y="121" text-anchor="middle" class="bold">Have a</text>
+      <text x="295" y="141" text-anchor="middle" class="bold">5-why?</text>
+
+      <rect class="a" x="430" y="20" width="170" height="60" rx="8"/>
+      <text x="515" y="46" text-anchor="middle" class="bold">Paste it</text>
+      <text x="515" y="66" text-anchor="middle" class="small">AI fills the form</text>
+
+      <rect class="n" x="430" y="170" width="170" height="60" rx="8"/>
+      <text x="515" y="196" text-anchor="middle" class="bold">Guided questions</text>
+      <text x="515" y="216" text-anchor="middle" class="small">7 short steps</text>
+
+      <rect class="p" x="650" y="95" width="160" height="60" rx="8"/>
+      <text x="730" y="121" text-anchor="middle" class="bold">Check and save</text>
+      <text x="730" y="141" text-anchor="middle" class="small">page in Confluence</text>
+
+      <line class="arrow" x1="160" y1="125" x2="218" y2="125" marker-end="url(#ah4)"/>
+      <path class="arrow" d="M370 112 L400 112 L400 50 L428 50" marker-end="url(#ah4)"/>
+      <path class="arrow" d="M370 138 L400 138 L400 200 L428 200" marker-end="url(#ah4)"/>
+      <text x="404" y="88" class="small">yes</text>
+      <text x="404" y="172" class="small">no</text>
+      <path class="arrow" d="M600 50 L625 50 L625 112 L648 112" marker-end="url(#ah4)"/>
+      <path class="arrow" d="M600 200 L625 200 L625 138 L648 138" marker-end="url(#ah4)"/>
+    </svg>
+  </div>
+
+  <p><b>A good lesson has these fields.</b> The guided questions ask for exactly these, so a lesson is complete even without a 5-why.</p>
+  <div class="box scroll">
+  <table>
+    <thead><tr><th>Step</th><th>Question</th><th>Needed</th></tr></thead>
+    <tbody>
+      <tr><td>1 Title</td><td>One line someone would search for.</td><td>Yes</td></tr>
+      <tr><td>2 What went wrong</td><td>What the tester or customer saw.</td><td>Yes</td></tr>
+      <tr><td>3 Found in</td><td>Review, test or field.</td><td>Yes</td></tr>
+      <tr><td>4 Parts</td><td>Which parts of the architecture. The AI suggests, the person ticks.</td><td>At least one</td></tr>
+      <tr><td>5 Why</td><td>Up to five whys. You can stop when the cause is clear.</td><td>At least one</td></tr>
+      <tr><td>6 When again</td><td>In which situation it could happen again, e.g. "a signal is lost while the system is active". The matching depends on it most.</td><td>Yes</td></tr>
+      <tr><td>7 Check</td><td>The check or test that would have found it earlier. It becomes the "what to do" of a concern.</td><td>Yes</td></tr>
+      <tr><td>Extra</td><td>Kind of change, source ticket (filled in), reviewed by.</td><td>No</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><b>The page.</b> A normal readable Confluence page, with the data for Phase Advisor in a code block at the end. The architecture uses the same approach. A person may edit the page. Phase Advisor reads the code block.</p>
+  <p><b>Example lessons.</b> About five for the bike-share demo and five for the brake ECU demo, each marked as an example.</p>
+
+  <h2 style="margin-top:12px">Tests for this section</h2>
+  <ul>
+    <li>Scoring: each row of the points table, with a fake model and with no model.</li>
+    <li>Only 3 are shown, high points first. A lesson below the minimum is not shown.</li>
+    <li>A lesson page with a broken or missing code block is skipped without breaking the panel.</li>
+    <li>The path sketch keeps only blocks linked to the picked blocks, and only known block ids.</li>
+    <li>The lesson form: each needed field missing gives one clear message naming it, and nothing is saved.</li>
+    <li>Save writes one page with both labels and the code block, then a Timeline line on the ticket.</li>
+    <li>Reading a 5-why: a part the AI names that is not in the architecture is dropped. The person sees every field before saving.</li>
+  </ul>
+</section>
+
+</main>
+</body>
+</html>

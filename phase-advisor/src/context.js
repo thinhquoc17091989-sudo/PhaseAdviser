@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 import { inferPhase } from './phase.js';
 import { adfPictures, adfToText } from './adf.js';
 import { createModelReader, ModelReaderError } from './model-reader.js';
-import { mapImpactWithFallback } from './impact-mapper.js';
+import { collapse, crPlainText, mapImpactWithFallback } from './impact-mapper.js';
+import { newPartCard, sketchChange } from './sketch.js';
+import { readLessons, topConcerns } from './lessons.js';
 import { colourBlocks, loadCorePackRules, loadSecurityPackRules, runRules } from './rule-engine.js';
 import { overlayDiagram } from './diagram-overlay.js';
 import { reasonRisks } from './risk-reasoner.js';
@@ -479,6 +481,17 @@ export async function readChangeRequest(issueKey, { client } = {}) {
   };
 }
 
+/** The CR text the AI helpers read: summary, description and readable attachments, as plain text. */
+export function aiTextOf(cr) {
+  const full = cr?.attachmentText ? `${crPlainText(cr.description)}
+
+${cr.attachmentText}` : crPlainText(cr?.description);
+  return collapse(`${cr?.summary ?? ''}
+${full}`);
+}
+/** The hash of that text: a rejected suggestion stays hidden while it is the same. */
+export const textHashOf = (text) => createHash('sha256').update(String(text)).digest('hex').slice(0, 32);
+
 const inputHashOf = (cr, model) => createHash('sha256')
   .update(JSON.stringify([cr.summary, cr.description, cr.labels, cr.components, model.pageId, model.version, cr.statusName ?? '']))
   .digest('hex');
@@ -589,8 +602,13 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
     { model: current.model, labels: cr.labels, components: cr.components, summary: cr.summary, description: fullText, confirmed },
     { llm, cache: reviewState.hashCache },
   );
+  // docs/ai-strategy.html -- the AI helpers read the CR text; their answers are suggestions, cached by that text
+  const aiText = aiTextOf(cr);
+  const textHash = textHashOf(aiText);
+  const storedNewPart = typeof reviewState.getNewPart === 'function' ? await reviewState.getNewPart(cr.issueKey) : null;
   // @doppel:req R39,R53 -- no block: no rule runs, no risk is computed, nothing is stored; the same status goes to the panel, get-cr-risks and analyze_change_request
   if (impact.status === 'insufficient') {
+    const sketch = await sketchChange({ model: current.model, text: aiText, direct: [] }, { llm, cache: reviewState.hashCache });
     return {
       status: 'insufficient',
       issueKey: cr.issueKey,
@@ -608,6 +626,7 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
       description: typeof confirmed?.description === 'string' ? confirmed.description : '',
       notRead: cr.notRead,
       risks: [],
+      newPart: newPartCard({ suggestion: sketch?.newPart ?? null, stored: storedNewPart, textHash, model: current.model }),
     };
   }
 
@@ -630,6 +649,18 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
     { model: current.model, risks: ran.risks, cr: crText, enabled: reasonerEnabled === true, issueKey: cr.issueKey, pageId: current.pageId, version: current.version, stage, rules },
     { llm },
   );
+
+  // docs/ai-strategy.html section 8 -- the AI sketch from the touched blocks, then the lessons learnt on those parts
+  const directIds = impact.direct.map((d) => d.id);
+  const sketch = await sketchChange({ model: current.model, text: aiText, direct: directIds }, { llm, cache: reviewState.hashCache });
+  const knowledgeStore = deps.knowledgeStore ?? createKnowledgeStore();
+  const knowledge = await knowledgeStore.getKnowledge(cr.projectKey).catch(() => null);
+  const lessons = await (deps.readLessons ?? readLessons)(client, { spaces: knowledge?.lessons?.spaces ?? [], cache: reviewState.cache });
+  const path = (sketch?.path ?? []).map((p) => p.id);
+  const concerns = await topConcerns({
+    lessons, model: current.model, direct: directIds, path, indirect: impact.indirect.map((d) => d.id).filter((id) => !path.includes(id)),
+    kinds: confirmed?.changeKinds ?? [], text: aiText,
+  }, { llm, cache: reviewState.hashCache });
 
   // @doppel:req R35 -- the stored analysis carries page id, version, approval, impacted blocks and the recoloured view SVG
   const impactedIds = [...new Set([...impact.direct, ...impact.indirect].map((d) => d.id))];
@@ -663,6 +694,12 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
     ],
     unknownLabels: impact.unknownLabels,
     risks,
+    // suggestions only: they never change the impacted blocks or the risks
+    path: sketch?.path ?? [],
+    newPart: newPartCard({ suggestion: sketch?.newPart ?? null, stored: storedNewPart, textHash, model: current.model }),
+    concerns,
+    lessonCount: lessons.length,
+    textHash,
     skipped: ran.skipped,
     colours: ran.colours,
     packs: [...new Set(rules.map((r) => r.pack).concat(packSettings.custom.filter((p) => p.on === true).map((p) => p.pack)))],
@@ -903,6 +940,11 @@ export async function buildPanel(analysis, deps = {}) {
     changes: flatChanges(events),
     // @doppel:req R43 -- which sources the expert uses, from the project settings
     sources: sourceSummary(knowledge ?? {}, { repoUrl }),
+    // docs/ai-strategy.html section 8 -- the top concerns from lessons learnt, the AI's sketched path and new-part card
+    concerns: Array.isArray(analysis.concerns) ? analysis.concerns : [],
+    lessonCount: Number.isFinite(analysis.lessonCount) ? analysis.lessonCount : null,
+    path: Array.isArray(analysis.path) ? analysis.path : [],
+    newPart: frozen ? null : (analysis.newPart ?? null),
   };
 }
 

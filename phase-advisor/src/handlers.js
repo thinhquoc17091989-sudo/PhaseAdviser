@@ -191,7 +191,7 @@ export const changeFlagResolver = flagResolver.getDefinitions();
 // ---------------------------------------------------------------- issue panel resolver
 
 const panelResolver = new Resolver();
-for (const name of ['getPanel', 'markHandled', 'saveConfirmed', 'getPickView', 'setStage']) {
+for (const name of ['getPanel', 'markHandled', 'saveConfirmed', 'getPickView', 'setStage', 'decideNewPart', 'draftLesson', 'saveLesson']) {
   panelResolver.define(name, (req) => createIssuePanelResolvers()[name](req));
 }
 export const issuePanelResolver = panelResolver.getDefinitions();

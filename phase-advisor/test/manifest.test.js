@@ -29,6 +29,10 @@ const ALLOWED_SCOPES = [
   'read:page:confluence',
   'search:confluence',
   'storage:app',
+  // lessons learnt: a person saves a lesson as a Confluence page (docs/ai-strategy.html section 8)
+  'read:space:confluence',
+  'write:page:confluence',
+  'write:label:confluence',
 ];
 
 test('declares the expected module types', () => {
@@ -123,10 +127,10 @@ test('app.rovo has tag phaseadv and short description and keywords', () => {
   for (const k of rovo.keywords) assert.ok(k.length <= 50, `keyword over 50 characters: ${k}`);
 });
 
-test('scopes are limited to the listed set and include no write scope', () => {
+test('scopes are limited to the listed set; the only writes are Confluence lesson pages, nothing in Jira', () => {
   const scopes = manifest.permissions.scopes;
   assert.equal(new Set(scopes).size, scopes.length, 'duplicate scopes');
   assert.deepEqual([...scopes].sort(), [...ALLOWED_SCOPES].sort());
-  assert.ok(!scopes.some((s) => s.startsWith('write:')), 'write scope present');
+  assert.deepEqual(scopes.filter((s) => s.startsWith('write:')).sort(), ['write:label:confluence', 'write:page:confluence']);
   assert.ok(!scopes.includes('write:jira-work'));
 });

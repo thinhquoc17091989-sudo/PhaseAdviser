@@ -128,6 +128,11 @@ export function answerEvent({ at, by = null, title = '', note = '', stage = null
   return { at, causes: [{ cause: 'answer', by, title: short(title), note: short(note), stage, ...(skipped ? { skipped: true } : {}) }], effects: [] };
 }
 
+/** A person's answer to the AI's new-part suggestion, or a lesson added from the ticket, as an event of its own. */
+export function noteEvent({ at, by = null, cause, ...rest }) {
+  return { at, causes: [{ cause, by, ...rest }], effects: [] };
+}
+
 /** The timeline with one more event (an answer), the oldest dropped past MAX_EVENTS. */
 export function withEvent(stored, event) {
   const t = stored && typeof stored === 'object' ? stored : { facts: null, rows: [], events: [] };
@@ -135,7 +140,9 @@ export function withEvent(stored, event) {
 }
 
 // the cause an effect is put down to when one event has several: the most likely first
-const CAUSE_ORDER = ['architecture', 'label', 'description', 'summary', 'attachment', 'stage', 'status', 'code', 'comment', 'answer', 'first', 'unknown'];
+const CAUSE_ORDER = ['architecture', 'label', 'description', 'summary', 'attachment', 'stage', 'status', 'code', 'comment', 'answer', 'newpart', 'lesson', 'first', 'unknown'];
+const NEW_PART_WORDS = { yes: 'New part confirmed', no: 'New part suggestion rejected', clear: 'New part cleared' };
+const SILENT = new Set(['newpart', 'lesson']);
 export const mainCause = (causes) => [...list(causes)].sort((a, b) => CAUSE_ORDER.indexOf(a.cause) - CAUSE_ORDER.indexOf(b.cause))[0]?.cause ?? 'unknown';
 
 /** The log flat, newest first: one entry per question that came, went or changed, and one per change that touched none. */
@@ -176,6 +183,8 @@ export function causeLines(causes, { nameOf = (l) => l } = {}) {
     else if (c.cause === 'code') {
       lines.push(c.commits ? `${plural(c.commits, 'new commit')}` : `${plural(c.pullRequests, 'pull request')}${c.to ? `, ${String(c.to).toLowerCase()}` : ''}`);
     } else if (c.cause === 'answer') lines.push(`${c.skipped ? 'Skipped' : 'Answered'}: ${c.title}`);
+    else if (c.cause === 'newpart') lines.push(`${NEW_PART_WORDS[c.choice] ?? 'New part'}: ${c.name}`);
+    else if (c.cause === 'lesson') lines.push(`Lesson added: ${c.title}`);
     else lines.push('Changed');
   }
   return lines;
@@ -188,6 +197,7 @@ export function effectLines(event, { max = 4 } = {}) {
     const c = event.causes.find((x) => x.cause === 'answer');
     return c.note ? [`“${c.note}”`] : [];
   }
+  if (event?.causes?.some((c) => SILENT.has(c.cause))) return [];
   if (event?.count != null) return [`${plural(event.count, 'open question')}`];
   if (!fx.length) {
     const moved = event?.causes?.find((c) => c.cause === 'stage');

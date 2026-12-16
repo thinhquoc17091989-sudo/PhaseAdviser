@@ -19,6 +19,8 @@ export const timelineKey = (issue) => `timeline:${issue}`;
 export const seenKey = (issue, account) => `seen:${issue}:${account}`;
 // @doppel:req R43 -- the stage a person moved the ticket to, with the button in the panel: { stage, by, at, reason }
 export const stageKey = (issue) => `stage:${issue}`;
+// the person's answer to the AI's "this may need a new part": { state: confirmed|rejected, name, textHash, by, at }
+export const newPartKey = (issue) => `newpart:${issue}`;
 const metaKey = (key) => `${key}:meta`;
 const chunkKey = (key, n) => `${key}:chunk:${n}`;
 
@@ -129,6 +131,9 @@ export function createReviewState({ kvs } = {}) {
     setStage: (issue, choice) => put(stageKey(issue), choice),
     getStage: (issue) => get(stageKey(issue)),
     getConfirmed: (issue) => get(confirmedKey(issue)),
+    // the answer to the AI's new-part suggestion; null after Clear
+    setNewPart: (issue, choice) => (choice ? put(newPartKey(issue), choice) : remove(newPartKey(issue))),
+    getNewPart: (issue) => get(newPartKey(issue)),
 
     // @doppel:req R44 -- handled mark per Change_Request, risk and stage: who, when, note, evidence, and the question
     // as it was asked (the wording of a later version may differ)

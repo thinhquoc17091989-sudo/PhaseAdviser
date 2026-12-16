@@ -608,6 +608,236 @@ export function CodeLine({ panel }) {
 export const CHANGE_KINDS = ['behaviour', 'data', 'interface', 'UI'];
 const MAX_DESCRIPTION = 2000;
 
+// ------------------------------------------------------------ lessons learnt, the AI sketch, the new-part card
+// docs/ai-strategy.html sections 5 and 8. All AI output here is a suggestion; nothing counts until a person says so.
+
+const HOW_SHORT = { direct: 'changed', path: 'on the path', neighbour: 'neighbour' };
+
+// @doppel:req R43 -- the blocks the AI thinks the behaviour passes through, after the ones the change touches
+export function PathLine({ path = [] }) {
+  if (!list(path).length) return null;
+  return (
+    <Text size="small" color="color.text.subtle">
+      {`Likely path (AI sketch): ${list(path).map((p) => p.name ?? p.id).join(' → ')}`}
+    </Text>
+  );
+}
+
+/** "This may need a new part" (suggested), or the person's confirmed answer, with Yes / No / Clear. */
+export function NewPartCard({ card, busy = false, onDecide = null }) {
+  if (!card) return null;
+  if (card.state === 'confirmed') {
+    return (
+      <SectionMessage appearance="discovery" title={`New part: ${card.name}`}>
+        <Stack space="space.050">
+          <Text>Confirmed: the architecture needs this part. Add it in the architecture tool and publish it for review.</Text>
+          {card.inArchitecture ? <Text>{`Now in the architecture: a part named "${card.name}" is published. Clear this when it is done.`}</Text> : null}
+          {card.changed ? <Text>The change request changed since this was confirmed. Check it still holds.</Text> : null}
+          {onDecide ? <Inline><Button appearance="subtle" spacing="compact" isDisabled={busy} onClick={() => onDecide('clear', card.name)}>Clear</Button></Inline> : null}
+        </Stack>
+      </SectionMessage>
+    );
+  }
+  return (
+    <SectionMessage appearance="information" title={`This may need a new part: ${card.name}`}>
+      <Stack space="space.050">
+        <Text>{`AI suggestion. The change request asks: “${card.quote}”, and no part of the architecture does that yet.`}</Text>
+        {list(card.connectsTo).length ? <Text>{`It would connect to: ${list(card.connectsTo).map((c) => c.name ?? c.id).join(', ')}.`}</Text> : null}
+        {onDecide ? (
+          <Inline space="space.100">
+            <Button appearance="primary" spacing="compact" isDisabled={busy} onClick={() => onDecide('yes', card.name)}>Yes, it is new</Button>
+            <Button appearance="subtle" spacing="compact" isDisabled={busy} onClick={() => onDecide('no', card.name)}>No</Button>
+          </Inline>
+        ) : null}
+      </Stack>
+    </SectionMessage>
+  );
+}
+
+function ConcernCard({ concern, n }) {
+  return (
+    <Box xcss={cardStyle} padding="space.150">
+      <Stack space="space.075">
+        <Inline space="space.100" alignBlock="center">
+          <Lozenge appearance="moved">{`#${n}`}</Lozenge>
+          <Strong>{concern.title}</Strong>
+          {concern.example ? <Lozenge>example</Lozenge> : null}
+        </Inline>
+        {list(concern.reasons).map((r, i) => <Text key={i} size="small" color="color.text.subtle">{r}</Text>)}
+        {concern.when ? <Fact label="Watch for"><Text>{concern.when}</Text></Fact> : null}
+        {concern.cause ? <Fact label="Cause then"><Text>{concern.cause}</Text></Fact> : null}
+        {concern.check ? <Fact label="Check"><Text>{concern.check}</Text></Fact> : null}
+        {concern.link ? <Link href={concern.link} openNewTab>Open the lesson</Link> : null}
+      </Stack>
+    </Box>
+  );
+}
+
+// @doppel:req R43 -- the top 3 concerns from lessons learnt, with why each matches and the check that would catch it
+export function ConcernsBlock({ concerns = [], lessonCount = null, path = [], onAddLesson = null }) {
+  const cs = list(concerns);
+  return (
+    <Stack space="space.100">
+      <Inline space="space.100" alignBlock="center" spread="space-between">
+        <Heading size="small">{cs.length ? `Top ${cs.length === 1 ? 'concern' : `${cs.length} concerns`} from lessons learnt` : 'Lessons learnt'}</Heading>
+        {onAddLesson ? <Button appearance="default" spacing="compact" onClick={onAddLesson}>Add a lesson</Button> : null}
+      </Inline>
+      <PathLine path={path} />
+      {cs.length
+        ? cs.map((c, i) => <ConcernCard key={c.id ?? i} concern={c} n={i + 1} />)
+        : <Text size="small" color="color.text.subtle">{lessonCount === 0 ? 'No lessons learnt yet for this project. Add the first one from a 5-why or a fixed bug.' : 'No lesson learnt is about the parts this change touches.'}</Text>}
+    </Stack>
+  );
+}
+
+// the steps of the lesson window, in order; the first seven are the questions of docs/ai-strategy.html section 8
+export const LESSON_STEPS = ['title', 'happened', 'foundIn', 'parts', 'whys', 'when', 'check', 'review'];
+const FOUND_OPTIONS = [{ label: 'A review', value: 'review' }, { label: 'A test', value: 'test' }, { label: 'The field (customer)', value: 'field' }];
+const STEP_TEXT = {
+  title: ['Title', 'One line someone would search for later.'],
+  happened: ['What went wrong', 'What the tester or the customer saw.'],
+  foundIn: ['Where was it found', 'The earlier, the cheaper. Say where it was seen.'],
+  parts: ['Which parts', 'The parts of the architecture where it happened.'],
+  whys: ['Why did it happen', 'Ask why, up to five times. Stop when the cause is clear.'],
+  when: ['When could it happen again', 'The situation, e.g. "a signal is lost while the system is active". Concerns are matched on this.'],
+  check: ['What would have found it', 'The check or test that would have caught it earlier.'],
+  review: ['Check and save', 'The lesson is saved as a Confluence page, labelled lessons-learnt.'],
+};
+
+/** An empty lesson form; the parts the change touches are ticked. */
+export function emptyLesson(issueKey = null, blocks = []) {
+  return { title: '', happened: '', foundIn: '', blocks: [...list(blocks)], whys: ['', '', '', '', ''], when: '', check: '', kinds: [], reviewedBy: '', source: issueKey };
+}
+
+/** What is missing on a step before Next, or null. */
+export function lessonStepError(step, f = {}) {
+  const has = (s) => typeof s === 'string' && s.trim() !== '';
+  if (step === 'title' && !has(f.title)) return 'Give the lesson a title.';
+  if (step === 'happened' && !has(f.happened)) return 'Say what went wrong.';
+  if (step === 'foundIn' && !['review', 'test', 'field'].includes(f.foundIn)) return 'Pick where it was found.';
+  if (step === 'parts' && !list(f.blocks).length) return 'Tick at least one part.';
+  if (step === 'whys' && !list(f.whys).some(has)) return 'Give at least one why.';
+  if (step === 'when' && !has(f.when)) return 'Say when it could happen again.';
+  if (step === 'check' && !has(f.check)) return 'Name the check that would have found it.';
+  return null;
+}
+
+/** The form as the resolver takes it. */
+export function lessonPayload(f = {}) {
+  return { ...f, whys: list(f.whys).map((w) => String(w ?? '').trim()).filter(Boolean) };
+}
+
+function LessonStep({ step, fields: f, blocks, onField }) {
+  const names = new Map(list(blocks).map((b) => [b.id, b.name ?? b.id]));
+  if (step === 'title') return <TextArea label="Title" value={f.title} onChange={(e) => onField('title', e?.target?.value ?? '')} />;
+  if (step === 'happened') return <TextArea label="What went wrong" value={f.happened} onChange={(e) => onField('happened', e?.target?.value ?? '')} />;
+  if (step === 'foundIn') {
+    return <Select inputId="lesson-found-in" options={FOUND_OPTIONS} value={FOUND_OPTIONS.find((o) => o.value === f.foundIn) ?? null} onChange={(o) => onField('foundIn', o?.value ?? '')} />;
+  }
+  if (step === 'parts') {
+    return (
+      <Stack space="space.050">
+        {list(blocks).map((b) => (
+          <Checkbox key={b.id} label={b.name ?? b.id} isChecked={list(f.blocks).includes(b.id)}
+            onChange={() => onField('blocks', list(f.blocks).includes(b.id) ? list(f.blocks).filter((x) => x !== b.id) : [...list(f.blocks), b.id])} />
+        ))}
+        <Text size="small" color="color.text.subtle">Kind of change (optional)</Text>
+        <Inline space="space.200">
+          {CHANGE_KINDS.map((k) => <Checkbox key={k} label={k} isChecked={list(f.kinds).includes(k)} onChange={() => onField('kinds', list(f.kinds).includes(k) ? list(f.kinds).filter((x) => x !== k) : [...list(f.kinds), k])} />)}
+        </Inline>
+      </Stack>
+    );
+  }
+  if (step === 'whys') {
+    return (
+      <Stack space="space.050">
+        {list(f.whys).map((w, i) => (
+          <TextArea key={i} label={`Why ${i + 1}`} value={w} onChange={(e) => onField('whys', list(f.whys).map((x, j) => (j === i ? (e?.target?.value ?? '') : x)))} />
+        ))}
+      </Stack>
+    );
+  }
+  if (step === 'when') return <TextArea label="When could it happen again" value={f.when} onChange={(e) => onField('when', e?.target?.value ?? '')} />;
+  if (step === 'check') {
+    return (
+      <Stack space="space.050">
+        <TextArea label="The check or test" value={f.check} onChange={(e) => onField('check', e?.target?.value ?? '')} />
+        <TextArea label="Reviewed by (optional)" value={f.reviewedBy} onChange={(e) => onField('reviewedBy', e?.target?.value ?? '')} />
+      </Stack>
+    );
+  }
+  // review: every field once more, as it will be saved
+  const whys = list(f.whys).filter((w) => String(w).trim());
+  return (
+    <Stack space="space.075">
+      <Fact label="Title"><Text>{f.title}</Text></Fact>
+      <Fact label="Went wrong"><Text>{f.happened}</Text></Fact>
+      <Fact label="Found in"><Text>{FOUND_OPTIONS.find((o) => o.value === f.foundIn)?.label ?? ''}</Text></Fact>
+      <Fact label="Parts"><Text>{list(f.blocks).map((id) => names.get(id) ?? id).join(', ')}</Text></Fact>
+      <Fact label="Why"><Stack space="space.025">{whys.map((w, i) => <Text key={i}>{`${i + 1}. ${w}`}</Text>)}</Stack></Fact>
+      <Fact label="Again when"><Text>{f.when}</Text></Fact>
+      <Fact label="Check"><Text>{f.check}</Text></Fact>
+      {f.source ? <Fact label="Source"><Text>{f.source}</Text></Fact> : null}
+    </Stack>
+  );
+}
+
+// @doppel:req R43 -- Add a lesson: a 5-why read by the AI, or seven short questions; the person checks it all, then saves
+export function LessonModal({ wizard, blocks = [], busy = false, onField = () => {}, onFiveWhy = () => {}, onDraft = () => {}, onStep = () => {}, onSave = () => {}, onClose = () => {} }) {
+  if (!wizard) return null;
+  const step = wizard.step;
+  const at = LESSON_STEPS.indexOf(step);
+  const title = step === 'start' ? 'Add a lesson learnt' : step === 'saved' ? 'Lesson saved' : STEP_TEXT[step][0];
+  return (
+    <ModalTransition>
+      <Modal onClose={onClose} width="medium">
+        <ModalHeader><ModalTitle>{title}</ModalTitle></ModalHeader>
+        <ModalBody>
+          <Stack space="space.150">
+            {step === 'start' ? (
+              <Stack space="space.100">
+                <Text>Did your project review a 5-why for this? Paste it and the AI fills the form for you to check. No 5-why? Answer seven short questions instead.</Text>
+                <TextArea label="5-why (optional)" value={wizard.fiveWhy ?? ''} onChange={(e) => onFiveWhy(e?.target?.value ?? '')} />
+              </Stack>
+            ) : step === 'saved' ? (
+              <Stack space="space.100">
+                <Text>{`Saved as "${wizard.page?.title ?? 'the lesson'}". It now counts for every change request on these parts.`}</Text>
+                {wizard.page?.link ? <Link href={wizard.page.link} openNewTab>Open the page</Link> : null}
+              </Stack>
+            ) : (
+              <Stack space="space.100">
+                {at < LESSON_STEPS.length - 1 ? <Text size="small" color="color.text.subtlest">{`Step ${at + 1} of ${LESSON_STEPS.length - 1}`}</Text> : null}
+                <Text>{STEP_TEXT[step][1]}</Text>
+                {wizard.drafted && step !== 'review' ? <Text size="small" color="color.text.subtle">Filled in by the AI from the 5-why. Check it.</Text> : null}
+                <LessonStep step={step} fields={wizard.fields} blocks={blocks} onField={onField} />
+              </Stack>
+            )}
+            {wizard.error ? <SectionMessage appearance="error"><Text>{wizard.error}</Text></SectionMessage> : null}
+          </Stack>
+        </ModalBody>
+        <ModalFooter>
+          {step === 'start' ? (
+            <Inline space="space.100">
+              <Button appearance="subtle" onClick={onClose}>Cancel</Button>
+              <Button appearance="default" isDisabled={busy} onClick={() => onStep('title')}>Answer the questions</Button>
+              <Button appearance="primary" isDisabled={busy || !String(wizard.fiveWhy ?? '').trim()} onClick={onDraft}>Read the 5-why</Button>
+            </Inline>
+          ) : step === 'saved' ? (
+            <Button appearance="primary" onClick={onClose}>Close</Button>
+          ) : (
+            <Inline space="space.100">
+              <Button appearance="subtle" isDisabled={busy} onClick={() => onStep(at > 0 ? LESSON_STEPS[at - 1] : 'start')}>Back</Button>
+              {step === 'review'
+                ? <Button appearance="primary" isDisabled={busy} onClick={onSave}>Save to Confluence</Button>
+                : <Button appearance="primary" isDisabled={busy} onClick={() => onStep(LESSON_STEPS[at + 1])}>Next</Button>}
+            </Inline>
+          )}
+        </ModalFooter>
+      </Modal>
+    </ModalTransition>
+  );
+}
+
 // @doppel:req R44,R53 -- attachments that were not read, with the reason; pictures apart, with what to do about them
 export function NotReadList({ notRead }) {
   const items = list(notRead);
@@ -711,11 +941,12 @@ export function PartPicker({ panel, picked = [], viewId = null, image = null, lo
 }
 
 // @doppel:req R43,R44,R53 -- "Not enough to judge impact": depth, what is missing, the part picker, the kinds of change and a short description
-export function InsufficientForm({ panel, form, busy = false, error = null, pick = {}, onTogglePart = () => {}, onSetParts = () => {}, onPickView = () => {}, onToggleKind = () => {}, onDescription = () => {}, onSave = () => {} }) {
+export function InsufficientForm({ panel, form, busy = false, error = null, pick = {}, onTogglePart = () => {}, onSetParts = () => {}, onPickView = () => {}, onToggleKind = () => {}, onDescription = () => {}, onSave = () => {}, onDecideNewPart = null }) {
   const selectedBlocks = list(form?.blocks);
   const selectedKinds = list(form?.changeKinds);
   return (
     <Stack space="space.150">
+      <NewPartCard card={panel?.newPart ?? null} busy={busy} onDecide={onDecideNewPart} />
       <SectionMessage appearance="warning" title={panel?.message ?? 'Not enough to judge impact'}>
         <Text>{`Depth: ${panel?.depth ?? 'Generic'}`}</Text>
         {list(panel?.missing).map((m, i) => <Text key={i}>{`Missing: ${m}`}</Text>)}
@@ -1055,6 +1286,7 @@ export function PanelView({
   showLow = false, onShowLow = () => {}, onSkip = null, onStage = null,
   onExpand = () => {}, onView = () => {}, onAsk = null, askError = null, onSources = null,
   pick = {}, onTogglePart, onSetParts, onPickView, onToggleKind, onDescription, onSave,
+  onDecideNewPart = null, onAddLesson = null, lessonWizard = null, lessonProps = {},
 }) {
   if (panel?.status === 'insufficient') {
     return (
@@ -1063,6 +1295,7 @@ export function PanelView({
         busy={busy} error={formError} pick={pick}
         onTogglePart={onTogglePart} onSetParts={onSetParts} onPickView={onPickView}
         onToggleKind={onToggleKind} onDescription={onDescription} onSave={onSave}
+        onDecideNewPart={onDecideNewPart}
       />
     );
   }
@@ -1105,6 +1338,8 @@ export function PanelView({
       {ok && list(panel.impacted).length === 0 ? (
         <SectionMessage appearance="information"><Text>No block was matched. Add block:&lt;block id&gt; labels to the change request.</Text></SectionMessage>
       ) : null}
+      {ok ? <NewPartCard card={panel.newPart ?? null} busy={busy} onDecide={panel?.history?.frozen ? null : onDecideNewPart} /> : null}
+      {ok ? <ConcernsBlock concerns={panel.concerns} lessonCount={panel.lessonCount ?? null} path={panel.path} onAddLesson={panel?.history?.frozen ? null : onAddLesson} /> : null}
       <FilterLine filter={filter} selectedId={selectedId} selectedTitle={rows.find((r) => r.id === selectedId)?.title ?? null} blockName={blockName} openCount={openRows.length} inside={inside} onShowAll={onShowAll} onView={onView} />
       {markError && !open ? <SectionMessage appearance="error"><Text>{markError}</Text></SectionMessage> : null}
       {ok && rows.length > 0 ? (
@@ -1130,6 +1365,13 @@ export function PanelView({
       ) : null}
       {open && !(ok && expanded && view?.image) ? (
         <RowModal row={open} note={note} onNote={onNote} checked={checked} onCheck={onCheck} onMark={onMark} onClose={onClose} busy={busy} error={markError} onAsk={onAsk} startTab={detailTab} />
+      ) : null}
+      {ok && lessonWizard ? (
+        <LessonModal
+          wizard={lessonWizard} busy={busy}
+          blocks={Object.entries(panel?.blockNames ?? {}).map(([id, name]) => ({ id, name })).sort((a, b) => String(a.name).localeCompare(String(b.name)))}
+          {...lessonProps}
+        />
       ) : null}
     </Stack>
   );
@@ -1335,6 +1577,63 @@ export const IssuePanel = () => {
     }
   };
 
+  // docs/ai-strategy.html section 5 -- the person's answer to the AI's new-part suggestion
+  const decideNewPart = async (choice, name) => {
+    setBusy(true);
+    setMarkError(null);
+    try {
+      const r = await invoke('decideNewPart', { choice, name });
+      if (!r?.ok) { setMarkError(r?.error ?? 'The answer could not be saved.'); return; }
+      await load();
+    } catch (e) {
+      setMarkError(e?.message ?? 'The answer could not be saved.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // docs/ai-strategy.html section 8 -- Add a lesson: the window's state, one step at a time
+  const [lesson, setLesson] = useState(null);
+  const openLesson = () => setLesson({ step: 'start', fiveWhy: '', fields: emptyLesson(state.panel?.issueKey ?? null, state.panel?.directBlocks), error: null, drafted: false, page: null });
+  const lessonField = (k, v) => setLesson((w) => (w ? { ...w, fields: { ...w.fields, [k]: v }, error: null } : w));
+  const lessonStep = (to) => setLesson((w) => {
+    if (!w) return w;
+    const from = LESSON_STEPS.indexOf(w.step);
+    // forward only when the step is answered; back always
+    const problem = LESSON_STEPS.indexOf(to) > from ? lessonStepError(w.step, w.fields) : null;
+    return problem ? { ...w, error: problem } : { ...w, step: to, error: null };
+  });
+  const draftFromFiveWhy = async () => {
+    setBusy(true);
+    try {
+      const r = await invoke('draftLesson', { text: lesson?.fiveWhy ?? '' });
+      if (!r?.ok) { setLesson((w) => ({ ...w, error: r?.error ?? 'The 5-why could not be read.' })); return; }
+      const d = r.draft ?? {};
+      setLesson((w) => ({
+        ...w, step: 'title', drafted: true, error: null,
+        fields: { ...w.fields, ...d, blocks: list(d.blocks).length ? d.blocks : w.fields.blocks, whys: [...list(d.whys), '', '', '', '', ''].slice(0, 5) },
+      }));
+    } catch (e) {
+      setLesson((w) => ({ ...w, error: e?.message ?? 'The 5-why could not be read.' }));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const saveLesson = async () => {
+    setBusy(true);
+    try {
+      const r = await invoke('saveLesson', { lesson: lessonPayload(lesson?.fields) });
+      if (!r?.ok) { setLesson((w) => ({ ...w, error: r?.error ?? 'The lesson could not be saved.' })); return; }
+      setLesson((w) => ({ ...w, step: 'saved', page: r.page, error: null }));
+    } catch (e) {
+      setLesson((w) => ({ ...w, error: e?.message ?? 'The lesson could not be saved.' }));
+    } finally {
+      setBusy(false);
+    }
+  };
+  // a saved lesson counts at once: the panel is read again when the window closes
+  const closeLesson = () => { const saved = lesson?.step === 'saved'; setLesson(null); if (saved) load(); };
+
   const toggle = (key) => (v) => setForm((f) => {
     const cur = list(f?.[key]);
     return { ...f, [key]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] };
@@ -1408,6 +1707,10 @@ export const IssuePanel = () => {
       onToggleKind={toggle('changeKinds')}
       onDescription={(d) => setForm((f) => ({ ...f, description: d }))}
       onSave={save}
+      onDecideNewPart={decideNewPart}
+      onAddLesson={openLesson}
+      lessonWizard={lesson}
+      lessonProps={{ onField: lessonField, onFiveWhy: (t) => setLesson((w) => ({ ...w, fiveWhy: t.slice(0, 8000) })), onDraft: draftFromFiveWhy, onStep: lessonStep, onSave: saveLesson, onClose: closeLesson }}
     />
   );
 };

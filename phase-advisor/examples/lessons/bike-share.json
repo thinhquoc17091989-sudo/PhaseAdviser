@@ -1,0 +1,75 @@
+{
+  "project": "BIKE",
+  "note": "Example lessons learnt for the bike-share demo. Invented for the demo; each page says it is an example. Parts use the block ids and names of the bike-share architecture.",
+  "lessons": [
+    {
+      "title": "Same bike booked by two riders",
+      "happened": "Two riders got a confirmation for the same bike at the same dock. One of them found no bike.",
+      "foundIn": "field",
+      "blocks": [{ "id": "reservations", "name": "Reservations" }, { "id": "ride-service", "name": "Ride service" }],
+      "whys": [
+        "Both requests read the bike as free before either one stored the booking.",
+        "The check and the write were two separate steps.",
+        "Nobody had tested two requests for the same bike at once."
+      ],
+      "when": "Two people ask for the same bike, dock or slot at nearly the same time.",
+      "check": "Send two reservations for the same bike in parallel and expect exactly one to be refused.",
+      "kinds": ["behaviour", "data"]
+    },
+    {
+      "title": "Ride charged twice after a payment timeout",
+      "happened": "A rider was charged twice for one ride after the payment provider was slow for a few minutes.",
+      "foundIn": "field",
+      "blocks": [{ "id": "billing", "name": "Billing" }, { "id": "payment-gateway", "name": "Payment gateway" }],
+      "whys": [
+        "Billing retried the charge when the provider did not answer in time.",
+        "The first charge had gone through; only the answer was late.",
+        "The retry did not send the same charge id, so the provider saw a new charge."
+      ],
+      "when": "A step that moves money or changes state is retried after a timeout.",
+      "check": "End a ride while the payment provider times out; the charge is retried with the same id and booked once.",
+      "kinds": ["interface"]
+    },
+    {
+      "title": "Bike unlocked without a stored ride",
+      "happened": "A bike was unlocked, but no ride was recorded, so the ride was never charged.",
+      "foundIn": "test",
+      "blocks": [{ "id": "dock-terminals", "name": "Dock terminals" }, { "id": "ride-service", "name": "Ride service" }],
+      "whys": [
+        "The terminal unlocked as soon as it got the request.",
+        "The ride was stored after the unlock, and that write failed.",
+        "The order of the two steps was never reviewed."
+      ],
+      "when": "A device acts on a command before the system has stored what the command is for.",
+      "check": "Make the ride write fail after an unlock request; the bike must stay locked.",
+      "kinds": ["behaviour", "interface"]
+    },
+    {
+      "title": "Reservation expired while the rider stood at the dock",
+      "happened": "A rider at the dock lost the bike because the reservation ran out during the unlock.",
+      "foundIn": "review",
+      "blocks": [{ "id": "reservations", "name": "Reservations" }, { "id": "dock-network", "name": "Dock network" }],
+      "whys": [
+        "The time limit ended between the scan and the unlock.",
+        "Expiry did not look at a ride that was already starting."
+      ],
+      "when": "A time limit ends while the user is in the middle of the step it guards.",
+      "check": "Start a ride in the last second of a reservation; the ride starts and the reservation is used, not lost.",
+      "kinds": ["behaviour"]
+    },
+    {
+      "title": "Dock count wrong after a terminal reboot",
+      "happened": "The status page showed 0 bikes at a full dock for a few minutes, and the van was sent there.",
+      "foundIn": "field",
+      "blocks": [{ "id": "dock-network", "name": "Dock network" }, { "id": "status-page", "name": "Status page" }],
+      "whys": [
+        "After a reboot the terminal sent an empty list before it had read its slots.",
+        "The network took the empty list as the truth.",
+        "A value that was not read yet looked the same as a real 0."
+      ],
+      "when": "A part reports a value it has not read yet, after a start-up or a reconnect.",
+      "check": "Reboot a terminal during a status poll; the page shows the count as unknown, not 0.",
+      "kinds": ["data"]
+    }
+  ]
+}

@@ -12,7 +12,10 @@ A reviewer opens a change request (CR) in Jira. The Phase Advisor issue panel th
 
 - **Impacted blocks.** The CR is mapped to blocks of the project's architecture from `block:<id>` labels, the issue components, and block names in the summary and description. Blocks one edge away count as indirectly touched.
 - **Risks per rule pack.** Each risk names its pack, rule, tags and severity, and cites the facts it rests on. A fact links to the architecture page or to the CR field it came from. The modal of a risk also lists checks, files and tests where the model has them.
-- **Handled marks.** A reviewer can mark a risk handled with a note. The mark is stored in Forge storage. The app writes nothing to Jira or Confluence.
+- **Handled marks.** A reviewer can mark a risk handled with a note. The mark is stored in Forge storage.
+- **Top 3 concerns from lessons learnt.** The panel lists the team's lessons that apply to the parts the CR touches, each with why it matches, the situation to watch for, and the check that would catch it. A lesson on a part the CR changes always counts. The AI adds points only when it can quote the CR words that show the same situation.
+- **AI sketch and new part.** From the parts the CR touches, the AI sketches the other parts the behaviour likely passes through, along existing links only. When the CR asks for something no part does yet, the panel suggests a new part and quotes the CR. A person answers Yes or No; only that answer counts, and it goes into the Timeline.
+- **Add a lesson.** A step-by-step window in the panel turns a reviewed 5-why into a lesson, with the AI filling the form for the person to check. Without a 5-why, it asks seven short questions. The lesson is saved as a Confluence page labelled `lessons-learnt`, as the person who saves it.
 - **Freshness and diagram.** The panel shows how current the architecture page is and the view image when the model carries one. It reports what could not be done: no architecture published, an unreadable model, `block:` labels that match no block, and rules skipped for missing model fields.
 - **A flag** with the open-risk count after a transition into review.
 
@@ -43,7 +46,7 @@ Any tool, or a person by hand, can produce it. The demo data comes from a bike-s
 - The **Phase Advisor Rovo agent** uses the `phase-advice` skill. For a CR it calls `get-cr-risks`, names the touched blocks and explains each risk with its pack, rule, tags, citations and checks.
 - The skill has six read-only actions: `get-issue-context`, `find-similar-issues`, `search-knowledge`, `get-process-profile`, `get-panel-report`, `get-cr-risks`.
 - The `rovo:mcp` module exposes the same read-only actions plus `analyze_change_request`, so an external AI client gets the same result as the panel.
-- Actions run as the invoking user. The app requests `read:jira-work`, `read:page:confluence`, `search:confluence` and `storage:app`.
+- Actions run as the invoking user. The app requests `read:jira-work`, `read:page:confluence`, `search:confluence` and `storage:app`, plus `read:space:confluence`, `write:page:confluence` and `write:label:confluence` for saving lesson pages.
 
 ## How it fits the five judging criteria
 
@@ -77,10 +80,12 @@ The submission targets the Rovo, `rovo:mcp` and Teamwork Graph bonus prizes, and
 ## What it does not do
 
 - It gives advice. It does not enforce a process or certify compliance, in any comment, panel text or the app listing.
-- It writes nothing to Jira or Confluence.
+- It writes nothing to Jira. It writes to Confluence only when a person saves a lesson from the panel.
+- AI answers are suggestions. They never change the impacted blocks or the rule risks, and a reply that names an unknown part or a quote that is not in the CR is dropped. Without the AI, the panel works the same, with the concerns scored by parts only.
 - Some hand-written acceptance targets for the BIKE demo data are not met yet. They run as `todo` in `phase-advisor/test/bike-acceptance.test.js`. Examples: a CR that already names a requirement is not listed again under "requirements the block carries"; when the block names of one CR are split over summary and description, the interface rules do not fire; the security rules check the whole model, not only the blocks the CR touches; and the red marking in the diagram overlay can colour more blocks than the hand-written target. What the demo shows is therefore the output of the rules as they are.
 - The block boxes for a clickable diagram are in the exchange format, but the app shows the view as an image. It has no clickable renderer yet.
-- The unattended specialist panel, phase inference and the scheduled scan are parked in the code and not wired into the manifest. This text claims nothing about them. **Before submitting**, decide whether the text on Forge LLMs (Requirement 7.6) is needed. If it is left out, the description does not make that claim either.
+- The unattended specialist panel, phase inference and the scheduled scan are parked in the code and not wired into the manifest. This text claims nothing about them.
+- Forge LLMs are used for three things only: the AI sketch with the new-part suggestion, matching lessons to the CR, and reading a pasted 5-why. Each answer is cached by the CR text and is a suggestion (see `docs/ai-strategy.html`).
 
 ## What's next
 

@@ -1,0 +1,75 @@
+{
+  "project": "ECU",
+  "note": "Example lessons learnt for the brake ECU demo. Invented for the demo; each page says it is an example. Parts are named after the modules of the code (src/app, src/output, src/nvm, src/os); a lesson matches a part of the published architecture with the same id or the same name.",
+  "lessons": [
+    {
+      "title": "Broken pedal sensor wire not detected",
+      "happened": "On the test bench one pedal sensor wire was cut while braking. The ECU kept the last value and kept braking.",
+      "foundIn": "test",
+      "blocks": [{ "id": "app", "name": "Application" }],
+      "whys": [
+        "The application kept using the last value it had read.",
+        "An open wire read as a value inside the normal range.",
+        "There was no range check on the raw signal, only the comparison of the two channels.",
+        "The requirement named the mismatch of the channels, not the loss of one."
+      ],
+      "when": "A sensor signal is lost or stuck while the function that uses it is active.",
+      "check": "Inject an open wire and a short on each pedal channel while braking; the fault is set within the debounce time.",
+      "kinds": ["behaviour"]
+    },
+    {
+      "title": "Pedal mismatch limit changed without a test at the limit",
+      "happened": "After the mismatch limit was widened, a real mismatch of 12 % was no longer reported.",
+      "foundIn": "review",
+      "blocks": [{ "id": "app", "name": "Application" }],
+      "whys": [
+        "The limit was changed in one place, the test still used the old value.",
+        "The tests checked a clear mismatch, never values just below and above the limit."
+      ],
+      "when": "A plausibility limit, a threshold or a debounce time is changed.",
+      "check": "Test just below and just above each limit and each debounce time after every change.",
+      "kinds": ["behaviour", "data"]
+    },
+    {
+      "title": "Calibration lost after a power cut during a write",
+      "happened": "After a power cut in the workshop the ECU started with the default pedal map.",
+      "foundIn": "field",
+      "blocks": [{ "id": "nvm", "name": "NVM" }],
+      "whys": [
+        "Power dropped while the calibration was being written.",
+        "Both copies were written in the same cycle, so both were damaged.",
+        "The two-copy rule was not followed when a new record type was added."
+      ],
+      "when": "Power can drop while data is being written to non-volatile memory.",
+      "check": "Cut power at each step of a write; at the next start the older intact copy is used.",
+      "kinds": ["data"]
+    },
+    {
+      "title": "Brake light flickered near the threshold",
+      "happened": "Drivers behind saw the brake light flicker when the pedal was held very lightly.",
+      "foundIn": "field",
+      "blocks": [{ "id": "output", "name": "Output stage" }],
+      "whys": [
+        "The light switched on and off at the same pedal value.",
+        "Pedal noise moved the value around that point every few milliseconds."
+      ],
+      "when": "An output switches on a value that can hover near its threshold.",
+      "check": "Sweep the input slowly through the threshold with noise added; the output switches once each way.",
+      "kinds": ["behaviour"]
+    },
+    {
+      "title": "10 ms task overran after a new feature",
+      "happened": "After a new check was added, the 10 ms task sometimes took 1.4 ms and delayed the output task.",
+      "foundIn": "test",
+      "blocks": [{ "id": "sched", "name": "Scheduler" }, { "id": "app", "name": "Application" }],
+      "whys": [
+        "The new check ran inside the 10 ms task.",
+        "Nobody measured the run time after the change.",
+        "There was no run-time budget per task in the design."
+      ],
+      "when": "New work is added to a periodic task.",
+      "check": "Measure the worst-case run time of each task against its slot after each change.",
+      "kinds": ["behaviour"]
+    }
+  ]
+}

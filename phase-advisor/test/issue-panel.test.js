@@ -944,4 +944,78 @@ test('the panel shows the code linked in Jira and warns when it moved on after t
   assert.doesNotMatch(textOf(quiet), /Code in Jira/);
 });
 
+// ---------------------------------------------------------------- docs/ai-strategy.html: concerns, new part, Add a lesson
+
+const CONCERN = {
+  id: '500', title: 'Dock count wrong after a terminal reboot', points: 6, link: '/wiki/spaces/BIKE/pages/500', example: true,
+  reasons: ['About Dock network, a part this change touches.', 'Same situation: “per dock”.'],
+  when: 'A dock reports a value it has not read yet', cause: 'The network took it as the truth', check: 'Reboot a terminal during a status poll',
+};
+
+test('the panel shows the top concerns with why, the check and the page; the path; and Add a lesson', async () => {
+  const { PanelView } = await loadPanelModule();
+  const { resolvers } = setup();
+  const { panel } = await resolvers.getPanel(req('BIKE-4'));
+  let opened = false;
+  const tree = expand(PanelView({ panel: { ...panel, concerns: [CONCERN], path: [{ id: 'maintenance', name: 'Maintenance' }], lessonCount: 1 }, onAddLesson: () => { opened = true; } }));
+  const text = textOf(tree);
+  assert.match(text, /Top concern from lessons learnt/);
+  assert.match(text, /Likely path \(AI sketch\): Maintenance/);
+  for (const s of [CONCERN.title, CONCERN.reasons[0], CONCERN.reasons[1], CONCERN.when, CONCERN.cause, CONCERN.check, '#1', 'example']) assert.ok(text.includes(s), s);
+  assert.equal(find(tree, 'Link').find((l) => textOf(l.children) === 'Open the lesson').props.href, CONCERN.link);
+  find(tree, 'Button').find((b) => textOf(b.children) === 'Add a lesson').props.onClick();
+  assert.equal(opened, true);
+  const none = textOf(expand(PanelView({ panel: { ...panel, concerns: [], lessonCount: 0 } })));
+  assert.match(none, /No lessons learnt yet for this project/);
+  const frozen = expand(PanelView({ panel: { ...panel, concerns: [CONCERN], history: { ...panel.history, frozen: true } }, onAddLesson: () => {} }));
+  assert.ok(!find(frozen, 'Button').some((b) => textOf(b.children) === 'Add a lesson'), 'a done ticket takes no new lesson from the panel');
+});
+
+test('the new-part card: an AI suggestion with Yes and No; a confirmed part with Clear and its notes', async () => {
+  const { NewPartCard } = await loadPanelModule();
+  const answers = [];
+  const suggested = expand(NewPartCard({ card: { state: 'suggested', name: 'Battery monitor', quote: 'how many bikes have a low battery', connectsTo: [{ id: 'dock-network', name: 'Dock network' }] }, onDecide: (c, n) => answers.push([c, n]) }));
+  const t = textOf(suggested);
+  assert.equal(find(suggested, 'SectionMessage')[0].props.title, 'This may need a new part: Battery monitor');
+  assert.match(t, /AI suggestion\. The change request asks: “how many bikes have a low battery”/);
+  assert.match(t, /It would connect to: Dock network\./);
+  find(suggested, 'Button').find((b) => textOf(b.children) === 'Yes, it is new').props.onClick();
+  find(suggested, 'Button').find((b) => textOf(b.children) === 'No').props.onClick();
+  const confirmed = expand(NewPartCard({ card: { state: 'confirmed', name: 'Battery monitor', changed: true, inArchitecture: true }, onDecide: (c, n) => answers.push([c, n]) }));
+  assert.match(textOf(confirmed), /Now in the architecture/);
+  assert.match(textOf(confirmed), /The change request changed since this was confirmed/);
+  find(confirmed, 'Button').find((b) => textOf(b.children) === 'Clear').props.onClick();
+  assert.deepEqual(answers, [['yes', 'Battery monitor'], ['no', 'Battery monitor'], ['clear', 'Battery monitor']]);
+  assert.deepEqual(expand(NewPartCard({ card: null })), []);
+});
+
+test('Add a lesson: the start offers a 5-why or the questions; each step says where it is; review lists it all', async () => {
+  const { LessonModal, LESSON_STEPS, emptyLesson, lessonStepError, lessonPayload } = await loadPanelModule();
+  const blocks = [{ id: 'dock-network', name: 'Dock network' }, { id: 'status-page', name: 'Status page' }];
+  const steps = [];
+  const start = expand(LessonModal({ wizard: { step: 'start', fiveWhy: '', fields: emptyLesson('BIKE-4', ['dock-network']) }, blocks, onStep: (s) => steps.push(s) }));
+  assert.match(textOf(start), /Paste it and the AI fills the form/);
+  assert.equal(find(start, 'Button').find((b) => textOf(b.children) === 'Read the 5-why').props.isDisabled, true, 'nothing pasted yet');
+  find(start, 'Button').find((b) => textOf(b.children) === 'Answer the questions').props.onClick();
+  assert.deepEqual(steps, ['title']);
+  const parts = expand(LessonModal({ wizard: { step: 'parts', fields: emptyLesson('BIKE-4', ['dock-network']) }, blocks }));
+  assert.match(textOf(parts), /Step 4 of 7/);
+  assert.deepEqual(find(parts, 'Checkbox').filter((c) => c.props.isChecked).map((c) => c.props.label), ['Dock network'], 'the touched parts are ticked');
+  const fields = { ...emptyLesson('BIKE-4', ['dock-network']), title: 'T', happened: 'H', foundIn: 'test', whys: ['w1', '', 'w3', '', ''], when: 'W', check: 'C' };
+  const review = expand(LessonModal({ wizard: { step: 'review', fields }, blocks }));
+  const rt = textOf(review);
+  for (const s of ['T', 'H', 'A test', 'Dock network', '1. w1', '2. w3', 'W', 'C', 'BIKE-4']) assert.ok(rt.includes(s), s);
+  assert.ok(find(review, 'Button').some((b) => textOf(b.children) === 'Save to Confluence'));
+  // Next needs an answer on each question step; the payload drops empty whys
+  assert.equal(LESSON_STEPS.length, 8);
+  assert.equal(lessonStepError('title', emptyLesson()), 'Give the lesson a title.');
+  assert.equal(lessonStepError('foundIn', { foundIn: 'dream' }), 'Pick where it was found.');
+  assert.equal(lessonStepError('whys', { whys: ['', ' '] }), 'Give at least one why.');
+  assert.equal(lessonStepError('whys', fields), null);
+  assert.deepEqual(lessonPayload(fields).whys, ['w1', 'w3']);
+  const saved = expand(LessonModal({ wizard: { step: 'saved', page: { title: 'Lesson: T', link: '/wiki/x' }, fields }, blocks }));
+  assert.match(textOf(saved), /Saved as "Lesson: T"/);
+  assert.equal(find(saved, 'Link')[0].props.href, '/wiki/x');
+});
+
 // @doppel:end block=issue-panel

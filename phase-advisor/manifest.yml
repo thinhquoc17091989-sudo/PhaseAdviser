@@ -369,5 +369,9 @@ permissions:
     # Confluence architecture pages (page tree, exchange format)
     - read:page:confluence
     - search:confluence
+    # Lessons learnt: a person saves a lesson as a Confluence page from the issue panel (pages, labels, the space)
+    - read:space:confluence
+    - write:page:confluence
+    - write:label:confluence
     # Forge storage: review state, settings, flag markers
     - storage:app

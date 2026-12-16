@@ -312,4 +312,30 @@ async function fallback(input = {}, { llm, cache, timeoutMs = LLM_TIMEOUT_MS, pr
   return { result, suggestions };
 }
 
+/**
+ * One JSON question to the model: { system, user } in, the parsed reply object out, or null on any failure
+ * (no LLM, no model, timeout, a reply that is not a JSON object). Never throws. Used by the AI helpers.
+ */
+export async function askJson({ system, user }, { llm, timeoutMs = LLM_TIMEOUT_MS, preferredModels = PREFERRED_MODELS } = {}) {
+  if (llm === null) return null;
+  try {
+    const client = llm ?? (await defaultLlm());
+    const raw = await withDeadline((async () => {
+      const chosen = await pickModel(client, preferredModels);
+      if (!chosen) return null;
+      return client.chat({
+        model: chosen,
+        messages: [{ role: 'system', content: system }, { role: 'user', content: typeof user === 'string' ? user : JSON.stringify(user) }],
+      });
+    })(), timeoutMs);
+    if (raw == null) return null;
+    const parsed = parseJson(replyText(raw));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export { collapse, plainText as crPlainText };
+
 // @doppel:end block=impact-mapper

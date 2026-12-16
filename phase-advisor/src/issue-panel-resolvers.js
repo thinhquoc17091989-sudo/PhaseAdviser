@@ -1,7 +1,9 @@
-import { getCrRisks as defaultGetCrRisks, readChangeRequest } from './context.js';
+import { aiTextOf, getCrRisks as defaultGetCrRisks, readChangeRequest, textHashOf } from './context.js';
 import { createModelReader } from './model-reader.js';
 import { createReviewState } from './review-state.js';
-import { answerEvent, withEvent } from './timeline.js';
+import { answerEvent, noteEvent, withEvent } from './timeline.js';
+import { createKnowledgeStore } from './knowledge.js';
+import { draftLesson as defaultDraftLesson, LESSON_LABEL, LESSONS_LEARNT_LABEL, lessonPageBody, lessonTitle, validateLesson } from './lessons.js';
 import { plainText } from './marks.js';
 
 // @doppel:begin block=issue-panel req=R35,R43,R44,R53 design=codegeist-phase-advisor/evidence/analysis
@@ -13,6 +15,8 @@ const MAX_QUESTION = 1000;
 const MAX_DESCRIPTION = 2000;
 const CHANGE_KINDS = ['behaviour', 'data', 'interface', 'UI'];
 const STAGES = ['build', 'verify'];
+const NEW_PART_CHOICES = ['yes', 'no', 'clear'];
+const MAX_FIVE_WHY = 8000;
 
 const fail = (error) => ({ ok: false, error });
 
@@ -58,6 +62,67 @@ async function defaultReadPickView(issueKey, viewId, { client, reviewState }) {
   return { id: def.id, image: page?.svg ?? null };
 }
 
+/** The published model of the issue's project, read as the viewing user: { projectKey, current } (current may be null). */
+async function defaultReadModel(issueKey, { client, reviewState }) {
+  const projectKey = await projectKeyOf(issueKey, client);
+  const current = await createModelReader({ client, cache: reviewState.cache }).readModel(projectKey);
+  return { projectKey, current };
+}
+
+const readBody = async (r, what) => {
+  if (!r?.ok) {
+    let detail = '';
+    try { const j = await r.json(); detail = j?.errors?.[0]?.title ?? j?.message ?? ''; } catch { detail = ''; }
+    const status = Number.isInteger(r?.status) ? r.status : 0;
+    const why = status === 403 ? 'you may not add pages there' : status === 401 ? 'the app needs to be allowed to write pages (forge install --upgrade)' : `status ${status}`;
+    const e = new Error(`The lesson could not be ${what}: ${why}${detail ? ` (${detail})` : ''}.`);
+    e.status = status;
+    throw e;
+  }
+  return r.json();
+};
+
+/**
+ * Writes a lesson page as the viewing user: in the first lesson space of the project settings, else in the space of the
+ * architecture page. A title taken in that space gets the ticket key added. Then the two labels. -> { id, title, link }
+ */
+async function defaultWriteLessonPage({ lesson, body, projectKey, current, knowledge }, { client }) {
+  const json = { Accept: 'application/json', 'Content-Type': 'application/json' };
+  let spaceId = null;
+  const key = knowledge?.lessons?.spaces?.[0];
+  if (key) {
+    const r = await client.confluence(`/wiki/api/v2/spaces?keys=${encodeURIComponent(key)}`, { headers: { Accept: 'application/json' } });
+    spaceId = (await readBody(r, 'saved'))?.results?.[0]?.id ?? null;
+  }
+  if (!spaceId && current?.pageId) {
+    const r = await client.confluence(`/wiki/api/v2/pages/${encodeURIComponent(current.pageId)}`, { headers: { Accept: 'application/json' } });
+    spaceId = (await readBody(r, 'saved'))?.spaceId ?? null;
+  }
+  if (!spaceId) throw new Error(`No Confluence space for lessons of ${projectKey}. Set one on the Phase Advisor project settings page.`);
+  const create = (title) => client.confluence('/wiki/api/v2/pages', {
+    method: 'POST', headers: json,
+    body: JSON.stringify({ spaceId: String(spaceId), status: 'current', title, body: { representation: 'storage', value: body } }),
+  });
+  let title = lessonTitle(lesson);
+  let r = await create(title);
+  // a page title is unique per space
+  if (!r?.ok && (r?.status === 400 || r?.status === 409) && lesson.source) {
+    title = `${title} (${lesson.source})`;
+    r = await create(title);
+  }
+  const page = await readBody(r, 'saved');
+  const labels = await client.confluence(`/wiki/rest/api/content/${encodeURIComponent(page.id)}/label`, {
+    method: 'POST', headers: json,
+    body: JSON.stringify([{ prefix: 'global', name: LESSONS_LEARNT_LABEL }, { prefix: 'global', name: LESSON_LABEL }]),
+  });
+  const webui = page?._links?.webui;
+  return {
+    id: String(page.id), title,
+    link: webui ? `/wiki${webui}` : `/wiki/pages/viewpage.action?pageId=${encodeURIComponent(String(page.id))}`,
+    labelled: !!labels?.ok,
+  };
+}
+
 /**
  * Resolver functions behind the issue panel. Content is read as the viewing user (`client`);
  * the only write is the handled mark in Forge storage.
@@ -68,6 +133,10 @@ export function createIssuePanelResolvers({
   getCrRisks = defaultGetCrRisks,
   readChecklist = defaultReadChecklist,
   readPickView = defaultReadPickView,
+  readModel = defaultReadModel,
+  writeLessonPage = defaultWriteLessonPage,
+  draftLesson = defaultDraftLesson,
+  knowledgeStore = createKnowledgeStore(),
   llm,
   reasonerEnabled = false,
   now = () => Date.now(),
@@ -149,6 +218,74 @@ export function createIssuePanelResolvers({
         return { ok: true, issueKey, stage, move };
       } catch (e) {
         return fail(e?.message ?? 'The stage could not be changed.');
+      }
+    },
+
+    // docs/ai-strategy.html section 5 -- the person's answer to "this may need a new part": yes, no, or clear.
+    // The answer is kept with the CR text it was about: a "no" stays hidden until that text changes.
+    async decideNewPart(req) {
+      const issueKey = issueKeyOf(req);
+      if (!issueKey) return fail('No valid Jira issue in this context.');
+      const by = req?.context?.accountId;
+      if (typeof by !== 'string' || !by) return fail('The viewing user is unknown.');
+      const { choice, name } = req?.payload ?? {};
+      if (!NEW_PART_CHOICES.includes(choice)) return fail('The answer must be yes, no or clear.');
+      if (choice !== 'clear' && (typeof name !== 'string' || !name.trim() || name.length > 80)) return fail('The name of the new part is required.');
+      try {
+        const cr = await readChangeRequest(issueKey, { client });
+        const textHash = textHashOf(aiTextOf(cr));
+        const was = await reviewState.getNewPart(issueKey);
+        const at = now();
+        const stored = choice === 'clear' ? null : { state: choice === 'yes' ? 'confirmed' : 'rejected', name: name.trim(), textHash, by, at };
+        await reviewState.setNewPart(issueKey, stored);
+        if (typeof reviewState.getTimeline === 'function') {
+          const shown = choice === 'clear' ? (was?.name ?? 'new part') : name.trim();
+          await reviewState.saveTimeline(issueKey, withEvent(await reviewState.getTimeline(issueKey), noteEvent({ at, by, cause: 'newpart', choice, name: shown })));
+        }
+        return { ok: true, issueKey, newPart: stored };
+      } catch (e) {
+        return fail(e?.message ?? 'The answer could not be saved.');
+      }
+    },
+
+    // docs/ai-strategy.html section 8 -- helper E: the lesson form filled from a pasted 5-why; the person checks it all
+    async draftLesson(req) {
+      const issueKey = issueKeyOf(req);
+      if (!issueKey) return fail('No valid Jira issue in this context.');
+      const text = req?.payload?.text;
+      if (typeof text !== 'string' || !text.trim()) return fail('Paste the 5-why first.');
+      if (text.length > MAX_FIVE_WHY) return fail(`The 5-why must be at most ${MAX_FIVE_WHY} characters.`);
+      try {
+        const { current } = await readModel(issueKey, { client, reviewState });
+        const draft = await draftLesson({ text, model: current?.model ?? null }, { llm });
+        if (!draft) return fail('The AI could not read the 5-why. Answer the questions instead.');
+        return { ok: true, issueKey, draft: { ...draft, source: issueKey } };
+      } catch (e) {
+        return fail(e?.message ?? 'The 5-why could not be read.');
+      }
+    },
+
+    // docs/ai-strategy.html section 8 -- save a lesson as a Confluence page, written as the viewing user, then a
+    // Timeline line on the ticket. This and the Forge storage marks are the only writes of the panel.
+    async saveLesson(req) {
+      const issueKey = issueKeyOf(req);
+      if (!issueKey) return fail('No valid Jira issue in this context.');
+      const by = req?.context?.accountId;
+      if (typeof by !== 'string' || !by) return fail('The viewing user is unknown.');
+      try {
+        const { projectKey, current } = await readModel(issueKey, { client, reviewState });
+        if (!current?.model) return fail('No architecture is published for this project, so the lesson has no parts to point to.');
+        const checked = validateLesson({ ...(req?.payload?.lesson ?? {}), source: req?.payload?.lesson?.source ?? issueKey }, { model: current.model });
+        if (checked.error) return fail(checked.error);
+        const at = now();
+        const knowledge = await knowledgeStore.getKnowledge(projectKey).catch(() => null);
+        const page = await writeLessonPage({ lesson: checked.lesson, body: lessonPageBody(checked.lesson, { by, at }), projectKey, current, knowledge }, { client });
+        if (typeof reviewState.getTimeline === 'function') {
+          await reviewState.saveTimeline(issueKey, withEvent(await reviewState.getTimeline(issueKey), noteEvent({ at, by, cause: 'lesson', title: checked.lesson.title, page: page.id })));
+        }
+        return { ok: true, issueKey, page, lesson: checked.lesson };
+      } catch (e) {
+        return fail(e?.message ?? 'The lesson could not be saved.');
       }
     },
 
