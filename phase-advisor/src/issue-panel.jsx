@@ -28,9 +28,6 @@ const factValue = xcss({ flexGrow: 1 });
 // a thin grey line: between the rows, and between the parts of a card
 const hairline = xcss({ height: '1px', width: '100%' });
 export const Hairline = () => <Box xcss={hairline} backgroundColor="color.background.neutral.hovered" />;
-// a heading's underline: 2 px, like the line under the tab labels
-const headerLine = xcss({ height: '2px', width: '100%' });
-export const HeaderLine = () => <Box xcss={headerLine} backgroundColor="color.background.neutral.hovered" />;
 // the time column of the timeline
 const timeColumn = xcss({ width: '96px', minWidth: '96px' });
 // the number of a why, and the bar of needed fields in the lesson window
@@ -95,19 +92,33 @@ export async function askRovo(open, prompt, wait = (ms) => new Promise((r) => se
 // Below the architecture box: the two buttons only. Settings shows what the expert uses on hover and opens
 // the project settings page on click (refresh, sources, rule packs). Only a missing repository gets its own line:
 // without it no code line can be opened.
-export function AskLine({ onAsk = null, sources = [], onSources = null, error = null }) {
+// The age of the held lookups sits at the right end of the same row: "Read 12 minutes ago · Refresh".
+export function AskLine({ onAsk = null, sources = [], onSources = null, error = null, lookups = null, busy = false, onRefresh = null }) {
   const items = list(sources);
-  if (!onAsk && !onSources) return null;
+  const held = lookups?.readAgo ? lookups : null;
+  if (!onAsk && !onSources && !held) return null;
   const uses = items.length ? `Uses ${items.map((s) => `${s.source}: ${s.from}`).join(' · ')}` : 'The sources the expert uses';
   const noRepo = items.some((s) => s.source === 'Code' && s.on === false);
   return (
     <Stack space="space.050">
-      <Inline space="space.100" alignBlock="center" shouldWrap>
-        {onAsk ? <Button appearance="discovery" spacing="compact" onClick={() => onAsk(null)}>Ask Phase Advisor</Button> : null}
-        {onSources ? (
-          <Tooltip content={`${uses}. Click to change them, or how often they are read again.`}>
-            <Button appearance="subtle" spacing="compact" iconBefore="settings" onClick={onSources}>Settings</Button>
-          </Tooltip>
+      <Inline space="space.100" alignBlock="center" spread="space-between" shouldWrap>
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          {onAsk ? <Button appearance="discovery" spacing="compact" onClick={() => onAsk(null)}>Ask Phase Advisor</Button> : null}
+          {onSources ? (
+            <Tooltip content={`${uses}. Click to change them, or how often they are read again.`}>
+              <Button appearance="subtle" spacing="compact" iconBefore="settings" onClick={onSources}>Settings</Button>
+            </Tooltip>
+          ) : null}
+        </Inline>
+        {held ? (
+          <Inline space="space.050" alignBlock="center">
+            <Text size="small" color="color.text.subtlest">{`Read ${held.readAgo} ago`}</Text>
+            {onRefresh ? (
+              <Tooltip content="Read the architecture and the lessons again now">
+                <Button appearance="subtle" spacing="compact" iconBefore="refresh" isDisabled={busy} onClick={() => onRefresh()}>Refresh</Button>
+              </Tooltip>
+            ) : null}
+          </Inline>
         ) : null}
       </Inline>
       {noRepo ? <Text size="small" color="color.text.subtle">No repository set, so code lines cannot be opened. Add it under Settings.</Text> : null}
@@ -670,17 +681,25 @@ export function lessonMeta(c) {
   return [best ? `▣ ${best.name ?? best.id}` : null, why].filter(Boolean).join(' · ');
 }
 
-// @doppel:req R43 -- one line per lesson, like a question row: the Lesson lozenge, the title, the part and the reason
+// where a lesson was found, as its tag: a field bug weighs most (red), then a test (yellow), then a review (blue)
+const FOUND_TAG = { field: ['removed', 'Field'], test: ['moved', 'Test'], review: ['inprogress', 'Review'] };
+/** The tag of a lesson row: [appearance, text]; a lesson without a known "found in" keeps the plain Lesson tag. */
+export const lessonTag = (c) => FOUND_TAG[c?.foundIn] ?? ['new', 'Lesson'];
+// a lesson row: tighter than a question row, and a soft background under the pointer
+const lessonRowStyle = xcss({ borderRadius: 'border.radius', width: '100%', ':hover': { backgroundColor: 'color.background.neutral.subtle.hovered' } });
+
+// @doppel:req R43 -- one line per lesson, like a question row: where it was found, the title, the part and the reason
 export function LessonRow({ concern, open = false, onOpen = () => {} }) {
+  const [appearance, tag] = lessonTag(concern);
   return (
     <Pressable
       onClick={() => onOpen(open ? null : concern.id)}
-      padding="space.075"
+      padding="space.050"
       backgroundColor={open ? 'color.background.selected' : 'color.background.neutral.subtle'}
-      xcss={rowStyle}
+      xcss={lessonRowStyle}
     >
-      <Inline space="space.100" alignBlock="center" alignInline="start" grow="fill">
-        <Box xcss={lozengeColumn}><Inline alignInline="start"><Lozenge appearance="new">Lesson</Lozenge></Inline></Box>
+      <Inline space="space.100" alignBlock="baseline" alignInline="start" grow="fill">
+        <Box xcss={lozengeColumn}><Inline alignInline="start"><Lozenge appearance={appearance}>{tag}</Lozenge></Inline></Box>
         <Box xcss={factValue}><Text align="start" weight="medium" maxLines={1}>{concern.title}</Text></Box>
         <Text size="small" color="color.text.subtlest">{`${lessonMeta(concern)} ${open ? '⌄' : '›'}`}</Text>
       </Inline>
@@ -718,13 +737,13 @@ export function LessonsBlock({ concerns = [], lessonCount = null, path = [], ope
       <Stack space="space.050">
         <Inline space="space.100" alignBlock="center" spread="space-between">
           <Inline space="space.075" alignBlock="baseline">
-            <Heading size="small">Lessons learnt</Heading>
+            <Heading size="xsmall">Lessons learnt</Heading>
             {cs.length ? <Text color="color.text.subtlest">{`· ${cs.length} match${cs.length === 1 ? 'es' : ''} this change`}</Text> : null}
           </Inline>
           {onAddLesson ? <Button appearance="discovery" iconBefore="add" spacing="compact" onClick={onAddLesson}>Add a lesson</Button> : null}
         </Inline>
-        {/* the line under the header, as thick as the one under the tabs */}
-        <HeaderLine />
+        {/* the line under the header: thin, the same grey as the tab line */}
+        <Hairline />
       </Stack>
       <PathLine path={path} />
       {cs.length ? (
@@ -1449,10 +1468,11 @@ export function PanelView({
           ) : <Frame resource={DIAGRAM_FRAME} />
       ) : null}
       {ok ? <ArchitectureBox panel={panel} /> : null}
-      {ok ? <AskLine onAsk={onAsk} sources={panel.sources} onSources={onSources} error={askError} /> : null}
+      {ok ? <AskLine onAsk={onAsk} sources={panel.sources} onSources={onSources} error={askError} lookups={panel.lookups ?? null} busy={busy} onRefresh={onRefresh} /> : null}
       {ok ? <CodeLine panel={panel} /> : null}
       {ok ? <SnapshotLine panel={panel} /> : null}
-      <RefreshLine lookups={panel?.lookups ?? null} busy={busy} onRefresh={onRefresh} />
+      {/* a panel with the Ask row shows the age there; the others (no pages, an unreadable model) say it on a line */}
+      {ok ? null : <RefreshLine lookups={panel?.lookups ?? null} busy={busy} onRefresh={onRefresh} />}
       {ok ? <HistoryBlock history={panel.history} /> : null}
       {list(panel?.unknownLabels).map((l, i) => (
         <SectionMessage key={i} appearance="warning"><Text>{`The CR label "${typeof l === 'string' ? l : (l.label ?? l.block ?? JSON.stringify(l))}" names a part that is not in the approved architecture. If it is a new part, the architecture needs an update and a review first.`}</Text></SectionMessage>
@@ -1462,7 +1482,6 @@ export function PanelView({
       ) : null}
       {ok ? <NewPartCard card={panel.newPart ?? null} busy={busy} onDecide={panel?.history?.frozen ? null : onDecideNewPart} /> : null}
       {ok ? <LessonsBlock concerns={panel.concerns} lessonCount={panel.lessonCount ?? null} path={panel.path} openId={lessonOpenId} onOpen={onLessonOpen} onAddLesson={panel?.history?.frozen ? null : onAddLesson} /> : null}
-      {ok ? <Hairline /> : null}
       <FilterLine filter={filter} selectedId={selectedId} selectedTitle={rows.find((r) => r.id === selectedId)?.title ?? null} blockName={blockName} openCount={openRows.length} inside={inside} onShowAll={onShowAll} onView={onView} />
       {markError && !open ? <SectionMessage appearance="error"><Text>{markError}</Text></SectionMessage> : null}
       {ok && rows.length > 0 ? (

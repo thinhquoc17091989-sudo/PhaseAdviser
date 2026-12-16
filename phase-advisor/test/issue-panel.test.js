@@ -958,7 +958,7 @@ test('lessons sit above the tabs, one line each under a header line; all closed;
   const { resolvers } = setup();
   const { panel } = await resolvers.getPanel(req('BIKE-4'));
   const second = { ...CONCERN, id: '501', title: 'Bike unlocked without a stored ride', quote: undefined, when: 'A device acts before the ride is stored', cause: 'Order never reviewed', check: 'Fail the ride write after unlock', reasons: ['About Dock terminals, a part this change touches.'], blocks: [{ id: 'dock-terminals', name: 'Dock terminals', how: 'direct' }] };
-  const withLessons = { ...panel, concerns: [{ ...CONCERN, quote: 'per dock', blocks: [{ id: 'dock-network', name: 'Dock network', how: 'direct' }] }, second], path: [{ id: 'maintenance', name: 'Maintenance' }], lessonCount: 5 };
+  const withLessons = { ...panel, concerns: [{ ...CONCERN, foundIn: 'field', quote: 'per dock', blocks: [{ id: 'dock-network', name: 'Dock network', how: 'direct' }] }, { ...second, foundIn: 'test' }], path: [{ id: 'maintenance', name: 'Maintenance' }], lessonCount: 5 };
   let opened = null;
   let added = false;
   const tree = expand(PanelView({ panel: withLessons, onLessonOpen: (id) => { opened = id; }, onAddLesson: () => { added = true; } }));
@@ -966,9 +966,13 @@ test('lessons sit above the tabs, one line each under a header line; all closed;
   assert.match(text, /Lessons learnt/);
   assert.match(text, /· 2 match this change/);
   assert.match(text, /Likely path \(AI sketch\): Maintenance/);
-  // one line per lesson: the Lesson lozenge, the title on one line, the part and the reason
-  const rows = find(tree, 'Pressable').filter((p) => find(p.children, 'Lozenge').some((l) => textOf(l.children) === 'Lesson'));
+  // one line per lesson: where it was found, the title on one line, the part and the reason
+  const rows = find(tree, 'Pressable').filter((p) => find(p.children, 'Lozenge').some((l) => ['Field', 'Test', 'Review', 'Lesson'].includes(textOf(l.children))));
   assert.equal(rows.length, 2);
+  const tagOf = (row) => { const l = find(row.children, 'Lozenge')[0]; return [l.props.appearance, textOf(l.children)]; };
+  assert.deepEqual([tagOf(rows[0]), tagOf(rows[1])], [['removed', 'Field'], ['moved', 'Test']]);
+  assert.equal(rows[0].props.padding, 'space.050', 'tighter than a question row');
+  assert.ok(rows[0].props.xcss[':hover'], 'a soft background under the pointer');
   assert.equal(find(rows[0].children, 'Text').find((t) => t.props.maxLines === 1) != null, true);
   assert.match(textOf(rows[0].children), /▣ Dock network · same situation/);
   assert.match(textOf(rows[1].children), /▣ Dock terminals · changed part/);
@@ -978,7 +982,7 @@ test('lessons sit above the tabs, one line each under a header line; all closed;
   const order = [];
   walk(tree, (n) => {
     if (n.type === 'Heading' && textOf(n.children) === 'Lessons learnt') order.push('heading');
-    else if (n.type === 'Box' && n.props.xcss?.height === '2px') order.push('underline');
+    else if (n.type === 'Box' && n.props.xcss?.height === '1px') order.push('underline');
     else if (n === rows[0]) order.push('row');
   });
   assert.deepEqual(order.slice(0, 3), ['heading', 'underline', 'row']);
@@ -1063,7 +1067,9 @@ test('Add a lesson: one form with every field and the 5-why helper; AI-filled fi
 
 // the panel keeps its Confluence lookups for the time the project chose: the line says how old they are
 test('the refresh line shows only when held lookups were used, and Refresh now calls back', async () => {
-  const { RefreshLine, PanelView } = await loadPanelModule();
+  const { RefreshLine, PanelView, lessonTag } = await loadPanelModule();
+  assert.deepEqual(lessonTag({ foundIn: 'review' }), ['inprogress', 'Review']);
+  assert.deepEqual(lessonTag({}), ['new', 'Lesson'], 'no known "found in": the plain tag');
   assert.deepEqual(expand(RefreshLine({ lookups: null })), []);
   const calls = [];
   const line = expand(RefreshLine({ lookups: { readAgo: '12 minutes', everyMinutes: 60 }, onRefresh: () => calls.push('refresh') }));
@@ -1076,14 +1082,24 @@ test('the refresh line shows only when held lookups were used, and Refresh now c
   const { resolvers } = setup();
   const { panel } = await resolvers.getPanel(req('BIKE-4'));
   assert.doesNotMatch(textOf(expand(PanelView({ panel }))), /Refresh now/);
-  assert.match(textOf(expand(PanelView({ panel: { ...panel, lookups: { readAgo: '3 hours', everyMinutes: 1440 } }, onRefresh: () => {} }))), /read 3 hours ago/);
+  // on a normal panel the age sits at the end of the Ask row: "Read 3 hours ago" and a small Refresh button
+  const refreshed = [];
+  const held = expand(PanelView({ panel: { ...panel, lookups: { readAgo: '3 hours', everyMinutes: 1440 } }, onAsk: () => {}, onSources: () => {}, onRefresh: () => refreshed.push(1) }));
+  assert.match(textOf(held), /Read 3 hours ago/);
+  assert.doesNotMatch(textOf(held), /Architecture and lessons read/, 'no separate line');
+  const small = find(held, 'Button').find((b) => textOf(b.children) === 'Refresh');
+  assert.equal(small.props.iconBefore, 'refresh');
+  small.props.onClick();
+  assert.deepEqual(refreshed, [1]);
+  const askRow = find(held, 'Inline').find((i) => i.props.spread === 'space-between' && textOf(i.children).includes('Ask Phase Advisor'));
+  assert.ok(askRow && textOf(askRow.children).includes('Read 3 hours ago'), 'on the same row as Ask and Settings');
   // a panel that could not find the architecture also says it, so a page published a moment ago can be read at once
   const none = { status: 'no-pages', issueKey: 'BIKE-4', projectKey: 'BIKE', message: 'No architecture pages found for this project.', lookups: { readAgo: '4 minutes', everyMinutes: 15 } };
   assert.match(textOf(expand(PanelView({ panel: none, onRefresh: () => {} }))), /Refresh now/);
 });
 
-// a line between the lessons and the phase tabs
-test('a thin line separates the lessons from the tabs', async () => {
+// one thin line under the Lessons learnt header; none right before the tabs, which draw their own
+test('the lessons header has a thin line under it, and no extra line sits before the tabs', async () => {
   const { PanelView } = await loadPanelModule();
   const { resolvers } = setup();
   const { panel } = await resolvers.getPanel(req('BIKE-4'));
@@ -1096,7 +1112,8 @@ test('a thin line separates the lessons from the tabs', async () => {
   const lessons = order.indexOf('lessons');
   const tabs = order.indexOf('tabs');
   assert.ok(lessons >= 0 && tabs > lessons, 'the lessons come before the tabs');
-  assert.equal(order[tabs - 1], 'line', 'a line right before the tabs');
+  assert.equal(order[lessons + 1], 'line', 'a line under the header');
+  assert.equal(order.slice(lessons, tabs).filter((x) => x === 'line').length, 1, 'only the header line: no extra line before the tabs');
 });
 
 // @doppel:end block=issue-panel

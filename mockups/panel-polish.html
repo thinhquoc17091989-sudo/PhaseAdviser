@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase Advisor panel polish</title>
+<!-- Static design mockup only. Dummy BIKE-3 data; not part of the app. Every piece maps to a Forge UI Kit component. -->
+<style>
+  /* Layout: the panel as it is now on the left, the polished one on the right; numbered dots tie each change to its note. */
+  :root {
+    color-scheme: light;
+    --bg: #f7f8f9; --surface: #ffffff; --sunken: #f7f8f9; --box: #f1f2f4; --text: #172b4d; --subtle: #44546f; --subtlest: #626f86;
+    --border: #dcdfe4; --line: #dcdfe4; --tabline: #0c66e4; --link: #0c66e4; --focus: #388bff;
+    --ai: #6e5dc6; --ai-text: #ffffff; --ai-bg: #f3f0ff; --ai-fg: #5e4db2; --ai-line: #b8acf6;
+    --field: #ae2e24; --field-bg: #ffeceb; --test: #7f5f01; --test-bg: #fff7d6; --review: #0055cc; --review-bg: #e9f2ff;
+    --low-bg: #f1f2f4; --low: #44546f; --mark: #e2b203; --mark-text: #172b4d;
+    --shadow: 0 1px 1px #091e4240, 0 0 1px #091e424f;
+    --font: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #161a1d; --surface: #22272b; --sunken: #1d2125; --box: #2c333a; --text: #dee4ea; --subtle: #9fadbc; --subtlest: #8c9bab;
+      --border: #38414a; --line: #38414a; --tabline: #579dff; --link: #579dff; --focus: #85b8ff;
+      --ai: #8f7ee7; --ai-text: #1d2125; --ai-bg: #2b273f; --ai-fg: #b8acf6; --ai-line: #6e5dc6;
+      --field: #fd9891; --field-bg: #42221f; --test: #f5cd47; --test-bg: #3b3014; --review: #85b8ff; --review-bg: #1c2b41;
+      --low-bg: #2c333a; --low: #9fadbc; --mark: #f5cd47; --mark-text: #1d2125;
+      --shadow: 0 1px 1px #03040442, 0 0 1px #03040480;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #161a1d; --surface: #22272b; --sunken: #1d2125; --box: #2c333a; --text: #dee4ea; --subtle: #9fadbc; --subtlest: #8c9bab;
+    --border: #38414a; --line: #38414a; --tabline: #579dff; --link: #579dff; --focus: #85b8ff;
+    --ai: #8f7ee7; --ai-text: #1d2125; --ai-bg: #2b273f; --ai-fg: #b8acf6; --ai-line: #6e5dc6;
+    --field: #fd9891; --field-bg: #42221f; --test: #f5cd47; --test-bg: #3b3014; --review: #85b8ff; --review-bg: #1c2b41;
+    --low-bg: #2c333a; --low: #9fadbc; --mark: #f5cd47; --mark-text: #1d2125;
+    --shadow: 0 1px 1px #03040442, 0 0 1px #03040480;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); background: var(--bg); color: var(--text); font: 14px/1.43 var(--font); }
+  .wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+  .top h1 { font-size: 16px; margin: 0; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; background: var(--surface); }
+  .seg button { border: none; background: none; padding: 5px 12px; color: var(--subtle); font: inherit; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--review-bg); color: var(--review); }
+  .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .col h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--subtlest); margin: 0; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 12px; position: relative; overflow-x: auto; }
+  button { font: inherit; cursor: pointer; color: inherit; }
+  button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+  /* shared pieces */
+  .archbox { background: var(--box); border-radius: 4px; padding: 8px 10px; font-size: 13px; color: var(--subtle); display: flex; flex-direction: column; gap: 2px; }
+  .archbox a { color: var(--link); text-decoration: none; }
+  .v { border: 1px solid var(--border); border-radius: 3px; padding: 0 4px; font-size: 12px; background: var(--surface); margin-right: 6px; }
+  .askrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .ask { background: var(--ai); color: var(--ai-text); border: none; border-radius: 3px; padding: 4px 12px; font-weight: 600; }
+  .ghost { background: none; border: none; color: var(--subtle); padding: 4px 6px; border-radius: 3px; display: inline-flex; align-items: center; gap: 6px; }
+  .ghost:hover { background: var(--sunken); }
+  .small { font-size: 12px; color: var(--subtlest); }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .head h3 { font-size: 16px; margin: 0; font-weight: 600; }
+  .head h3 span { font-weight: 400; color: var(--subtlest); font-size: 14px; }
+  .add { background: var(--ai); color: var(--ai-text); border: none; border-radius: 3px; padding: 3px 12px; font-weight: 600; display: inline-flex; gap: 6px; align-items: center; }
+  .rule { height: 2px; background: var(--line); }
+  .rule.thin { height: 1px; }
+  .rows { display: flex; flex-direction: column; }
+  .row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 6px; border: none; background: none; text-align: left; width: 100%; border-radius: 4px; }
+  .row .t { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .m { font-size: 12px; color: var(--subtlest); white-space: nowrap; }
+  .loz { justify-self: start; font-size: 12px; padding: 0 5px; border-radius: 3px; border: 1px solid transparent; white-space: nowrap; }
+  .loz.lesson { background: var(--ai-bg); color: var(--ai-fg); border-color: var(--ai-line); }
+  .loz.field { background: var(--field-bg); color: var(--field); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
+  .loz.test { background: var(--test-bg); color: var(--test); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
+  .loz.review { background: var(--review-bg); color: var(--review); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
+  .loz.low { background: var(--low-bg); color: var(--low); border-color: var(--border); }
+  .tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--line); }
+  .tab { padding: 4px 0 6px; color: var(--subtle); font-weight: 500; position: relative; }
+  .tab.on { color: var(--link); }
+  .tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--tabline); }
+  .now { font-size: 13px; color: var(--subtle); }
+  .q { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: start; padding: 4px 6px; }
+  .q b { font-weight: 600; }
+  code { font-family: var(--mono); font-size: 13px; background: var(--box); padding: 1px 4px; border-radius: 3px; font-weight: 400; }
+  .foot { font-size: 12px; color: var(--subtlest); }
+
+  /* polished version only */
+  .p .row { padding: 6px 6px; cursor: pointer; }
+  .p .row:hover { background: var(--sunken); }
+  .p .row .m { display: inline-flex; align-items: center; gap: 4px; }
+  .p .row .chev { display: inline-block; transition: transform .15s; }
+  .p .row[aria-expanded="true"] .chev { transform: rotate(90deg); }
+  .p .card { margin: 0 6px 6px 114px; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-size: 13px; display: none; flex-direction: column; gap: 4px; }
+  .p .card.open { display: flex; }
+  .p .card .k { color: var(--subtlest); display: inline-block; width: 84px; }
+  .p .head h3 { font-size: 14px; }
+  .refresh { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--subtlest); }
+  .refresh button { background: none; border: none; color: var(--subtle); padding: 2px 4px; border-radius: 3px; font-size: 12px; display: inline-flex; gap: 4px; align-items: center; }
+  .refresh button:hover { background: var(--sunken); }
+
+  /* change markers */
+  .mk { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: var(--mark); color: var(--mark-text); font-size: 11px; font-weight: 700; flex: none; }
+  .marks-off .mk { display: none; }
+  .notes { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 18px; }
+  .notes h2 { font-size: 14px; margin: 0 0 8px; }
+  .notes ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; }
+  .notes li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; }
+  .notes li b { font-weight: 600; }
+  .notes li span.d { color: var(--subtle); }
+  svg { flex: none; }
+  @media (max-width: 900px) { .cols, .notes ol { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .p .row .chev { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Phase Advisor panel: small polish on BIKE-3</h1>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <div class="seg" role="group" aria-label="Markers"><button id="mk-on" aria-pressed="true">Show numbers</button><button id="mk-off" aria-pressed="false">Hide numbers</button></div>
+      <div class="seg" role="group" aria-label="Theme"><button id="th-light" data-th="light" aria-pressed="false">Light</button><button id="th-dark" data-th="dark" aria-pressed="false">Dark</button></div>
+    </div>
+  </div>
+
+  <div class="cols">
+    <!-- ================= now ================= -->
+    <div class="col">
+      <h2>Now</h2>
+      <div class="panel">
+        <div class="archbox">
+          <div><span class="v">v4</span>Approved 13 Dec 2026 by Thinh Lam</div>
+          <div>3 views, 16 parts checked &nbsp;<a href="#" onclick="return false">Commit 87e7028</a> &nbsp;<a href="#" onclick="return false">Page history</a></div>
+        </div>
+        <div class="askrow">
+          <button class="ask">Ask Phase Advisor</button>
+          <button class="ghost"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+        </div>
+        <div class="askrow"><span class="small">Architecture and lessons read less than a minute ago.</span><button class="ghost">Refresh now</button></div>
+        <div class="head"><h3>Lessons learnt <span>· 3 match this change</span></h3><button class="add">+ Add a lesson</button></div>
+        <div class="rule"></div>
+        <div class="rows">
+          <div class="row"><span class="loz lesson">Lesson</span><span class="t">Bike unlocked without a stored ride</span><span class="m">▣ Ride service · changed part ›</span></div>
+          <div class="row"><span class="loz lesson">Lesson</span><span class="t">Reservation expired while the rider stood at the dock</span><span class="m">▣ Reservations · changed part ›</span></div>
+          <div class="row"><span class="loz lesson">Lesson</span><span class="t">Same bike booked by two riders</span><span class="m">▣ Reservations · changed part ›</span></div>
+        </div>
+        <div class="rule thin"></div>
+        <div class="tabs"><span class="tab on">Design &amp; code</span><span class="tab">Verify (3)</span><span class="tab">Timeline</span></div>
+        <div class="now">Now · To Do · 1 open</div>
+        <div class="q"><span class="loz low">low</span><b>Does the CR change ⇄ <code>check and consume reservation</code> between ▣ Reservations and ▣ Ride service?</b></div>
+        <div class="foot">1 check not run: "Interface used by several parts": the architecture does not say which parts read which data.</div>
+      </div>
+    </div>
+
+    <!-- ================= polished ================= -->
+    <div class="col p">
+      <h2>Polished</h2>
+      <div class="panel">
+        <div class="archbox">
+          <div><span class="v">v4</span>Approved 13 Dec 2026 by Thinh Lam</div>
+          <div>3 views, 16 parts checked &nbsp;<a href="#" onclick="return false">Commit 87e7028</a> &nbsp;<a href="#" onclick="return false">Page history</a></div>
+        </div>
+        <div class="askrow">
+          <button class="ask">Ask Phase Advisor</button>
+          <button class="ghost"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+          <span class="refresh"><span class="mk">1</span>Read 1 min ago<button title="Read the architecture and lessons again"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>Refresh</button></span>
+        </div>
+        <div class="head"><h3><span class="mk" style="margin-right:6px">2</span>Lessons learnt <span>· 3 match this change</span></h3><button class="add">+ Add a lesson</button></div>
+        <div class="rule thin"></div>
+        <div class="rows" id="lessons">
+          <button class="row" aria-expanded="false" data-card="c1"><span class="loz field">Field</span><span class="t">Bike unlocked without a stored ride</span><span class="m">▣ Ride service · changed part <span class="chev">›</span></span></button>
+          <div class="card" id="c1"><div><span class="k">Why here</span>Ride service is a part this change touches.</div><div><span class="k">Watch for</span>A device acts before the ride is stored.</div><div><span class="k">Check</span>Fail the ride write after unlock.</div></div>
+          <button class="row" aria-expanded="false" data-card="c2"><span class="loz test">Test</span><span class="t">Reservation expired while the rider stood at the dock</span><span class="m">▣ Reservations · changed part <span class="chev">›</span></span></button>
+          <div class="card" id="c2"><div><span class="k">Why here</span>Reservations is a part this change touches.</div><div><span class="k">Watch for</span>A timer ends while the rider is mid-step.</div><div><span class="k">Check</span>Expire at 9:59 with the rider at the dock.</div></div>
+          <button class="row" aria-expanded="false" data-card="c3"><span class="loz review">Review</span><span class="t">Same bike booked by two riders</span><span class="m">▣ Reservations · changed part <span class="chev">›</span></span></button>
+          <div class="card" id="c3"><div><span class="k">Why here</span>Reservations is a part this change touches.</div><div><span class="k">Watch for</span>Two requests for one bike in the same second.</div><div><span class="k">Check</span>Send two bookings at once; one must fail.</div></div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center"><span class="mk">3</span><span class="mk">4</span><span class="small">Tap a row to see why it matters here.</span></div>
+        <div class="tabs" style="margin-top:4px"><span class="tab on">Design &amp; code</span><span class="tab">Verify (3)</span><span class="tab">Timeline</span><span class="mk" style="align-self:center">5</span></div>
+        <div class="now">Now · To Do · 1 open</div>
+        <div class="q"><span class="loz low">low</span><b>Does the CR change ⇄ <code>check and consume reservation</code> between ▣ Reservations and ▣ Ride service?</b></div>
+        <div class="foot">1 check not run: "Interface used by several parts": the architecture does not say which parts read which data.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <h2>The changes</h2>
+    <ol>
+      <li><span class="mk">1</span><div><b>Refresh moves up.</b> <span class="d">"Read 1 min ago · ↻ Refresh" sits at the right end of the Ask / Settings row, in small grey text. One whole row less.</span></div></li>
+      <li><span class="mk">2</span><div><b>Lighter header.</b> <span class="d">"Lessons learnt" at the same size as other section titles, and a 1 px line under it, the same grey as the tab line. The 2 px line read as heavy.</span></div></li>
+      <li><span class="mk">3</span><div><b>Found-in tag instead of "Lesson".</b> <span class="d">Every row said "Lesson", which the heading already says. The tag now tells where it was found: <span class="loz field">Field</span> <span class="loz test">Test</span> <span class="loz review">Review</span>. A field bug weighs most, so it gets red.</span></div></li>
+      <li><span class="mk">4</span><div><b>Rows feel clickable.</b> <span class="d">Slightly tighter rows, a soft background on hover, the part text lined up with the title, and the › turns down when a row is open.</span></div></li>
+      <li><span class="mk">5</span><div><b>One line before the tabs.</b> <span class="d">The extra line above the tabs goes; the tab line already separates. Spacing alone keeps the lessons apart.</span></div></li>
+    </ol>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll('#lessons .row').forEach((r) => r.addEventListener('click', () => {
+    const open = r.getAttribute('aria-expanded') === 'true';
+    document.querySelectorAll('#lessons .row').forEach((x) => { x.setAttribute('aria-expanded', 'false'); document.getElementById(x.dataset.card).classList.remove('open'); });
+    if (!open) { r.setAttribute('aria-expanded', 'true'); document.getElementById(r.dataset.card).classList.add('open'); }
+  }));
+  const mk = (on) => { document.body.classList.toggle('marks-off', !on); document.getElementById('mk-on').setAttribute('aria-pressed', String(on)); document.getElementById('mk-off').setAttribute('aria-pressed', String(!on)); };
+  document.getElementById('mk-on').addEventListener('click', () => mk(true));
+  document.getElementById('mk-off').addEventListener('click', () => mk(false));
+  document.querySelectorAll('[data-th]').forEach((b) => b.addEventListener('click', () => {
+    document.documentElement.setAttribute('data-theme', b.dataset.th);
+    document.querySelectorAll('[data-th]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+</script>
+</body>
+</html>
