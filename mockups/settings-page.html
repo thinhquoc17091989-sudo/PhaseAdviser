@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase Advisor settings mockups</title>
+<!-- Static design mockup only. Dummy BIKE project data; not part of the app. Every piece maps to a Forge UI Kit component. -->
+<style>
+  /* Layout: Jira's frame (sidebar + page title) stays as Jira draws it; only the content area changes. Two options, switched at the top. */
+  :root {
+    color-scheme: light;
+    --bg: #ffffff; --frame: #f7f8f9; --surface: #ffffff; --sunken: #f7f8f9; --text: #172b4d; --subtle: #44546f; --subtlest: #626f86;
+    --border: #dcdfe4; --line: #ebecf0; --link: #0c66e4; --focus: #388bff;
+    --ok: #216e4e; --ok-bg: #dcfff1; --warn: #a54800; --warn-bg: #fff3eb; --bad: #ae2e24; --bad-bg: #ffeceb;
+    --info: #0055cc; --info-bg: #e9f2ff; --ai: #5e4db2; --ai-bg: #f3f0ff; --grey-bg: #f1f2f4;
+    --primary: #0c66e4; --primary-text: #ffffff; --selected: #e9f2ff; --selected-line: #0c66e4;
+    --shadow: 0 1px 1px #091e4240, 0 0 1px #091e424f;
+    --font: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #1d2125; --frame: #161a1d; --surface: #22272b; --sunken: #1d2125; --text: #dee4ea; --subtle: #9fadbc; --subtlest: #8c9bab;
+      --border: #38414a; --line: #2c333a; --link: #579dff; --focus: #85b8ff;
+      --ok: #7ee2b8; --ok-bg: #1c3329; --warn: #fec195; --warn-bg: #3e2b1a; --bad: #fd9891; --bad-bg: #42221f;
+      --info: #85b8ff; --info-bg: #1c2b41; --ai: #b8acf6; --ai-bg: #2b273f; --grey-bg: #2c333a;
+      --primary: #579dff; --primary-text: #1d2125; --selected: #1c2b41; --selected-line: #579dff;
+      --shadow: 0 1px 1px #03040442, 0 0 1px #03040480;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #1d2125; --frame: #161a1d; --surface: #22272b; --sunken: #1d2125; --text: #dee4ea; --subtle: #9fadbc; --subtlest: #8c9bab;
+    --border: #38414a; --line: #2c333a; --link: #579dff; --focus: #85b8ff;
+    --ok: #7ee2b8; --ok-bg: #1c3329; --warn: #fec195; --warn-bg: #3e2b1a; --bad: #fd9891; --bad-bg: #42221f;
+    --info: #85b8ff; --info-bg: #1c2b41; --ai: #b8acf6; --ai-bg: #2b273f; --grey-bg: #2c333a;
+    --primary: #579dff; --primary-text: #1d2125; --selected: #1c2b41; --selected-line: #579dff;
+    --shadow: 0 1px 1px #03040442, 0 0 1px #03040480;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); background: var(--frame); color: var(--text); font: 14px/1.43 var(--font); }
+  .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .switch { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .switch .label { color: var(--subtle); font-size: 13px; margin-right: 4px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; background: var(--surface); }
+  .seg button { border: none; background: none; padding: 6px 14px; color: var(--subtle); font-weight: 500; }
+  .seg button[aria-pressed="true"] { background: var(--selected); color: var(--info); }
+  .note { color: var(--subtlest); font-size: 12px; }
+  button { font: inherit; cursor: pointer; color: inherit; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+  /* ---------- Jira frame (fixed by Jira) ---------- */
+  .jira { display: grid; grid-template-columns: 220px 1fr; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; box-shadow: var(--shadow); min-height: 640px; }
+  .side { background: var(--frame); border-right: 1px solid var(--border); padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--subtle); }
+  .side .proj { display: flex; gap: 8px; align-items: center; font-weight: 600; color: var(--text); margin-bottom: 12px; }
+  .side .proj i { width: 24px; height: 24px; border-radius: 4px; background: #1f845a; display: inline-block; }
+  .side .grp { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--subtlest); margin: 12px 8px 4px; }
+  .side a { padding: 5px 8px; border-radius: 3px; color: inherit; text-decoration: none; }
+  .side a.on { background: var(--selected); color: var(--info); font-weight: 600; }
+  .content { padding: 20px 28px 32px; min-width: 0; }
+  .crumbs { font-size: 13px; color: var(--subtlest); }
+  .content h1 { font-size: 24px; font-weight: 600; margin: 4px 0 4px; letter-spacing: -.01em; }
+  .frame-note { font-size: 11px; color: var(--subtlest); border: 1px dashed var(--border); border-radius: 3px; padding: 1px 6px; display: inline-block; margin-bottom: 14px; }
+
+  /* ---------- shared UI Kit look ---------- */
+  .lead { color: var(--subtle); margin: 0 0 16px; max-width: 70ch; }
+  .loz { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; padding: 0 5px; border-radius: 3px; line-height: 18px; white-space: nowrap; }
+  .loz.ok { background: var(--ok-bg); color: var(--ok); }
+  .loz.warn { background: var(--warn-bg); color: var(--warn); }
+  .loz.info { background: var(--info-bg); color: var(--info); }
+  .loz.grey { background: var(--grey-bg); color: var(--subtle); }
+  .loz.ai { background: var(--ai-bg); color: var(--ai); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .card h3 { font-size: 14px; margin: 0; display: flex; align-items: center; gap: 8px; }
+  .card .line { color: var(--subtle); font-size: 13px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 12px; font-weight: 600; color: var(--subtle); }
+  .input { border: 2px solid var(--border); border-radius: 3px; padding: 5px 8px; background: var(--sunken); color: var(--text); font: inherit; width: 100%; min-height: 36px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .tag { background: var(--grey-bg); border-radius: 3px; padding: 0 6px; font-size: 12px; }
+  .help { font-size: 12px; color: var(--subtlest); }
+  .toggle { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+  .sw { width: 32px; height: 16px; border-radius: 8px; background: var(--ok); position: relative; flex: none; }
+  .sw::after { content: ""; position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #fff; top: 2px; right: 2px; }
+  .sw.off { background: var(--border); }
+  .sw.off::after { right: auto; left: 2px; }
+  .btn { border-radius: 3px; border: none; padding: 6px 12px; font-weight: 500; background: var(--grey-bg); }
+  .btn.primary { background: var(--primary); color: var(--primary-text); }
+  .btn.subtle { background: transparent; color: var(--subtle); }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .from { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--subtle); flex-wrap: wrap; }
+
+  /* the refresh choice: one radio list, the current one highlighted */
+  .radios { display: flex; flex-direction: column; gap: 2px; }
+  .radio { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 4px; border: none; background: none; text-align: left; width: 100%; }
+  .radio:hover { background: var(--sunken); }
+  .radio .dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); flex: none; }
+  .radio[aria-checked="true"] .dot { border: 4px solid var(--primary); }
+  .radio .hint { margin-left: auto; font-size: 12px; color: var(--subtlest); }
+
+  /* ---------- Option A: summary + tabs ---------- */
+  .summary { display: flex; gap: 8px 18px; flex-wrap: wrap; align-items: center; background: var(--sunken); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; margin-bottom: 18px; font-size: 13px; color: var(--subtle); }
+  .summary b { color: var(--text); font-weight: 600; }
+  .tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--line); margin-bottom: 18px; }
+  .tab { border: none; background: none; padding: 6px 10px 8px; color: var(--subtle); font-weight: 500; position: relative; }
+  .tab[aria-selected="true"] { color: var(--info); }
+  .tab[aria-selected="true"]::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: -2px; height: 2px; background: var(--selected-line); }
+  .tab .count { margin-left: 4px; }
+  .pane { display: none; flex-direction: column; gap: 14px; }
+  .pane.on { display: flex; }
+  .refresh-a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .packs { display: flex; flex-direction: column; }
+  .pack { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .pack:last-child { border-bottom: none; }
+  .pack .name { font-weight: 600; }
+  .pack .desc { font-size: 12px; color: var(--subtlest); }
+
+  /* ---------- Option B: status tiles + one section open ---------- */
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .tile { text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .tile:hover { border-color: var(--subtlest); }
+  .tile[aria-current="true"] { border-color: var(--selected-line); box-shadow: inset 0 0 0 1px var(--selected-line); }
+  .tile .k { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--subtlest); }
+  .tile .v { font-weight: 600; }
+  .sections { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .sec { border-bottom: 1px solid var(--border); background: var(--surface); }
+  .sec:last-child { border-bottom: none; }
+  .sec-head { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; border: none; background: none; padding: 12px 16px; text-align: left; }
+  .sec-head:hover { background: var(--sunken); }
+  .sec-head .chev { color: var(--subtlest); transition: transform .15s; }
+  .sec[data-open="true"] .chev { transform: rotate(90deg); }
+  .sec-head .t { font-weight: 600; }
+  .sec-head .now { font-size: 13px; color: var(--subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sec-body { display: none; padding: 4px 16px 16px 42px; flex-direction: column; gap: 12px; }
+  .sec[data-open="true"] .sec-body { display: flex; }
+  .src { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .src:first-child { border-top: none; padding-top: 0; }
+  .src .who { display: flex; flex-direction: column; gap: 4px; }
+  .src .who b { font-size: 14px; }
+
+  .map { font-size: 12px; color: var(--subtlest); border-top: 1px dashed var(--border); padding-top: 10px; margin-top: 4px; }
+  .variant { display: none; }
+  .variant.on { display: block; }
+  @media (max-width: 820px) {
+    .jira { grid-template-columns: 1fr; }
+    .side { display: none; }
+    .grid2, .refresh-a { grid-template-columns: 1fr; }
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .src { grid-template-columns: 1fr; gap: 8px; }
+    .sec-body { padding-left: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .sec-head .chev { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="switch">
+    <span class="label">Mockup</span>
+    <div class="seg" role="group" aria-label="Layout option">
+      <button id="pick-a" aria-pressed="true" data-variant="a">A · Summary and tabs</button>
+      <button id="pick-b" aria-pressed="false" data-variant="b">B · Status tiles and sections</button>
+    </div>
+    <div class="seg" role="group" aria-label="Theme">
+      <button id="theme-light" data-theme-pick="light" aria-pressed="false">Light</button>
+      <button id="theme-dark" data-theme-pick="dark" aria-pressed="false">Dark</button>
+    </div>
+    <span class="note">Example data from the BIKE demo project. Both use only Forge UI Kit parts: Tabs, Box, Lozenge, RadioGroup, Select, Toggle, Pressable.</span>
+  </div>
+
+  <div class="jira">
+    <nav class="side" aria-label="Project sidebar (drawn by Jira)">
+      <div class="proj"><i></i>Bike Share</div>
+      <a href="#" onclick="return false">Summary</a>
+      <a href="#" onclick="return false">Board</a>
+      <a href="#" onclick="return false">List</a>
+      <div class="grp">Project settings</div>
+      <a href="#" onclick="return false">Details</a>
+      <a href="#" onclick="return false">Access</a>
+      <a href="#" onclick="return false">Issue types</a>
+      <div class="grp">Apps</div>
+      <a href="#" class="on" onclick="return false">Phase Advisor</a>
+    </nav>
+
+    <main class="content">
+      <div class="crumbs">Projects / Bike Share / Project settings</div>
+      <h1>Phase Advisor</h1>
+      <span class="frame-note">Sidebar, breadcrumbs and this title: drawn by Jira. Everything below: ours.</span>
+
+      <!-- ================= Option A ================= -->
+      <section class="variant on" id="variant-a" aria-label="Option A">
+        <div class="summary">
+          <span>Reads architecture and lessons <b>every 15 minutes</b></span>
+          <span><b>3 of 4</b> sources connected</span>
+          <span><b>3</b> rule packs on</span>
+          <span class="loz warn">Repository not set</span>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" id="tab-refresh" aria-selected="true" data-pane="pane-refresh">Refresh</button>
+          <button class="tab" role="tab" id="tab-know" aria-selected="false" data-pane="pane-know">Knowledge <span class="loz grey count">3/4</span></button>
+          <button class="tab" role="tab" id="tab-packs" aria-selected="false" data-pane="pane-packs">Rule packs</button>
+        </div>
+
+        <div class="pane on" id="pane-refresh" role="tabpanel">
+          <div class="refresh-a">
+            <div class="card">
+              <h3>How often the panel reads again</h3>
+              <div class="radios" role="radiogroup" aria-label="Refresh architecture and lessons">
+                <button class="radio" role="radio" aria-checked="false"><span class="dot"></span>Every time the panel opens<span class="hint">slowest, always newest</span></button>
+                <button class="radio" role="radio" aria-checked="true"><span class="dot"></span>Every 15 minutes<span class="hint">default</span></button>
+                <button class="radio" role="radio" aria-checked="false"><span class="dot"></span>Every hour</button>
+                <button class="radio" role="radio" aria-checked="false"><span class="dot"></span>Every 3 hours</button>
+                <button class="radio" role="radio" aria-checked="false"><span class="dot"></span>Once a day<span class="hint">fastest</span></button>
+              </div>
+              <div class="help">Saved when you pick. Applies to everyone in Bike Share.</div>
+            </div>
+            <div class="card">
+              <h3>What this covers</h3>
+              <div class="from"><span class="loz info">Held</span> Architecture page and its 3 view pages</div>
+              <div class="from"><span class="loz info">Held</span> The list of lesson pages</div>
+              <div class="from"><span class="loz ok">Always fresh</span> The Jira ticket, comments and history</div>
+              <div class="help">Anyone can press <b>Refresh now</b> in the panel to read again at once. Saving a lesson also reads again.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pane" id="pane-know" role="tabpanel">
+          <p class="lead">The panel and the Rovo agent read these as the person asking, so each person only gets what they can see.</p>
+          <div class="grid2">
+            <div class="card">
+              <h3>Architecture <span class="loz ok">Connected</span></h3>
+              <div class="line">Bike share architecture · v4 · approved 13 Dec 2026 · 3 views, 16 parts</div>
+              <div class="from"><span class="loz info">Confluence</span> space BIKE</div>
+              <div class="help">Published from Doppelgeist after each approval. Nothing to set here.</div>
+            </div>
+            <div class="card">
+              <h3>Lessons learnt <span class="loz ok">Connected</span></h3>
+              <div class="line">5 lessons found</div>
+              <div class="field"><label for="a-ls">Spaces with lessons (none: all)</label><div class="input" id="a-ls"><span class="tag">Bike Share (BIKE)</span></div></div>
+              <div class="field"><label for="a-lab">Labels</label><div class="input" id="a-lab">lessons-learnt, phase-advisor-lesson</div></div>
+              <div class="toggle"><span class="sw"></span>Also resolved Jira issues with these labels</div>
+            </div>
+            <div class="card">
+              <h3>Code <span class="loz warn">Not set up</span></h3>
+              <div class="field"><label for="a-repo">Repository</label><div class="input" id="a-repo" style="color:var(--subtlest)">https://github.com/team/repo</div></div>
+              <div class="help">Commits and pull requests come from Jira's development information.</div>
+            </div>
+            <div class="card">
+              <h3>Other knowledge <span class="loz ok">Connected</span></h3>
+              <div class="field"><label for="a-ks">Spaces for design notes and standards (none: all)</label><div class="input" id="a-ks"><span class="tag">Bike Share (BIKE)</span><span class="tag">Engineering (ENG)</span></div></div>
+            </div>
+          </div>
+          <div class="actions"><button class="btn primary">Save sources</button><button class="btn">Check connections</button></div>
+        </div>
+
+        <div class="pane" id="pane-packs" role="tabpanel">
+          <div class="card">
+            <div class="packs">
+              <div class="pack"><div><div class="name">Impact</div><div class="desc">Parts and paths the change touches</div></div><span class="loz ok">Always on</span></div>
+              <div class="pack"><div><div class="name">Verification</div><div class="desc">What to retest, and the questions for Verify</div></div><span class="loz ok">Always on</span></div>
+              <div class="pack"><div><div class="name">Interfaces</div><div class="desc">Messages and data between parts</div></div><span class="loz ok">Always on</span></div>
+              <div class="pack"><div><div class="name">Security</div><div class="desc">Auth, secrets and exposed data</div></div><div class="toggle"><span class="sw off"></span>Off</div></div>
+            </div>
+          </div>
+          <div class="actions"><button class="btn">Add a custom pack</button></div>
+        </div>
+
+        <div class="map">UI Kit: summary = Box with Inline and Lozenge · tabs = Tabs · refresh = RadioGroup · cards = Box with a border (xcss) · switches = Toggle.</div>
+      </section>
+
+      <!-- ================= Option B ================= -->
+      <section class="variant" id="variant-b" aria-label="Option B">
+        <div class="tiles">
+          <button class="tile" data-sec="sec-refresh" aria-current="true"><span class="k">Refresh</span><span class="v">Every 15 minutes</span><span class="loz info" style="align-self:start">Default</span></button>
+          <button class="tile" data-sec="sec-know"><span class="k">Architecture</span><span class="v">v4 · 16 parts</span><span class="loz ok" style="align-self:start">Connected</span></button>
+          <button class="tile" data-sec="sec-know"><span class="k">Lessons</span><span class="v">5 lessons</span><span class="loz ok" style="align-self:start">Connected</span></button>
+          <button class="tile" data-sec="sec-know"><span class="k">Code</span><span class="v">No repository</span><span class="loz warn" style="align-self:start">Not set up</span></button>
+        </div>
+
+        <div class="sections">
+          <div class="sec" id="sec-refresh" data-open="true">
+            <button class="sec-head" aria-expanded="true"><span class="chev">›</span><span class="t">Refresh</span><span class="now">Every 15 minutes</span></button>
+            <div class="sec-body">
+              <div class="radios" role="radiogroup" aria-label="Refresh architecture and lessons">
+                <button class="radio" role="radio" aria-checked="false"><span class="dot"></span>Every time the panel opens</button>
+                <button class="radio" role="radio" aria-checked="true"><span class="dot"></span>Every 15 minutes<span class="hint">default</span></button>
+                <button class="radio" role="radio" aria-checked="false"><span class="dot"></span>Every hour</button>
+                <button class="radio" role="radio" aria-checked="false"><span class="dot"></span>Every 3 hours</button>
+                <button class="radio" role="radio" aria-checked="false"><span class="dot"></span>Once a day</button>
+              </div>
+              <div class="help">Holds the architecture pages and the lesson list in between. The Jira ticket is always read fresh. <b>Refresh now</b> in the panel reads again at once.</div>
+            </div>
+          </div>
+
+          <div class="sec" id="sec-know" data-open="false">
+            <button class="sec-head" aria-expanded="false"><span class="chev">›</span><span class="t">Knowledge</span><span class="now">3 of 4 connected · repository not set</span></button>
+            <div class="sec-body">
+              <div class="src">
+                <div class="who"><b>Architecture</b><span class="loz ok" style="align-self:start">Connected</span></div>
+                <div class="line">Bike share architecture · v4 · 3 views, 16 parts. Published from Doppelgeist, nothing to set.</div>
+              </div>
+              <div class="src">
+                <div class="who"><b>Lessons learnt</b><span class="loz ok" style="align-self:start">Connected</span></div>
+                <div class="grid2">
+                  <div class="field"><label for="b-ls">Spaces (none: all)</label><div class="input" id="b-ls"><span class="tag">Bike Share (BIKE)</span></div></div>
+                  <div class="field"><label for="b-lab">Labels</label><div class="input" id="b-lab">lessons-learnt, phase-advisor-lesson</div></div>
+                </div>
+                <div class="toggle" style="margin-top:8px"><span class="sw"></span>Also resolved Jira issues with these labels</div>
+              </div>
+              <div class="src">
+                <div class="who"><b>Code</b><span class="loz warn" style="align-self:start">Not set up</span></div>
+                <div class="field"><label for="b-repo">Repository</label><div class="input" id="b-repo" style="color:var(--subtlest)">https://github.com/team/repo</div></div>
+              </div>
+              <div class="src">
+                <div class="who"><b>Other knowledge</b><span class="loz ok" style="align-self:start">Connected</span></div>
+                <div class="field"><label for="b-ks">Spaces for design notes and standards (none: all)</label><div class="input" id="b-ks"><span class="tag">Bike Share (BIKE)</span><span class="tag">Engineering (ENG)</span></div></div>
+              </div>
+              <div class="actions"><button class="btn primary">Save sources</button><button class="btn">Check connections</button></div>
+            </div>
+          </div>
+
+          <div class="sec" id="sec-packs" data-open="false">
+            <button class="sec-head" aria-expanded="false"><span class="chev">›</span><span class="t">Rule packs</span><span class="now">Impact, Verification, Interfaces on · Security off</span></button>
+            <div class="sec-body">
+              <div class="packs">
+                <div class="pack"><div><div class="name">Impact · Verification · Interfaces</div><div class="desc">Core packs</div></div><span class="loz ok">Always on</span></div>
+                <div class="pack"><div><div class="name">Security</div><div class="desc">Auth, secrets and exposed data</div></div><div class="toggle"><span class="sw off"></span>Off</div></div>
+              </div>
+              <div class="actions"><button class="btn">Add a custom pack</button></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="map">UI Kit: tiles = Pressable with a border · sections = Pressable header that opens one section at a time · refresh = RadioGroup · fields = Select, Textfield, Toggle.</div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+  // option switch
+  document.querySelectorAll('[data-variant]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-variant]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    document.querySelectorAll('.variant').forEach((v) => v.classList.toggle('on', v.id === `variant-${b.dataset.variant}`));
+  }));
+  // theme
+  document.querySelectorAll('[data-theme-pick]').forEach((b) => b.addEventListener('click', () => {
+    document.documentElement.setAttribute('data-theme', b.dataset.themePick);
+    document.querySelectorAll('[data-theme-pick]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+  // A: tabs
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', String(x === t)));
+    document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === t.dataset.pane));
+  }));
+  // radios (both options)
+  document.querySelectorAll('.radios').forEach((g) => g.querySelectorAll('.radio').forEach((r) => r.addEventListener('click', () => {
+    g.querySelectorAll('.radio').forEach((x) => x.setAttribute('aria-checked', String(x === r)));
+  })));
+  // B: one section open; a tile opens its section
+  const openSec = (id) => document.querySelectorAll('.sec').forEach((s) => {
+    const on = s.id === id;
+    s.dataset.open = String(on);
+    s.querySelector('.sec-head').setAttribute('aria-expanded', String(on));
+  });
+  document.querySelectorAll('.sec-head').forEach((h) => h.addEventListener('click', () => {
+    const sec = h.closest('.sec');
+    openSec(sec.dataset.open === 'true' ? null : sec.id);
+  }));
+  document.querySelectorAll('.tile').forEach((t) => t.addEventListener('click', () => {
+    document.querySelectorAll('.tile').forEach((x) => x.setAttribute('aria-current', String(x === t)));
+    openSec(t.dataset.sec);
+  }));
+</script>
+</body>
+</html>

@@ -1,15 +1,29 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Box, Button, Heading, Inline, Label, Link, Lozenge, SectionMessage, Select, Stack, Text, TextArea, Textfield, Toggle, xcss,
+  Box, Button, Heading, Inline, Label, Link, Lozenge, RadioGroup, SectionMessage, Select, Stack, Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, Textfield, Toggle, xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { describeSources } from './knowledge-cards.js';
 import { DEFAULT_REFRESH_MINUTES, REFRESH_CHOICES, REFRESH_LABEL } from './refresh-choices.js';
 
-// @doppel:begin block=settings-page req=R51 design=codegeist-phase-advisor/evidence
+// @doppel:begin block=settings-page req=R51 design=mockups/settings-page.html
 // @doppel:req R51 -- core packs shown as always on; each pack the page switches comes from the stored PackSettings
+// Layout (mockups/settings-page.html, option A): a summary line, then three tabs: Refresh, Knowledge, Rule packs.
 
 const CORE_PACKS_FALLBACK = ['impact', 'verification', 'interfaces'];
+const PACK_WHAT = {
+  impact: 'Parts and paths the change touches',
+  verification: 'What to retest, and the questions for Verify',
+  interfaces: 'Messages and data between parts',
+  security: 'Auth, secrets and exposed data',
+};
+
+const cardStyle = xcss({ borderColor: 'color.border', borderWidth: 'border.width', borderStyle: 'solid', borderRadius: 'border.radius.200', padding: 'space.200', width: '100%' });
+const halfStyle = xcss({ width: '50%' });
+const fullWidth = xcss({ width: '100%' });
+const summaryStyle = xcss({ borderColor: 'color.border', borderWidth: 'border.width', borderStyle: 'solid', borderRadius: 'border.radius.200', paddingInline: 'space.200', paddingBlock: 'space.100' });
+const hairline = xcss({ height: '1px', width: '100%' });
+const Hairline = () => <Box xcss={hairline} backgroundColor="color.background.neutral.hovered" />;
 
 // @doppel:req R51 -- parse an uploaded custom pack; the first problem is named, rule checks are done by RuleEngine on save
 export function parseCustomPack(text) {
@@ -39,8 +53,26 @@ export function withoutCustomPack(packs, name) {
   return { ...packs, custom: (packs.custom ?? []).filter((c) => c.pack !== name) };
 }
 
+/** The packs switched on: the core packs, security when on, the custom packs that are on. */
+export function packsOn(packs, corePacks = CORE_PACKS_FALLBACK) {
+  return corePacks.length + (packs?.security === true ? 1 : 0) + (packs?.custom ?? []).filter((c) => c.on).length;
+}
+
+const packRow = (name, what, right) => (
+  <Stack key={name} space="space.100">
+    <Inline space="space.200" alignBlock="center" spread="space-between">
+      <Stack space="space.0">
+        <Text weight="semibold">{name}</Text>
+        {what ? <Text size="small" color="color.text.subtlest">{what}</Text> : null}
+      </Stack>
+      {right}
+    </Inline>
+    <Hairline />
+  </Stack>
+);
+
 // @doppel:req R51 -- core packs always on, security switch (off by default), custom packs with a switch and an upload field
-function PackForm({ initial, corePacks }) {
+export function PackForm({ initial, corePacks, onChange = () => {} }) {
   const [packs, setPacks] = useState(initial);
   const [upload, setUpload] = useState('');
   const [busy, setBusy] = useState(false);
@@ -52,6 +84,7 @@ function PackForm({ initial, corePacks }) {
       const r = await invoke('savePackSettings', { packs: { security: next.security, custom: next.custom } });
       if (r.ok) {
         setPacks(r.packs);
+        onChange(r.packs);
         setMsg({ appearance: 'success', text: okText });
         return true;
       }
@@ -70,46 +103,33 @@ function PackForm({ initial, corePacks }) {
     if (await persist(withCustomPack(packs, parsed.value), 'Custom pack saved.')) setUpload('');
   };
 
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   return (
     <Stack space="space.200">
-      <Heading size="medium">Rule packs</Heading>
+      <Text color="color.text.subtle">The rules that make the questions in the panel. The core packs are always on.</Text>
+      <Box xcss={cardStyle}>
+        <Stack space="space.100">
+          {corePacks.map((name) => packRow(cap(name), PACK_WHAT[name], <Lozenge appearance="success">Always on</Lozenge>))}
+          {packRow('Security', PACK_WHAT.security, (
+            <Inline space="space.050" alignBlock="center">
+              <Toggle id="security" isChecked={packs.security === true} isDisabled={busy} onChange={(e) => persist({ ...packs, security: typeof e === 'boolean' ? e : !(packs.security === true) }, 'Security pack saved.')} />
+              <Label labelFor="security">{packs.security === true ? 'On' : 'Off'}</Label>
+            </Inline>
+          ))}
+          {(packs.custom ?? []).map((c) => packRow(c.pack, `${c.rules.length} rules · custom`, (
+            <Inline space="space.100" alignBlock="center">
+              <Toggle id={`custom-${c.pack}`} isChecked={c.on} isDisabled={busy} onChange={() => persist(withPackOn(packs, c.pack, !c.on), 'Custom pack saved.')} />
+              <Button appearance="subtle" spacing="compact" isDisabled={busy} onClick={() => persist(withoutCustomPack(packs, c.pack), 'Custom pack removed.')}>Remove</Button>
+            </Inline>
+          )))}
+        </Stack>
+      </Box>
       <Stack space="space.100">
-        <Heading size="small">Core packs</Heading>
-        {corePacks.map((name) => (
-          <Inline key={name} space="space.100" alignBlock="center">
-            <Text>{name}</Text>
-            <Lozenge appearance="success">Always on</Lozenge>
-          </Inline>
-        ))}
+        <Label labelFor="upload">Add a custom pack (JSON: pack, on, rules)</Label>
+        <TextArea id="upload" value={upload} onChange={(e) => setUpload(e.target.value)} />
+        <Inline><Button isDisabled={busy || upload.trim() === ''} onClick={addUpload}>Add custom pack</Button></Inline>
       </Stack>
-
-      <Heading size="small">Optional packs</Heading>
-      <Inline space="space.100" alignBlock="center">
-        <Toggle
-          id="security"
-          isChecked={packs.security === true}
-          isDisabled={busy}
-          onChange={(on) => persist({ ...packs, security: on }, 'Security pack saved.')}
-        />
-        <Label labelFor="security">Security pack</Label>
-      </Inline>
-      {(packs.custom ?? []).map((c) => (
-        <Inline key={c.pack} space="space.100" alignBlock="center">
-          <Toggle
-            id={`custom-${c.pack}`}
-            isChecked={c.on}
-            isDisabled={busy}
-            onChange={(on) => persist(withPackOn(packs, c.pack, on), 'Custom pack saved.')}
-          />
-          <Label labelFor={`custom-${c.pack}`}>{`${c.pack} (${c.rules.length} rules)`}</Label>
-          <Button isDisabled={busy} onClick={() => persist(withoutCustomPack(packs, c.pack), 'Custom pack removed.')}>Remove</Button>
-        </Inline>
-      ))}
-
-      <Label labelFor="upload">Add a custom pack (JSON: pack, on, rules)</Label>
-      <TextArea id="upload" value={upload} onChange={(e) => setUpload(e.target.value)} />
       {msg && <SectionMessage appearance={msg.appearance}><Text>{msg.text}</Text></SectionMessage>}
-      <Button appearance="primary" isDisabled={busy || upload.trim() === ''} onClick={addUpload}>Add custom pack</Button>
     </Stack>
   );
 }
@@ -117,7 +137,7 @@ function PackForm({ initial, corePacks }) {
 // @doppel:req R43 -- what the Phase Advisor expert knows: each source, its state now, and the fields to set it
 const VIA_APPEARANCE = { Confluence: 'inprogress', Jira: 'new', Repository: 'success', 'Teamwork Graph': 'moved' };
 const STATE_LOZENGE = { connected: ['success', 'Connected'], missing: ['moved', 'Not set up'], error: ['removed', 'Cannot read'] };
-const cardStyle = xcss({ borderColor: 'color.border', borderWidth: 'border.width', borderStyle: 'solid', borderRadius: 'border.radius', padding: 'space.150' });
+const CARD_TITLES = { architecture: 'Architecture', lessons: 'Lessons learnt', code: 'Code', knowledge: 'Other knowledge' };
 
 /** Select options for the spaces, with any stored key the person cannot see kept as its key. */
 export function spaceOptions(spaces = [], keys = []) {
@@ -136,11 +156,10 @@ export function SourceCard({ card, children = null }) {
           <Heading size="small">{card.title}</Heading>
           <Lozenge appearance={appearance}>{text}</Lozenge>
         </Inline>
-        {card.lines.map((line) => <Text key={line}>{line}</Text>)}
+        {card.lines.map((line) => <Text key={line} size="small" color="color.text.subtle">{line}</Text>)}
         {(card.via ?? []).length ? (
           // @doppel:req R43 -- where each piece comes from: Confluence, Jira, the repository or Teamwork Graph
           <Stack space="space.050">
-            <Text size="small" weight="bold" color="color.text.subtle">From</Text>
             {card.via.map((v) => (
               <Inline key={v.from + v.what} space="space.100" alignBlock="center">
                 <Lozenge appearance={v.on ? VIA_APPEARANCE[v.from] ?? 'inprogress' : 'default'}>{v.from}</Lozenge>
@@ -160,6 +179,13 @@ export function SourceCard({ card, children = null }) {
   );
 }
 
+/** The four source cards, or placeholders while the check runs. */
+export function sourceCards(sources, checking = false) {
+  const cards = sources ? describeSources(sources) : null;
+  return Object.keys(CARD_TITLES).map((id) => cards?.find((c) => c.id === id)
+    ?? { id, title: CARD_TITLES[id], state: 'missing', lines: [checking ? 'Checking...' : 'Not checked yet.'], links: [], pending: true });
+}
+
 export function KnowledgeSection({ initial, spaces = [], spacesError = null, sources = null, checking = false, onCheck = () => {}, onSave = async () => ({ ok: true }) }) {
   const [form, setForm] = useState({
     lessonSpaces: initial.lessons.spaces,
@@ -173,8 +199,8 @@ export function KnowledgeSection({ initial, spaces = [], spacesError = null, sou
   const options = spaceOptions(spaces, [...form.lessonSpaces, ...form.knowledgeSpaces]);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
   const keysOf = (v) => (Array.isArray(v) ? v.map((o) => o.value) : []);
-  const cards = sources ? describeSources(sources) : null;
-  const card = (id) => cards?.find((c) => c.id === id) ?? { id, title: { architecture: 'Architecture', lessons: 'Lessons learnt', code: 'Code', knowledge: 'Other knowledge' }[id], state: 'missing', lines: [checking ? 'Checking...' : 'Not checked yet.'], links: [] };
+  const cards = sourceCards(sources, checking);
+  const card = (id) => cards.find((c) => c.id === id);
 
   const save = async () => {
     setBusy(true);
@@ -194,33 +220,43 @@ export function KnowledgeSection({ initial, spaces = [], spacesError = null, sou
     }
   };
 
+  // two cards per row, as in the mockup
+  const pair = (a, b) => (
+    <Inline space="space.200" alignBlock="stretch">
+      <Box xcss={halfStyle}>{a}</Box>
+      <Box xcss={halfStyle}>{b}</Box>
+    </Inline>
+  );
   return (
     <Stack space="space.200">
-      <Heading size="medium">What the Phase Advisor expert knows</Heading>
-      <Text>The Rovo agent Phase Advisor explains risks from these sources. It reads them as the person asking, so each person only gets what they can see.</Text>
+      <Text color="color.text.subtle">The panel and the Rovo agent Phase Advisor read these as the person asking, so each person only gets what they can see.</Text>
       {spacesError ? <SectionMessage appearance="warning"><Text>{`The space list could not be read: ${spacesError}`}</Text></SectionMessage> : null}
-      <SourceCard card={card('architecture')}>
-        <Text size="small" color="color.text.subtle">Published to Confluence from Doppelgeist after each approval. Code files open in the repository at the approved commit.</Text>
-      </SourceCard>
-      <SourceCard card={card('lessons')}>
-        <Label labelFor="lesson-spaces">Spaces with lessons learnt (none: all spaces)</Label>
-        <Select inputId="lesson-spaces" isMulti isSearchable options={options} value={picked(options, form.lessonSpaces)} onChange={(v) => set('lessonSpaces')(keysOf(v))} />
-        <Label labelFor="lesson-labels">Labels that mark a lesson (comma-separated)</Label>
-        <Textfield id="lesson-labels" value={form.labels} onChange={(e) => set('labels')(e.target.value)} />
-        <Inline space="space.100" alignBlock="center">
-          <Toggle id="lesson-jira" isChecked={form.jira} onChange={() => set('jira')(!form.jira)} />
-          <Label labelFor="lesson-jira">Also resolved Jira issues with these labels</Label>
-        </Inline>
-      </SourceCard>
-      <SourceCard card={card('code')}>
-        <Label labelFor="repo-url">Repository (https link to GitHub, GitLab or Bitbucket)</Label>
-        <Textfield id="repo-url" placeholder="https://github.com/team/repo" value={form.repoUrl} onChange={(e) => set('repoUrl')(e.target.value)} />
-        <Text size="small" color="color.text.subtle">Commits and pull requests come from Jira's development information: commits whose message names the issue key.</Text>
-      </SourceCard>
-      <SourceCard card={card('knowledge')}>
-        <Label labelFor="knowledge-spaces">Spaces for other pages: design notes, standards (none: all spaces)</Label>
-        <Select inputId="knowledge-spaces" isMulti isSearchable options={options} value={picked(options, form.knowledgeSpaces)} onChange={(v) => set('knowledgeSpaces')(keysOf(v))} />
-      </SourceCard>
+      {pair(
+        <SourceCard card={card('architecture')}>
+          <Text size="small" color="color.text.subtlest">Published to Confluence from Doppelgeist after each approval. Nothing to set here.</Text>
+        </SourceCard>,
+        <SourceCard card={card('lessons')}>
+          <Label labelFor="lesson-spaces">Spaces with lessons learnt (none: all spaces)</Label>
+          <Select inputId="lesson-spaces" isMulti isSearchable options={options} value={picked(options, form.lessonSpaces)} onChange={(v) => set('lessonSpaces')(keysOf(v))} />
+          <Label labelFor="lesson-labels">Labels that mark a lesson (comma-separated)</Label>
+          <Textfield id="lesson-labels" value={form.labels} onChange={(e) => set('labels')(e.target.value)} />
+          <Inline space="space.100" alignBlock="center">
+            <Toggle id="lesson-jira" isChecked={form.jira} onChange={() => set('jira')(!form.jira)} />
+            <Label labelFor="lesson-jira">Also resolved Jira issues with these labels</Label>
+          </Inline>
+        </SourceCard>,
+      )}
+      {pair(
+        <SourceCard card={card('code')}>
+          <Label labelFor="repo-url">Repository (https link to GitHub, GitLab or Bitbucket)</Label>
+          <Textfield id="repo-url" placeholder="https://github.com/team/repo" value={form.repoUrl} onChange={(e) => set('repoUrl')(e.target.value)} />
+          <Text size="small" color="color.text.subtlest">Commits and pull requests come from Jira's development information: commits whose message names the issue key.</Text>
+        </SourceCard>,
+        <SourceCard card={card('knowledge')}>
+          <Label labelFor="knowledge-spaces">Spaces for design notes and standards (none: all spaces)</Label>
+          <Select inputId="knowledge-spaces" isMulti isSearchable options={options} value={picked(options, form.knowledgeSpaces)} onChange={(v) => set('knowledgeSpaces')(keysOf(v))} />
+        </SourceCard>,
+      )}
       {msg ? <SectionMessage appearance={msg.appearance}><Text>{msg.text}</Text></SectionMessage> : null}
       <Inline space="space.100">
         <Button appearance="primary" isDisabled={busy} onClick={save}>Save sources</Button>
@@ -230,10 +266,101 @@ export function KnowledgeSection({ initial, spaces = [], spacesError = null, sou
   );
 }
 
-function Knowledge() {
+/** The fixed list as RadioGroup options: { name, label, value } with the value as text. */
+export const refreshOptions = () => REFRESH_CHOICES.map((m) => ({
+  name: 'refresh-minutes',
+  label: m === DEFAULT_REFRESH_MINUTES ? `${REFRESH_LABEL[m]} (default)` : REFRESH_LABEL[m],
+  value: String(m),
+}));
+
+// how often the panel reads the architecture pages and the lessons again; picked from a fixed list and saved at once
+export function RefreshForm({ initial = DEFAULT_REFRESH_MINUTES, onSave = async () => ({ ok: true }), onSaved = () => {} }) {
+  const [minutes, setMinutes] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const pick = async (e) => {
+    const next = Number(e?.target?.value);
+    if (!REFRESH_CHOICES.includes(next) || next === minutes) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await onSave(next);
+      if (r?.ok) { setMinutes(next); onSaved(next); setMsg({ appearance: 'success', text: `Saved: ${REFRESH_LABEL[next].toLowerCase()}.` }); } else setMsg({ appearance: 'error', text: r?.error ?? 'The choice could not be saved.' });
+    } catch (err) {
+      setMsg({ appearance: 'error', text: err?.message ?? 'The choice could not be saved.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Stack space="space.200">
+      <Inline space="space.200" alignBlock="stretch">
+        <Box xcss={halfStyle}>
+          <Box xcss={cardStyle}>
+            <Stack space="space.100">
+              <Heading size="small">How often the panel reads again</Heading>
+              <RadioGroup name="refresh-minutes" options={refreshOptions()} value={String(minutes)} isDisabled={busy} onChange={pick} />
+              <Text size="small" color="color.text.subtlest">Saved when you pick. Applies to everyone in this project.</Text>
+            </Stack>
+          </Box>
+        </Box>
+        <Box xcss={halfStyle}>
+          <Box xcss={cardStyle}>
+            <Stack space="space.100">
+              <Heading size="small">What this covers</Heading>
+              <Inline space="space.100" alignBlock="center"><Lozenge appearance="inprogress">Held</Lozenge><Text size="small">The architecture page and its view pages</Text></Inline>
+              <Inline space="space.100" alignBlock="center"><Lozenge appearance="inprogress">Held</Lozenge><Text size="small">The list of lesson pages</Text></Inline>
+              <Inline space="space.100" alignBlock="center"><Lozenge appearance="success">Always fresh</Lozenge><Text size="small">The Jira ticket, its comments and history</Text></Inline>
+              <Text size="small" color="color.text.subtlest">Anyone can press Refresh now in the panel to read again at once. Saving a lesson also reads again.</Text>
+            </Stack>
+          </Box>
+        </Box>
+      </Inline>
+      {msg && <SectionMessage appearance={msg.appearance}><Text>{msg.text}</Text></SectionMessage>}
+    </Stack>
+  );
+}
+
+/** The summary facts: refresh text, sources connected of all, packs on, and a warning per source not connected. */
+export function summaryOf({ minutes = DEFAULT_REFRESH_MINUTES, sources = null, packs = null, corePacks = CORE_PACKS_FALLBACK } = {}) {
+  const cards = sources ? describeSources(sources) : null;
+  return {
+    refresh: (REFRESH_LABEL[minutes] ?? REFRESH_LABEL[DEFAULT_REFRESH_MINUTES]).toLowerCase(),
+    connected: cards ? cards.filter((c) => c.state === 'connected').length : null,
+    total: cards ? cards.length : null,
+    packsOn: packs ? packsOn(packs, corePacks) : null,
+    warnings: cards ? cards.filter((c) => c.state !== 'connected').map((c) => `${c.title}: ${c.state === 'error' ? 'cannot read' : 'not set up'}`) : [],
+  };
+}
+
+export function SettingsSummary({ summary }) {
+  const s = summary;
+  return (
+    <Box xcss={summaryStyle} backgroundColor="color.background.neutral.subtle">
+      <Inline space="space.300" alignBlock="center" shouldWrap>
+        <Text color="color.text.subtle">{'Reads architecture and lessons '}<Strong>{s.refresh}</Strong></Text>
+        <Text color="color.text.subtle">{s.connected === null ? 'Checking the sources...' : `${s.connected} of ${s.total} sources connected`}</Text>
+        {s.packsOn !== null ? <Text color="color.text.subtle">{`${s.packsOn} rule pack${s.packsOn === 1 ? '' : 's'} on`}</Text> : null}
+        {s.warnings.map((w) => <Lozenge key={w} appearance="moved">{w}</Lozenge>)}
+      </Inline>
+    </Box>
+  );
+}
+
+/** The tab labels: text only, the knowledge tab with its count once checked. */
+export function tabLabels(summary) {
+  return ['Refresh', summary.connected === null ? 'Knowledge' : `Knowledge (${summary.connected}/${summary.total})`, 'Rule packs'];
+}
+
+// @doppel:req R43,R51 -- page: the summary line, then Refresh, Knowledge and Rule packs as tabs
+export function SettingsPage() {
   const [state, setState] = useState({ loading: true });
+  const [minutes, setMinutes] = useState(DEFAULT_REFRESH_MINUTES);
+  const [packs, setPacks] = useState(null);
   const [sources, setSources] = useState(null);
   const [checking, setChecking] = useState(false);
+  const [tab, setTab] = useState(0);
+
   const check = async () => {
     setChecking(true);
     try {
@@ -245,101 +372,59 @@ function Knowledge() {
       setChecking(false);
     }
   };
-  useEffect(() => {
-    (async () => {
-      try {
-        const r = await invoke('getKnowledge');
-        setState(r?.ok ? { knowledge: r.knowledge, spaces: r.spaces ?? [], spacesError: r.spacesError ?? null } : { error: r?.error ?? 'The sources could not be loaded.' });
-      } catch (e) {
-        setState({ error: e?.message ?? 'The sources could not be loaded.' });
-      }
-    })();
-    check();
-  }, []);
-  if (state.loading) return <Text>Loading the expert's sources...</Text>;
-  if (state.error) return <SectionMessage appearance="error"><Text>{state.error}</Text></SectionMessage>;
-  return (
-    <KnowledgeSection
-      initial={state.knowledge} spaces={state.spaces} spacesError={state.spacesError}
-      sources={sources} checking={checking} onCheck={check}
-      onSave={(knowledge) => invoke('saveKnowledge', { knowledge })}
-    />
-  );
-}
-
-/** The fixed list for the Select: { label, value } per choice. */
-export const refreshOptions = () => REFRESH_CHOICES.map((m) => ({ label: REFRESH_LABEL[m], value: m }));
-
-// how often the panel reads the architecture pages and the lessons again; the person picks from a fixed list and it is saved at once
-export function RefreshForm({ initial = DEFAULT_REFRESH_MINUTES, onSave = async () => ({ ok: true }) }) {
-  const [minutes, setMinutes] = useState(initial);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState(null);
-  const pick = async (opt) => {
-    const next = opt?.value;
-    if (!REFRESH_CHOICES.includes(next)) return;
-    setBusy(true);
-    setMsg(null);
-    try {
-      const r = await onSave(next);
-      if (r?.ok) { setMinutes(next); setMsg({ appearance: 'success', text: 'Saved.' }); } else setMsg({ appearance: 'error', text: r?.error ?? 'The choice could not be saved.' });
-    } catch (e) {
-      setMsg({ appearance: 'error', text: e?.message ?? 'The choice could not be saved.' });
-    } finally {
-      setBusy(false);
-    }
-  };
-  const options = refreshOptions();
-  return (
-    <Stack space="space.100">
-      <Heading size="medium">Refresh</Heading>
-      <Text color="color.text.subtle">How often the panel reads the architecture pages and the lessons again. In between it uses what it read last. The Jira ticket is always read fresh, and a person can press Refresh now in the panel.</Text>
-      <Label labelFor="refresh-minutes">Refresh architecture and lessons</Label>
-      <Select inputId="refresh-minutes" options={options} value={options.find((o) => o.value === minutes) ?? null} isDisabled={busy} onChange={pick} />
-      {msg && <SectionMessage appearance={msg.appearance}><Text>{msg.text}</Text></SectionMessage>}
-    </Stack>
-  );
-}
-
-function Refresh() {
-  const [state, setState] = useState({ loading: true });
-  useEffect(() => {
-    (async () => {
-      try {
-        const r = await invoke('getSettings');
-        setState(r?.ok ? { minutes: r.settings?.refreshMinutes ?? DEFAULT_REFRESH_MINUTES } : { error: r?.error ?? 'The refresh setting could not be loaded.' });
-      } catch (e) {
-        setState({ error: e?.message ?? 'The refresh setting could not be loaded.' });
-      }
-    })();
-  }, []);
-  if (state.loading) return <Text>Loading the refresh setting...</Text>;
-  if (state.error) return <SectionMessage appearance="error"><Text>{state.error}</Text></SectionMessage>;
-  return <RefreshForm initial={state.minutes} onSave={(refreshMinutes) => invoke('saveSettings', { settings: { refreshMinutes } })} />;
-}
-
-// @doppel:req R51 -- page: load the project's PackSettings, then show the pack form
-export function SettingsPage() {
-  const [state, setState] = useState({ loading: true });
 
   useEffect(() => {
     (async () => {
       try {
-        const r = await invoke('getPackSettings');
-        setState(r.ok ? { packs: r.packs, corePacks: r.corePacks ?? CORE_PACKS_FALLBACK } : { error: r.error });
+        const [p, k, s] = await Promise.all([invoke('getPackSettings'), invoke('getKnowledge'), invoke('getSettings')]);
+        if (!p?.ok) { setState({ error: p?.error ?? 'The settings could not be loaded.' }); return; }
+        setPacks(p.packs);
+        if (s?.ok) setMinutes(s.settings?.refreshMinutes ?? DEFAULT_REFRESH_MINUTES);
+        setState({
+          corePacks: p.corePacks ?? CORE_PACKS_FALLBACK,
+          knowledge: k?.ok ? { knowledge: k.knowledge, spaces: k.spaces ?? [], spacesError: k.spacesError ?? null } : null,
+          knowledgeError: k?.ok ? null : (k?.error ?? 'The sources could not be loaded.'),
+          refreshError: s?.ok ? null : (s?.error ?? 'The refresh setting could not be loaded.'),
+        });
       } catch (e) {
         setState({ error: e?.message ?? 'The settings could not be loaded.' });
       }
     })();
+    check();
   }, []);
 
-  if (state.loading) return <Text>Loading...</Text>;
+  if (state.loading) return <Text>Loading the Phase Advisor settings...</Text>;
   if (state.error) return <SectionMessage appearance="error"><Text>{state.error}</Text></SectionMessage>;
+  const summary = summaryOf({ minutes, sources, packs, corePacks: state.corePacks });
+  const labels = tabLabels(summary);
   return (
-    <Stack space="space.400">
-      <Knowledge />
-      <Refresh />
-      <PackForm initial={state.packs} corePacks={state.corePacks} />
+    <Stack space="space.300">
+      <SettingsSummary summary={summary} />
+      <Tabs id="settings-tabs" selected={tab} onChange={setTab}>
+        <TabList>{labels.map((l) => <Tab key={l}>{l}</Tab>)}</TabList>
+        <TabPanel>
+          <Box paddingBlock="space.200" xcss={fullWidth}>
+            {state.refreshError ? <SectionMessage appearance="error"><Text>{state.refreshError}</Text></SectionMessage>
+              : <RefreshForm initial={minutes} onSaved={setMinutes} onSave={(refreshMinutes) => invoke('saveSettings', { settings: { refreshMinutes } })} />}
+          </Box>
+        </TabPanel>
+        <TabPanel>
+          <Box paddingBlock="space.200" xcss={fullWidth}>
+            {state.knowledgeError ? <SectionMessage appearance="error"><Text>{state.knowledgeError}</Text></SectionMessage> : (
+              <KnowledgeSection
+                initial={state.knowledge.knowledge} spaces={state.knowledge.spaces} spacesError={state.knowledge.spacesError}
+                sources={sources} checking={checking} onCheck={check}
+                onSave={(knowledge) => invoke('saveKnowledge', { knowledge })}
+              />
+            )}
+          </Box>
+        </TabPanel>
+        <TabPanel>
+          <Box paddingBlock="space.200" xcss={fullWidth}>
+            <PackForm initial={packs} corePacks={state.corePacks} onChange={setPacks} />
+          </Box>
+        </TabPanel>
+      </Tabs>
     </Stack>
   );
 }

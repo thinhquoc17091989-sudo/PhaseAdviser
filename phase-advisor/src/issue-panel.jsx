@@ -92,8 +92,9 @@ export async function askRovo(open, prompt, wait = (ms) => new Promise((r) => se
 }
 
 // @doppel:req R2,R43 -- the expert is one click away at the top of the panel, not only inside a risk
-// Below the architecture box: the two buttons only. Sources shows what the expert uses on hover and opens
-// the settings on click. Only a missing repository gets its own line: without it no code line can be opened.
+// Below the architecture box: the two buttons only. Settings shows what the expert uses on hover and opens
+// the project settings page on click (refresh, sources, rule packs). Only a missing repository gets its own line:
+// without it no code line can be opened.
 export function AskLine({ onAsk = null, sources = [], onSources = null, error = null }) {
   const items = list(sources);
   if (!onAsk && !onSources) return null;
@@ -104,12 +105,12 @@ export function AskLine({ onAsk = null, sources = [], onSources = null, error = 
       <Inline space="space.100" alignBlock="center" shouldWrap>
         {onAsk ? <Button appearance="discovery" spacing="compact" onClick={() => onAsk(null)}>Ask Phase Advisor</Button> : null}
         {onSources ? (
-          <Tooltip content={`${uses}. Click to change them.`}>
-            <Button appearance="subtle" spacing="compact" onClick={onSources}>Sources</Button>
+          <Tooltip content={`${uses}. Click to change them, or how often they are read again.`}>
+            <Button appearance="subtle" spacing="compact" iconBefore="settings" onClick={onSources}>Settings</Button>
           </Tooltip>
         ) : null}
       </Inline>
-      {noRepo ? <Text size="small" color="color.text.subtle">No repository set, so code lines cannot be opened. Add it under Sources.</Text> : null}
+      {noRepo ? <Text size="small" color="color.text.subtle">No repository set, so code lines cannot be opened. Add it under Settings.</Text> : null}
       {error ? <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage> : null}
     </Stack>
   );
@@ -200,7 +201,7 @@ export function CodePlaces({ places, more = 0 }) {
         }))}
       />
       {more > 0 ? <Text size="small" color="color.text.subtle">{`and ${more} more ${more === 1 ? 'place' : 'places'}; ask Phase Advisor for all of them`}</Text> : null}
-      {ps.every((p) => !p.link) ? <Text size="small" color="color.text.subtle">No repository set, so these lines cannot be opened. A project admin adds it under Sources.</Text> : null}
+      {ps.every((p) => !p.link) ? <Text size="small" color="color.text.subtle">No repository set, so these lines cannot be opened. A project admin adds it under Settings.</Text> : null}
     </Stack>
   );
 }
@@ -1641,7 +1642,7 @@ export const IssuePanel = () => {
     return () => clearTimeout(t);
   }, [pendingAsk, openId, expanded, openRovo]);
 
-  // @doppel:req R43 -- "Sources" opens the project settings page where the expert's sources are set
+  // @doppel:req R43 -- "Settings" opens the project settings page: refresh, the expert's sources, rule packs
   const openSources = useCallback(() => {
     const key = state.panel?.issueKey ?? '';
     const projectKey = key.includes('-') ? key.slice(0, key.lastIndexOf('-')) : undefined;

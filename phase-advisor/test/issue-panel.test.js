@@ -870,15 +870,16 @@ test('the risk details offer Ask Phase Advisor, which opens the agent with the r
   // the sources the expert uses, and the button to the settings page
   const opened = [];
   const withSources = expand(PanelView({ panel, onAsk: () => {}, onSources: () => opened.push('settings') }));
-  find(withSources, 'Button').find((b) => textOf(b.children) === 'Sources').props.onClick();
+  find(withSources, 'Button').find((b) => textOf(b.children) === 'Settings').props.onClick();
+  assert.equal(find(withSources, 'Button').find((b) => textOf(b.children) === 'Settings').props.iconBefore, 'settings');
   assert.deepEqual(opened, ['settings']);
-  // what the expert uses shows on hover over Sources, not as a line; only a missing repository gets a line
+  // what the expert uses shows on hover over Settings, not as a line; only a missing repository gets a line
   const [tip] = find(withSources, 'Tooltip');
   assert.ok(tip.props.content.includes('Uses Architecture: Confluence (approved page) · Lessons learnt: Confluence (all spaces), Jira · Code: no repository set, Jira development information'), tip.props.content);
-  assert.match(tip.props.content, /Teamwork Graph: not connected. Click to change them.$/);
+  assert.match(tip.props.content, /Teamwork Graph: not connected. Click to change them, or how often they are read again.$/);
   const line = textOf(withSources);
   assert.doesNotMatch(line, /Uses Architecture/);
-  assert.match(line, /No repository set, so code lines cannot be opened. Add it under Sources./);
+  assert.match(line, /No repository set, so code lines cannot be opened. Add it under Settings./);
   // the Ask button of a risk sits in the modal's footer, with Close and Mark handled
   const footer = find(expand(PanelView({ panel, openId: row.id, onAsk: () => {} })), 'ModalFooter')[0];
   assert.deepEqual(find(footer.children, 'Button').map((b) => textOf(b.children)), ['Ask Phase Advisor', 'Close', 'Mark handled']);

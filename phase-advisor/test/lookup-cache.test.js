@@ -229,7 +229,7 @@ test('an unreadable setting falls back to 15 minutes', async () => {
 
 /** Bundles settings-page.jsx with plain-string stand-ins for the Forge components, as the panel test does. */
 async function loadSettingsModule() {
-  const names = ['Box', 'Button', 'Heading', 'Inline', 'Label', 'Link', 'Lozenge', 'SectionMessage', 'Select', 'Stack', 'Text', 'TextArea', 'Textfield', 'Toggle'];
+  const names = ['Box', 'Button', 'Heading', 'Inline', 'Label', 'Link', 'Lozenge', 'RadioGroup', 'SectionMessage', 'Select', 'Stack', 'Strong', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Textfield', 'Toggle'];
   const stubs = {
     '@forge/react': `${names.map((n) => `export const ${n} = '${n}';`).join('\n')}\nexport const xcss = (s) => s;\nexport default { render() {} };`,
     '@forge/bridge': 'export const invoke = async () => ({});',
@@ -249,8 +249,45 @@ async function loadSettingsModule() {
   return import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}`);
 }
 
-test('the settings page offers the fixed list, in order, and the stored choice is the one shown', async () => {
+const SOURCES = {
+  architecture: { connected: true, title: 'Bike share architecture', version: 4, views: 3, parts: 16, requirements: 9 },
+  lessons: { pages: 5, labels: ['lessons-learnt'], spaces: ['BIKE'] },
+  code: { repoUrl: '' },
+  knowledge: { pages: 12, spaces: null },
+};
+
+test('the refresh tab offers the fixed list, in order, with the default marked', async () => {
   const { refreshOptions } = await loadSettingsModule();
-  assert.deepEqual(refreshOptions().map((o) => o.value), [0, 15, 60, 180, 1440]);
-  assert.deepEqual(refreshOptions().map((o) => o.label), ['Every time the panel opens', 'Every 15 minutes', 'Every hour', 'Every 3 hours', 'Once a day']);
+  assert.deepEqual(refreshOptions().map((o) => o.value), ['0', '15', '60', '180', '1440']);
+  assert.deepEqual(refreshOptions().map((o) => o.label), ['Every time the panel opens', 'Every 15 minutes (default)', 'Every hour', 'Every 3 hours', 'Once a day']);
+  assert.ok(refreshOptions().every((o) => o.name === 'refresh-minutes'));
+});
+
+test('the summary line: refresh, sources connected, packs on, and a tag per source not set up', async () => {
+  const { summaryOf, packsOn, tabLabels, SettingsSummary, sourceCards } = await loadSettingsModule();
+  assert.equal(packsOn({ security: true, custom: [{ pack: 'x', on: true }, { pack: 'y', on: false }] }, ['impact', 'verification', 'interfaces']), 5);
+  assert.equal(packsOn({ security: false, custom: [] }), 3);
+
+  const waiting = summaryOf({ minutes: 60, sources: null, packs: { security: false, custom: [] } });
+  assert.deepEqual(waiting, { refresh: 'every hour', connected: null, total: null, packsOn: 3, warnings: [] });
+  assert.deepEqual(tabLabels(waiting), ['Refresh', 'Knowledge', 'Rule packs']);
+
+  const s = summaryOf({ minutes: 15, sources: SOURCES, packs: { security: true, custom: [] } });
+  assert.equal(s.refresh, 'every 15 minutes');
+  assert.equal(s.total, 4);
+  assert.equal(s.packsOn, 4);
+  assert.ok(s.warnings.some((w) => /^Code: not set up$/.test(w)), s.warnings.join(' | '));
+  assert.equal(s.connected + s.warnings.length, 4);
+  assert.deepEqual(tabLabels(s), ['Refresh', `Knowledge (${s.connected}/4)`, 'Rule packs']);
+
+  const tree = SettingsSummary({ summary: s });
+  const text = JSON.stringify(tree);
+  assert.match(text, /every 15 minutes/);
+  assert.match(text, /sources connected/);
+  assert.match(text, /4 rule packs on/);
+  assert.match(text, /Code: not set up/);
+
+  // before the check: four placeholder cards in a fixed order
+  assert.deepEqual(sourceCards(null, true).map((c) => [c.id, c.lines[0]]), [['architecture', 'Checking...'], ['lessons', 'Checking...'], ['code', 'Checking...'], ['knowledge', 'Checking...']]);
+  assert.deepEqual(sourceCards(SOURCES).map((c) => c.id), ['architecture', 'lessons', 'code', 'knowledge']);
 });
