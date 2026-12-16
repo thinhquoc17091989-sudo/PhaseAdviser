@@ -28,6 +28,9 @@ const factValue = xcss({ flexGrow: 1 });
 // a thin grey line: between the rows, and between the parts of a card
 const hairline = xcss({ height: '1px', width: '100%' });
 export const Hairline = () => <Box xcss={hairline} backgroundColor="color.background.neutral.hovered" />;
+// a heading's underline: 2 px, like the line under the tab labels
+const headerLine = xcss({ height: '2px', width: '100%' });
+export const HeaderLine = () => <Box xcss={headerLine} backgroundColor="color.background.neutral.hovered" />;
 // the time column of the timeline
 const timeColumn = xcss({ width: '96px', minWidth: '96px' });
 // the number of a why, and the bar of needed fields in the lesson window
@@ -707,17 +710,21 @@ export function LessonCard({ concern }) {
 // @doppel:req R43 -- the lessons that match the change, above the tabs: one line each, one card open at a time
 export function LessonsBlock({ concerns = [], lessonCount = null, path = [], openId = undefined, onOpen = () => {}, onAddLesson = null }) {
   const cs = list(concerns);
-  // nothing chosen yet: the first lesson is open
-  const shownId = openId === undefined ? (cs[0]?.id ?? null) : openId;
+  // all lessons start closed; a click opens one
+  const shownId = openId ?? null;
   return (
     <Stack space="space.075">
-      <Inline space="space.100" alignBlock="center" spread="space-between">
-        <Inline space="space.075" alignBlock="baseline">
-          <Heading size="small">Lessons learnt</Heading>
-          {cs.length ? <Text color="color.text.subtlest">{`· ${cs.length} match${cs.length === 1 ? 'es' : ''} this change`}</Text> : null}
+      <Stack space="space.050">
+        <Inline space="space.100" alignBlock="center" spread="space-between">
+          <Inline space="space.075" alignBlock="baseline">
+            <Heading size="small">Lessons learnt</Heading>
+            {cs.length ? <Text color="color.text.subtlest">{`· ${cs.length} match${cs.length === 1 ? 'es' : ''} this change`}</Text> : null}
+          </Inline>
+          {onAddLesson ? <Button appearance="discovery" iconBefore="add" spacing="compact" onClick={onAddLesson}>Add a lesson</Button> : null}
         </Inline>
-        {onAddLesson ? <Button appearance="discovery" iconBefore="add" spacing="compact" onClick={onAddLesson}>Add a lesson</Button> : null}
-      </Inline>
+        {/* the line under the header, as thick as the one under the tabs */}
+        <HeaderLine />
+      </Stack>
       <PathLine path={path} />
       {cs.length ? (
         <Stack space="space.025">
@@ -1708,8 +1715,8 @@ export const IssuePanel = () => {
     }
   };
 
-  // docs/ai-strategy.html section 8 -- the lesson rows (one card open; undefined: the first) and the Add a lesson window
-  const [lessonOpenId, setLessonOpenId] = useState(undefined);
+  // docs/ai-strategy.html section 8 -- the lesson rows (at most one card open, none at first) and the Add a lesson window
+  const [lessonOpenId, setLessonOpenId] = useState(null);
   const [lesson, setLesson] = useState(null);
   const openLesson = () => setLesson({ mode: 'paste', fiveWhy: '', fields: emptyLesson(state.panel?.issueKey ?? null, state.panel?.directBlocks), ai: [], question: null, error: null, page: null });
   // an edited field is the person's own: its AI tag goes

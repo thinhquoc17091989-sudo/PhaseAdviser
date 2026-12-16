@@ -952,7 +952,7 @@ const CONCERN = {
   when: 'A dock reports a value it has not read yet', cause: 'The network took it as the truth', check: 'Reboot a terminal during a status poll',
 };
 
-test('lessons sit above the tabs, one line each; the first is open; a click opens another; Add a lesson is a discovery button', async () => {
+test('lessons sit above the tabs, one line each under a header line; all closed; a click opens one; Add a lesson is a discovery button', async () => {
   const { PanelView } = await loadPanelModule();
   const { resolvers } = setup();
   const { panel } = await resolvers.getPanel(req('BIKE-4'));
@@ -971,9 +971,20 @@ test('lessons sit above the tabs, one line each; the first is open; a click open
   assert.equal(find(rows[0].children, 'Text').find((t) => t.props.maxLines === 1) != null, true);
   assert.match(textOf(rows[0].children), /▣ Dock network · same situation/);
   assert.match(textOf(rows[1].children), /▣ Dock terminals · changed part/);
-  // the first card is open: why, watch for, cause, check, the page
-  for (const s of [CONCERN.reasons[0], CONCERN.when, CONCERN.cause, CONCERN.check, 'Open the lesson ↗']) assert.ok(text.includes(s), s);
-  assert.ok(!text.includes(second.reasons[0]), 'only one card is open');
+  // all cards start closed
+  for (const s of [CONCERN.when, CONCERN.cause, CONCERN.check, second.reasons[0], 'Open the lesson ↗']) assert.ok(!text.includes(s), `closed: ${s}`);
+  // the line under the header: 2 px, between the heading and the first row
+  const order = [];
+  walk(tree, (n) => {
+    if (n.type === 'Heading' && textOf(n.children) === 'Lessons learnt') order.push('heading');
+    else if (n.type === 'Box' && n.props.xcss?.height === '2px') order.push('underline');
+    else if (n === rows[0]) order.push('row');
+  });
+  assert.deepEqual(order.slice(0, 3), ['heading', 'underline', 'row']);
+  // a clicked card: why, watch for, cause, check, the page; only one is open
+  const first = textOf(expand(PanelView({ panel: withLessons, lessonOpenId: CONCERN.id })));
+  for (const s of [CONCERN.reasons[0], CONCERN.when, CONCERN.cause, CONCERN.check, 'Open the lesson ↗']) assert.ok(first.includes(s), s);
+  assert.ok(!first.includes(second.reasons[0]), 'only one card is open');
   rows[1].props.onClick();
   assert.equal(opened, '501');
   const other = textOf(expand(PanelView({ panel: withLessons, lessonOpenId: '501' })));
