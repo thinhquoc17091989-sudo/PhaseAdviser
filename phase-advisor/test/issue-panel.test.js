@@ -1049,4 +1049,42 @@ test('Add a lesson: one form with every field and the 5-why helper; AI-filled fi
   assert.equal(find(saved, 'Link')[0].props.href, '/wiki/x');
 });
 
+// the panel keeps its Confluence lookups for the time the project chose: the line says how old they are
+test('the refresh line shows only when held lookups were used, and Refresh now calls back', async () => {
+  const { RefreshLine, PanelView } = await loadPanelModule();
+  assert.deepEqual(expand(RefreshLine({ lookups: null })), []);
+  const calls = [];
+  const line = expand(RefreshLine({ lookups: { readAgo: '12 minutes', everyMinutes: 60 }, onRefresh: () => calls.push('refresh') }));
+  assert.match(textOf(line), /Architecture and lessons read 12 minutes ago\./);
+  const button = find(line, 'Button').find((b) => textOf(b.children) === 'Refresh now');
+  button.props.onClick();
+  assert.deepEqual(calls, ['refresh']);
+  assert.equal(find(expand(RefreshLine({ lookups: { readAgo: '1 hour' }, onRefresh: () => {}, busy: true })), 'Button')[0].props.isDisabled, true, 'not while a read is running');
+
+  const { resolvers } = setup();
+  const { panel } = await resolvers.getPanel(req('BIKE-4'));
+  assert.doesNotMatch(textOf(expand(PanelView({ panel }))), /Refresh now/);
+  assert.match(textOf(expand(PanelView({ panel: { ...panel, lookups: { readAgo: '3 hours', everyMinutes: 1440 } }, onRefresh: () => {} }))), /read 3 hours ago/);
+  // a panel that could not find the architecture also says it, so a page published a moment ago can be read at once
+  const none = { status: 'no-pages', issueKey: 'BIKE-4', projectKey: 'BIKE', message: 'No architecture pages found for this project.', lookups: { readAgo: '4 minutes', everyMinutes: 15 } };
+  assert.match(textOf(expand(PanelView({ panel: none, onRefresh: () => {} }))), /Refresh now/);
+});
+
+// a line between the lessons and the phase tabs
+test('a thin line separates the lessons from the tabs', async () => {
+  const { PanelView } = await loadPanelModule();
+  const { resolvers } = setup();
+  const { panel } = await resolvers.getPanel(req('BIKE-4'));
+  const order = [];
+  walk(expand(PanelView({ panel })), (n) => {
+    if (n.type === 'Heading' && textOf(n.children) === 'Lessons learnt') order.push('lessons');
+    else if (n.type === 'Box' && n.props.backgroundColor === 'color.background.neutral.hovered') order.push('line');
+    else if (n.type === 'Tabs' && n.props.id === 'phase-tabs') order.push('tabs');
+  });
+  const lessons = order.indexOf('lessons');
+  const tabs = order.indexOf('tabs');
+  assert.ok(lessons >= 0 && tabs > lessons, 'the lessons come before the tabs');
+  assert.equal(order[tabs - 1], 'line', 'a line right before the tabs');
+});
+
 // @doppel:end block=issue-panel

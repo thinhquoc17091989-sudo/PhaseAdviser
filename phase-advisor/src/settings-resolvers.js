@@ -7,6 +7,7 @@ import { checkSources, createKnowledgeStore, listSpaces, validateKnowledge } fro
 import { createModelReader } from './model-reader.js';
 import { createViewerClient } from './issue-panel-resolvers.js';
 import { createReviewState } from './review-state.js';
+import { REFRESH_CHOICES } from './refresh-choices.js';
 
 // @doppel:begin block=settings-page req=R15,R23,R25,R51 design=codegeist-phase-advisor/evidence
 
@@ -55,6 +56,10 @@ export function validateSettingsInput(input) {
     const v = input.maxPostsPerHour;
     if (!Number.isInteger(v) || v < 0) return { error: 'maxPostsPerHour must be a whole number of 0 or more.' };
     out.maxPostsPerHour = v;
+  }
+  if (input.refreshMinutes !== undefined) {
+    if (!REFRESH_CHOICES.includes(input.refreshMinutes)) return { error: `refreshMinutes must be one of: ${REFRESH_CHOICES.join(', ')}.` };
+    out.refreshMinutes = input.refreshMinutes;
   }
   if (input.agingThresholds !== undefined) {
     if (!isObj(input.agingThresholds)) return { error: 'agingThresholds must map a column id to hours.' };

@@ -1129,6 +1129,17 @@ export function ViewSwitcher({ panel, viewId, onView = () => {} }) {
 }
 
 // @doppel:req R43,R45 -- what the risks were checked against, and a warning when the diagrams do not match the approved architecture
+/** "Architecture and lessons read 12 minutes ago. Refresh now": shown only when this open used held lookups. */
+export function RefreshLine({ lookups = null, busy = false, onRefresh = null }) {
+  if (!lookups?.readAgo) return null;
+  return (
+    <Inline space="space.100" alignBlock="center">
+      <Text size="small" color="color.text.subtle">{`Architecture and lessons read ${lookups.readAgo} ago.`}</Text>
+      {onRefresh ? <Button appearance="subtle" spacing="compact" isDisabled={busy} onClick={() => onRefresh()}>Refresh now</Button> : null}
+    </Inline>
+  );
+}
+
 export function SnapshotLine({ panel }) {
   const s = panel?.snapshot;
   if (!s) return null;
@@ -1385,17 +1396,20 @@ export function PanelView({
   showLow = false, onShowLow = () => {}, onSkip = null, onStage = null,
   onExpand = () => {}, onView = () => {}, onAsk = null, askError = null, onSources = null,
   pick = {}, onTogglePart, onSetParts, onPickView, onToggleKind, onDescription, onSave,
-  onDecideNewPart = null, onAddLesson = null, lessonWizard = null, lessonProps = {}, lessonOpenId = undefined, onLessonOpen = () => {},
+  onDecideNewPart = null, onAddLesson = null, onRefresh = null, lessonWizard = null, lessonProps = {}, lessonOpenId = undefined, onLessonOpen = () => {},
 }) {
   if (panel?.status === 'insufficient') {
     return (
-      <InsufficientForm
-        panel={panel} form={form ?? { blocks: [], changeKinds: panel.changeKinds, description: panel.description }}
-        busy={busy} error={formError} pick={pick}
-        onTogglePart={onTogglePart} onSetParts={onSetParts} onPickView={onPickView}
-        onToggleKind={onToggleKind} onDescription={onDescription} onSave={onSave}
-        onDecideNewPart={onDecideNewPart}
-      />
+      <Stack space="space.100">
+        <InsufficientForm
+          panel={panel} form={form ?? { blocks: [], changeKinds: panel.changeKinds, description: panel.description }}
+          busy={busy} error={formError} pick={pick}
+          onTogglePart={onTogglePart} onSetParts={onSetParts} onPickView={onPickView}
+          onToggleKind={onToggleKind} onDescription={onDescription} onSave={onSave}
+          onDecideNewPart={onDecideNewPart}
+        />
+        <RefreshLine lookups={panel?.lookups ?? null} busy={busy} onRefresh={onRefresh} />
+      </Stack>
     );
   }
   const message = statusMessage(panel);
@@ -1430,6 +1444,7 @@ export function PanelView({
       {ok ? <AskLine onAsk={onAsk} sources={panel.sources} onSources={onSources} error={askError} /> : null}
       {ok ? <CodeLine panel={panel} /> : null}
       {ok ? <SnapshotLine panel={panel} /> : null}
+      <RefreshLine lookups={panel?.lookups ?? null} busy={busy} onRefresh={onRefresh} />
       {ok ? <HistoryBlock history={panel.history} /> : null}
       {list(panel?.unknownLabels).map((l, i) => (
         <SectionMessage key={i} appearance="warning"><Text>{`The CR label "${typeof l === 'string' ? l : (l.label ?? l.block ?? JSON.stringify(l))}" names a part that is not in the approved architecture. If it is a new part, the architecture needs an update and a review first.`}</Text></SectionMessage>
@@ -1439,6 +1454,7 @@ export function PanelView({
       ) : null}
       {ok ? <NewPartCard card={panel.newPart ?? null} busy={busy} onDecide={panel?.history?.frozen ? null : onDecideNewPart} /> : null}
       {ok ? <LessonsBlock concerns={panel.concerns} lessonCount={panel.lessonCount ?? null} path={panel.path} openId={lessonOpenId} onOpen={onLessonOpen} onAddLesson={panel?.history?.frozen ? null : onAddLesson} /> : null}
+      {ok ? <Hairline /> : null}
       <FilterLine filter={filter} selectedId={selectedId} selectedTitle={rows.find((r) => r.id === selectedId)?.title ?? null} blockName={blockName} openCount={openRows.length} inside={inside} onShowAll={onShowAll} onView={onView} />
       {markError && !open ? <SectionMessage appearance="error"><Text>{markError}</Text></SectionMessage> : null}
       {ok && rows.length > 0 ? (
@@ -1504,9 +1520,10 @@ export const IssuePanel = () => {
   const [form, setForm] = useState(null);
   const [formError, setFormError] = useState(null);
 
-  const load = useCallback(async () => {
+  // refresh: ask Confluence again instead of using the lookups the project holds
+  const load = useCallback(async (refresh = false) => {
     try {
-      const r = await invoke('getPanel');
+      const r = await (refresh === true ? invoke('getPanel', { refresh: true }) : invoke('getPanel'));
       if (r?.ok && r.panel?.status === 'insufficient') {
         setForm((f) => f ?? { blocks: [], changeKinds: list(r.panel.changeKinds), description: r.panel.description ?? '' });
       }
@@ -1743,7 +1760,9 @@ export const IssuePanel = () => {
     }
   };
   // a saved lesson counts at once: the panel is read again when the window closes
-  const closeLesson = () => { const saved = lesson?.page != null; setLesson(null); if (saved) load(); };
+  const closeLesson = () => { const saved = lesson?.page != null; setLesson(null); if (saved) load(true); };
+  // "Refresh now": the architecture pages and lessons are read again, whatever the project holds
+  const refreshNow = async () => { setBusy(true); try { await load(true); } finally { setBusy(false); } };
 
   const toggle = (key) => (v) => setForm((f) => {
     const cur = list(f?.[key]);
@@ -1820,6 +1839,7 @@ export const IssuePanel = () => {
       onSave={save}
       onDecideNewPart={decideNewPart}
       onAddLesson={openLesson}
+      onRefresh={refreshNow}
       lessonWizard={lesson}
       lessonProps={{ onField: lessonField, onFiveWhy: (t) => setLesson((w) => ({ ...w, fiveWhy: t.slice(0, 8000) })), onMode: (m) => setLesson((w) => ({ ...w, mode: m })), onDraft: draftFromFiveWhy, onAsk: askNextWhy, onSave: saveLesson, onClose: closeLesson }}
       lessonOpenId={lessonOpenId}

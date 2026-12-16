@@ -15,6 +15,7 @@ export const transitionKey = (issue) => `transition:${issue}`;
 export const modelKey = (pageId, version) => `model:${pageId}:${version}`;
 export const confirmedKey = (issue) => `confirmed:${issue}`;
 export const impactKey = (hash) => `impact:${hash}`;
+export const lookupKey = (hash) => `lookup:${hash}`;
 export const timelineKey = (issue) => `timeline:${issue}`;
 export const seenKey = (issue, account) => `seen:${issue}:${account}`;
 // @doppel:req R43 -- the stage a person moved the ticket to, with the button in the panel: { stage, by, at, reason }
@@ -174,6 +175,12 @@ export function createReviewState({ kvs } = {}) {
     cache: {
       get: async (pageId, version) => (await get(modelKey(pageId, version))) ?? undefined,
       set: (pageId, version, value) => put(modelKey(pageId, version), value),
+    },
+
+    // the held Confluence lookups (lookup-cache.js): one answer per person and request, with the time it was read
+    lookups: {
+      get: async (hash) => (await get(lookupKey(hash))) ?? undefined,
+      set: (hash, value) => put(lookupKey(hash), value),
     },
 
     // @doppel:req R44 -- the cache shape impact-mapper expects: keyed by the CR content hash, a miss is undefined

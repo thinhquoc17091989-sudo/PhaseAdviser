@@ -86,6 +86,7 @@ The submission targets the Rovo, `rovo:mcp` and Teamwork Graph bonus prizes, and
 - The block boxes for a clickable diagram are in the exchange format, but the app shows the view as an image. It has no clickable renderer yet.
 - The unattended specialist panel, phase inference and the scheduled scan are parked in the code and not wired into the manifest. This text claims nothing about them.
 - Forge LLMs are used for three things only: the AI sketch with the new-part suggestion, matching lessons to the CR, and reading a pasted 5-why, and asking the next why. Each answer is cached by the CR text and is a suggestion (see `docs/ai-strategy.html`).
+- The panel holds what it read from Confluence (the architecture page, its view pages and the lesson list) for a time the project picks on the settings page: every open, 15 minutes (the default), 1 hour, 3 hours or a day. The Jira ticket is always read fresh. A person can press "Refresh now" in the panel, and saving a lesson refreshes it. What one person found is held for that person only.
 
 ## What's next
 

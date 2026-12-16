@@ -5,6 +5,8 @@ import { answerEvent, noteEvent, withEvent } from './timeline.js';
 import { createKnowledgeStore } from './knowledge.js';
 import { draftLesson as defaultDraftLesson, LESSON_LABEL, LESSONS_LEARNT_LABEL, lessonPageBody, lessonTitle, nextWhyQuestion as defaultNextWhy, validateLesson } from './lessons.js';
 import { plainText } from './marks.js';
+import { ago, DEFAULT_REFRESH_MINUTES, withLookupCache } from './lookup-cache.js';
+import { createSettingsStore } from './settings.js';
 
 // @doppel:begin block=issue-panel req=R35,R43,R44,R53 design=codegeist-phase-advisor/evidence/analysis
 
@@ -138,17 +140,32 @@ export function createIssuePanelResolvers({
   draftLesson = defaultDraftLesson,
   nextWhy = defaultNextWhy,
   knowledgeStore = createKnowledgeStore(),
+  settingsStore = createSettingsStore(),
   llm,
   reasonerEnabled = false,
   now = () => Date.now(),
 } = {}) {
+  // The Confluence lookups are held for the time the project chose (the issue key starts with the project key).
+  // `refresh` asks Confluence anyway; the new answers are kept.
+  async function panelClient(issueKey, req, refresh = false) {
+    let minutes = DEFAULT_REFRESH_MINUTES;
+    try { minutes = (await settingsStore.getProjectSettings(issueKey.split('-')[0])).refreshMinutes; } catch { /* the default applies */ }
+    const held = withLookupCache(client, {
+      store: reviewState.lookups, scope: req?.context?.accountId ?? '', ttlMs: minutes * 60000, refresh, now,
+    });
+    return { held, minutes };
+  }
   return {
     // @doppel:req R43 -- run or read the analysis as the viewing user; the panel JSON carries the overlay data URI in view.image
     async getPanel(req) {
       const issueKey = issueKeyOf(req);
       if (!issueKey) return fail('No valid Jira issue in this context.');
       try {
-        const panel = await getCrRisks(issueKey, { client, reviewState, llm, reasonerEnabled, now });
+        const { held, minutes } = await panelClient(issueKey, req, req?.payload?.refresh === true);
+        const panel = await getCrRisks(issueKey, { client: held, reviewState, llm, reasonerEnabled, now });
+        // what this open took from the held lookups: the line "read 12 minutes ago · Refresh now"
+        const used = held.lookupInfo();
+        if (panel && typeof panel === 'object' && used.cachedAt !== null) panel.lookups = { readAgo: ago(now() - used.cachedAt), everyMinutes: minutes };
         // @doppel:req R43 -- what came after this person's last visit is fresh: a dot in the timeline and on the rows
         const viewer = req?.context?.accountId;
         if (viewer && Array.isArray(panel?.timeline) && typeof reviewState.getSeen === 'function') {

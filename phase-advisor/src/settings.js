@@ -1,4 +1,5 @@
 import { validateCustomPack } from './rule-engine.js';
+import { DEFAULT_REFRESH_MINUTES, REFRESH_CHOICES } from './refresh-choices.js';
 
 // @doppel:begin block=settings-store req=R15,R16,R25,R51 design=codegeist-phase-advisor/auto-advice
 
@@ -13,6 +14,8 @@ export const DEFAULT_PROJECT_SETTINGS = Object.freeze({
   cooldownMinutes: 30,
   maxPostsPerHour: 20,
   agingThresholds: Object.freeze({}),
+  // how long the panel keeps its Confluence lookups (architecture page, view pages, lessons): see lookup-cache.js
+  refreshMinutes: DEFAULT_REFRESH_MINUTES,
 });
 
 export const DEFAULT_SITE_SETTINGS = Object.freeze({
@@ -40,6 +43,7 @@ export function isValidProjectSettings(s) {
   if (s.evidenceScope !== 'project' && s.evidenceScope !== 'site') return false;
   if (!posNum(s.cooldownMinutes) || !posInt(s.maxPostsPerHour)) return false;
   if (!isObj(s.agingThresholds)) return false;
+  if (!REFRESH_CHOICES.includes(s.refreshMinutes)) return false;
   return Object.values(s.agingThresholds).every((h) => typeof h === 'number' && Number.isFinite(h) && h > 0);
 }
 

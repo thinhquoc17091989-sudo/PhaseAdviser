@@ -4,6 +4,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { describeSources } from './knowledge-cards.js';
+import { DEFAULT_REFRESH_MINUTES, REFRESH_CHOICES, REFRESH_LABEL } from './refresh-choices.js';
 
 // @doppel:begin block=settings-page req=R51 design=codegeist-phase-advisor/evidence
 // @doppel:req R51 -- core packs shown as always on; each pack the page switches comes from the stored PackSettings
@@ -266,6 +267,57 @@ function Knowledge() {
   );
 }
 
+/** The fixed list for the Select: { label, value } per choice. */
+export const refreshOptions = () => REFRESH_CHOICES.map((m) => ({ label: REFRESH_LABEL[m], value: m }));
+
+// how often the panel reads the architecture pages and the lessons again; the person picks from a fixed list and it is saved at once
+export function RefreshForm({ initial = DEFAULT_REFRESH_MINUTES, onSave = async () => ({ ok: true }) }) {
+  const [minutes, setMinutes] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const pick = async (opt) => {
+    const next = opt?.value;
+    if (!REFRESH_CHOICES.includes(next)) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await onSave(next);
+      if (r?.ok) { setMinutes(next); setMsg({ appearance: 'success', text: 'Saved.' }); } else setMsg({ appearance: 'error', text: r?.error ?? 'The choice could not be saved.' });
+    } catch (e) {
+      setMsg({ appearance: 'error', text: e?.message ?? 'The choice could not be saved.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const options = refreshOptions();
+  return (
+    <Stack space="space.100">
+      <Heading size="medium">Refresh</Heading>
+      <Text color="color.text.subtle">How often the panel reads the architecture pages and the lessons again. In between it uses what it read last. The Jira ticket is always read fresh, and a person can press Refresh now in the panel.</Text>
+      <Label labelFor="refresh-minutes">Refresh architecture and lessons</Label>
+      <Select inputId="refresh-minutes" options={options} value={options.find((o) => o.value === minutes) ?? null} isDisabled={busy} onChange={pick} />
+      {msg && <SectionMessage appearance={msg.appearance}><Text>{msg.text}</Text></SectionMessage>}
+    </Stack>
+  );
+}
+
+function Refresh() {
+  const [state, setState] = useState({ loading: true });
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await invoke('getSettings');
+        setState(r?.ok ? { minutes: r.settings?.refreshMinutes ?? DEFAULT_REFRESH_MINUTES } : { error: r?.error ?? 'The refresh setting could not be loaded.' });
+      } catch (e) {
+        setState({ error: e?.message ?? 'The refresh setting could not be loaded.' });
+      }
+    })();
+  }, []);
+  if (state.loading) return <Text>Loading the refresh setting...</Text>;
+  if (state.error) return <SectionMessage appearance="error"><Text>{state.error}</Text></SectionMessage>;
+  return <RefreshForm initial={state.minutes} onSave={(refreshMinutes) => invoke('saveSettings', { settings: { refreshMinutes } })} />;
+}
+
 // @doppel:req R51 -- page: load the project's PackSettings, then show the pack form
 export function SettingsPage() {
   const [state, setState] = useState({ loading: true });
@@ -286,6 +338,7 @@ export function SettingsPage() {
   return (
     <Stack space="space.400">
       <Knowledge />
+      <Refresh />
       <PackForm initial={state.packs} corePacks={state.corePacks} />
     </Stack>
   );
