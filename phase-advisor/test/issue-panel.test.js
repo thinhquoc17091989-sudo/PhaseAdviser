@@ -1116,4 +1116,18 @@ test('the lessons header has a thin line under it, and no extra line sits before
   assert.equal(order.slice(lessons, tabs).filter((x) => x === 'line').length, 1, 'only the header line: no extra line before the tabs');
 });
 
+// the question rows of Design & code and Verify get the same soft background under the pointer as the lessons
+test('question rows and lesson rows share the hover background; a selected row keeps its blue', async () => {
+  const { PanelView } = await loadPanelModule();
+  const { resolvers } = setup();
+  const { panel } = await resolvers.getPanel(req('BIKE-4'));
+  const rows = riskRows(expand(PanelView({ panel })));
+  assert.ok(rows.length > 0);
+  for (const r of rows) assert.equal(r.props.xcss[':hover'].backgroundColor, 'color.background.neutral.subtle.hovered');
+  const picked = riskRows(expand(PanelView({ panel, selectedId: rows[0].key ?? panel.rows[0].id })));
+  const blue = picked.find((r) => r.props.backgroundColor === 'color.background.selected');
+  assert.ok(blue, 'the selected row is blue');
+  assert.equal(blue.props.xcss[':hover'].backgroundColor, 'color.background.selected.hovered');
+});
+
 // @doppel:end block=issue-panel

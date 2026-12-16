@@ -14,7 +14,9 @@ const SEVERITY_APPEARANCE = { high: 'removed', medium: 'moved', low: 'default' }
 const SEVERITIES = ['high', 'medium', 'low'];
 export const DIAGRAM_FRAME = 'diagram-frame';
 
-const rowStyle = xcss({ borderRadius: 'border.radius', width: '100%' });
+// a clickable row (questions and lessons): a soft background under the pointer; a selected row keeps its blue, a shade darker
+const rowStyle = xcss({ borderRadius: 'border.radius', width: '100%', ':hover': { backgroundColor: 'color.background.neutral.subtle.hovered' } });
+const rowSelectedStyle = xcss({ borderRadius: 'border.radius', width: '100%', ':hover': { backgroundColor: 'color.background.selected.hovered' } });
 // a quiet grey box: the architecture facts, and the line saying what the diagram shows
 const boxStyle = xcss({ borderRadius: 'border.radius.200', width: '100%' });
 const fullWidth = xcss({ width: '100%' });
@@ -370,7 +372,7 @@ export function RiskRow({ row, selected = false, open: unfolded = false, progres
       onClick={() => onOpen(row.id)}
       padding="space.075"
       backgroundColor={selected || unfolded ? 'color.background.selected' : 'color.background.neutral.subtle'}
-      xcss={rowStyle}
+      xcss={selected || unfolded ? rowSelectedStyle : rowStyle}
     >
       {/* The row is a button, whose content is centred by default: everything is laid out from the start. */}
       <Inline space="space.100" alignBlock="start" alignInline="start" grow="fill">
@@ -685,8 +687,6 @@ export function lessonMeta(c) {
 const FOUND_TAG = { field: ['removed', 'Field'], test: ['moved', 'Test'], review: ['inprogress', 'Review'] };
 /** The tag of a lesson row: [appearance, text]; a lesson without a known "found in" keeps the plain Lesson tag. */
 export const lessonTag = (c) => FOUND_TAG[c?.foundIn] ?? ['new', 'Lesson'];
-// a lesson row: tighter than a question row, and a soft background under the pointer
-const lessonRowStyle = xcss({ borderRadius: 'border.radius', width: '100%', ':hover': { backgroundColor: 'color.background.neutral.subtle.hovered' } });
 
 // @doppel:req R43 -- one line per lesson, like a question row: where it was found, the title, the part and the reason
 export function LessonRow({ concern, open = false, onOpen = () => {} }) {
@@ -696,7 +696,7 @@ export function LessonRow({ concern, open = false, onOpen = () => {} }) {
       onClick={() => onOpen(open ? null : concern.id)}
       padding="space.050"
       backgroundColor={open ? 'color.background.selected' : 'color.background.neutral.subtle'}
-      xcss={lessonRowStyle}
+      xcss={open ? rowSelectedStyle : rowStyle}
     >
       <Inline space="space.100" alignBlock="baseline" alignInline="start" grow="fill">
         <Box xcss={lozengeColumn}><Inline alignInline="start"><Lozenge appearance={appearance}>{tag}</Lozenge></Inline></Box>

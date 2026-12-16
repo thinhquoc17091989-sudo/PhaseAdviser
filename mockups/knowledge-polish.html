@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knowledge tab polish</title>
+<!-- Static design mockup only. Data copied from the BIKE settings page; not part of the app. Every piece maps to a Forge UI Kit component. -->
+<style>
+  /* Layout: the Knowledge tab of the Phase Advisor settings page, now and polished, switched at the top; numbered dots tie each change to its note. */
+  :root {
+    color-scheme: light;
+    --bg: #ffffff; --frame: #f7f8f9; --surface: #ffffff; --sunken: #f7f8f9; --text: #172b4d; --subtle: #44546f; --subtlest: #626f86;
+    --border: #dcdfe4; --line: #ebecf0; --link: #0c66e4; --focus: #388bff;
+    --ok: #216e4e; --ok-bg: #dcfff1; --ok-dot: #22a06b; --warn: #a54800; --warn-bg: #fff3eb; --off-dot: #8590a2;
+    --conf: #0055cc; --conf-bg: #e9f2ff; --jira: #803fa5; --jira-bg: #f8eefe; --repo: #216e4e; --repo-bg: #dcfff1; --twg: #44546f; --twg-bg: #f1f2f4;
+    --primary: #0c66e4; --primary-text: #ffffff; --mark: #e2b203; --mark-text: #172b4d; --tag: #f1f2f4;
+    --font: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #1d2125; --frame: #161a1d; --surface: #22272b; --sunken: #1d2125; --text: #dee4ea; --subtle: #9fadbc; --subtlest: #8c9bab;
+      --border: #38414a; --line: #2c333a; --link: #579dff; --focus: #85b8ff;
+      --ok: #7ee2b8; --ok-bg: #1c3329; --ok-dot: #4bce97; --warn: #fec195; --warn-bg: #3e2b1a; --off-dot: #738496;
+      --conf: #85b8ff; --conf-bg: #1c2b41; --jira: #dfd8fd; --jira-bg: #35243f; --repo: #7ee2b8; --repo-bg: #1c3329; --twg: #9fadbc; --twg-bg: #2c333a;
+      --primary: #579dff; --primary-text: #1d2125; --mark: #f5cd47; --mark-text: #1d2125; --tag: #2c333a;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #1d2125; --frame: #161a1d; --surface: #22272b; --sunken: #1d2125; --text: #dee4ea; --subtle: #9fadbc; --subtlest: #8c9bab;
+    --border: #38414a; --line: #2c333a; --link: #579dff; --focus: #85b8ff;
+    --ok: #7ee2b8; --ok-bg: #1c3329; --ok-dot: #4bce97; --warn: #fec195; --warn-bg: #3e2b1a; --off-dot: #738496;
+    --conf: #85b8ff; --conf-bg: #1c2b41; --jira: #dfd8fd; --jira-bg: #35243f; --repo: #7ee2b8; --repo-bg: #1c3329; --twg: #9fadbc; --twg-bg: #2c333a;
+    --primary: #579dff; --primary-text: #1d2125; --mark: #f5cd47; --mark-text: #1d2125; --tag: #2c333a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); background: var(--frame); color: var(--text); font: 14px/1.43 var(--font); }
+  .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .top { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .top h1 { font-size: 16px; margin: 0; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; background: var(--surface); }
+  .seg button { border: none; background: none; padding: 5px 12px; color: var(--subtle); font: inherit; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--conf-bg); color: var(--conf); }
+  button { font: inherit; cursor: pointer; color: inherit; }
+  button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .page { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 20px 24px 24px; }
+  .tabs { display: flex; gap: 18px; border-bottom: 2px solid var(--line); margin-bottom: 16px; }
+  .tab { padding: 4px 0 8px; color: var(--subtle); font-weight: 500; position: relative; }
+  .tab.on { color: var(--link); }
+  .tab.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--link); }
+  .lead { color: var(--subtle); margin: 0 0 14px; max-width: 75ch; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .card { border: 1px solid var(--border); border-radius: 6px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; background: var(--surface); }
+  .card h3 { margin: 0; font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .loz { display: inline-block; font-size: 12px; padding: 0 5px; border-radius: 3px; white-space: nowrap; line-height: 20px; }
+  .loz.ok { background: var(--ok-bg); color: var(--ok); }
+  .loz.warn { background: var(--warn-bg); color: var(--warn); }
+  .loz.conf { background: var(--conf-bg); color: var(--conf); }
+  .loz.jira { background: var(--jira-bg); color: var(--jira); }
+  .loz.repo { background: var(--repo-bg); color: var(--repo); }
+  .loz.twg { background: var(--twg-bg); color: var(--twg); }
+  .loz.cut { max-width: 86px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+  .p { color: var(--subtle); font-size: 14px; margin: 0; }
+  .via { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+  a { color: var(--link); text-decoration: none; }
+  label { font-size: 13px; font-weight: 600; color: var(--subtle); }
+  .input { border: 1px solid var(--border); border-radius: 4px; min-height: 40px; padding: 6px 10px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; background: var(--surface); }
+  .input.sel::after { content: "⌄"; margin-left: auto; color: var(--subtle); }
+  .ph { color: var(--subtlest); }
+  .tag { background: var(--tag); border-radius: 3px; padding: 0 6px; font-size: 12px; line-height: 20px; }
+  .toggle { display: flex; gap: 10px; align-items: center; font-size: 13px; font-weight: 600; color: var(--subtle); }
+  .sw { width: 36px; height: 20px; border-radius: 10px; background: var(--ok-dot); position: relative; flex: none; }
+  .sw::after { content: ""; position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #fff; top: 3px; right: 3px; }
+  .actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; align-items: center; }
+  .btn { border-radius: 3px; border: none; padding: 6px 12px; font-weight: 500; background: var(--tag); }
+  .btn.primary { background: var(--primary); color: var(--primary-text); }
+  .small { font-size: 12px; color: var(--subtlest); }
+
+  /* polished pieces */
+  .pol .grid { align-items: stretch; }
+  .pol .card { gap: 10px; }
+  .pol .card h3 { font-size: 16px; }
+  .facts { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 12px; font-size: 13px; margin: 0; }
+  .facts dt { color: var(--subtlest); }
+  .facts dd { margin: 0; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+  .facts .dim { color: var(--subtlest); }
+  .fromlist { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .fromrow { display: grid; grid-template-columns: 12px 96px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 13px; color: var(--subtle); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok-dot); }
+  .dot.off { background: transparent; border: 1.5px solid var(--off-dot); }
+  .fromrow .src { font-weight: 600; color: var(--text); font-size: 12px; }
+  .fromrow.off { color: var(--subtlest); }
+  .fromrow.off .src { color: var(--subtlest); font-weight: 500; }
+  .ex { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text); display: flex; flex-direction: column; gap: 2px; }
+  .ex li::marker { color: var(--subtlest); }
+  .fields { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .linkrow { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+  .push { margin-top: auto; }
+  .stickybar { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding-top: 12px; }
+  .saved { font-size: 12px; color: var(--ok); }
+
+  .mk { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: var(--mark); color: var(--mark-text); font-size: 11px; font-weight: 700; flex: none; }
+  .marks-off .mk { display: none; }
+  .notes { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 18px; }
+  .notes h2 { font-size: 14px; margin: 0 0 8px; }
+  .notes ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; }
+  .notes li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start; }
+  .notes li .d { color: var(--subtle); }
+  .view { display: none; }
+  .view.on { display: block; }
+  @media (max-width: 860px) { .grid, .notes ol { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Phase Advisor settings: Knowledge tab polish</h1>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <div class="seg" role="group" aria-label="Version"><button data-view="now" aria-pressed="false">Now</button><button data-view="pol" aria-pressed="true">Polished</button></div>
+      <div class="seg" role="group" aria-label="Markers"><button id="mk-on" aria-pressed="true">Show numbers</button><button id="mk-off" aria-pressed="false">Hide numbers</button></div>
+      <div class="seg" role="group" aria-label="Theme"><button data-th="light" aria-pressed="false">Light</button><button data-th="dark" aria-pressed="false">Dark</button></div>
+    </div>
+  </div>
+
+  <!-- ================= now ================= -->
+  <div class="page view" id="view-now">
+    <div class="tabs"><span class="tab">Refresh</span><span class="tab on">Knowledge (4/4)</span><span class="tab">Rule packs</span></div>
+    <p class="lead">The panel and the Rovo agent Phase Advisor read these as the person asking, so each person only gets what they can see.</p>
+    <div class="grid" style="align-items:start">
+      <div class="card">
+        <h3>Architecture <span class="loz ok">Connected</span></h3>
+        <p class="p">Confluence page "Bike Share architecture", version 4.</p>
+        <p class="p">3 views, 16 parts, 19 requirements, 3 parts with an inside view.</p>
+        <p class="p">Approved by Thinh Lam on 2026-12-13 at commit 87e7028.</p>
+        <div class="via"><span class="loz conf cut">Confluence</span>the approved architecture page, published by Doppelgeist after each approval</div>
+        <a href="#" onclick="return false">Open the architecture</a>
+        <p class="p small">Published to Confluence from Doppelgeist after each approval. Nothing to set here.</p>
+      </div>
+      <div class="card">
+        <h3>Lessons learnt <span class="loz ok">Connected</span></h3>
+        <p class="p">5 pages in all spaces labelled lessons-learnt, lessons-learned, lesson-learnt, lesson-learned, postmortem, post-mortem, retrospective.</p>
+        <p class="p">For example: Lesson: Dock count wrong after a terminal reboot; Lesson: Reservation expired while the rider stood at the dock; Lesson: Bike unlocked without a stored ride; Lesson: Ride charged twice after a payment timeout; Lesson: Same bike booked by two riders.</p>
+        <p class="p">0 resolved issues in this project with those labels.</p>
+        <div class="via"><span class="loz conf">Confluence</span>pages with the lesson labels</div>
+        <div class="via"><span class="loz jira">Jira</span>resolved issues with the lesson labels</div>
+        <label>Spaces with lessons learnt (none: all spaces)</label>
+        <div class="input sel"></div>
+        <label>Labels that mark a lesson (comma-separated)</label>
+        <div class="input">lessons-learnt, lessons-learned, lesson-learnt, lesson-learned, postmortem</div>
+        <div class="toggle"><span class="sw"></span>Also resolved Jira issues with these labels</div>
+      </div>
+      <div class="card">
+        <h3>Code <span class="loz ok">Connected</span></h3>
+        <p class="p">Repository https://github.com/thinhquoc17091989-sudo/BikeShare.</p>
+        <p class="p">14 files mapped to 12 parts in the architecture.</p>
+        <p class="p">0 issues of this project with linked commits or pull requests in Jira.</p>
+        <div class="via"><span class="loz conf">Confluence</span>which files belong to which part, from the architecture</div>
+        <div class="via"><span class="loz repo">Repository</span>the files themselves, opened at the approved commit</div>
+        <div class="via"><span class="loz jira">Jira</span>commits, pull requests and builds linked to each issue (development information)</div>
+        <div class="via"><span class="loz twg cut">Teamwork Graph</span><span class="small">commit dates and who changed a part: not connected yet (not connected)</span></div>
+        <div class="linkrow"><a href="#" onclick="return false">Approved commit 87e7028</a><a href="#" onclick="return false">src/billing.js</a></div>
+      </div>
+      <div class="card">
+        <h3>Other knowledge <span class="loz ok">Connected</span></h3>
+        <p class="p">All Confluence spaces the person asking can see.</p>
+        <div class="via"><span class="loz conf">Confluence</span>search of design notes and standards pages</div>
+        <label>Spaces for design notes and standards (none: all spaces)</label>
+        <div class="input sel"></div>
+      </div>
+    </div>
+    <div class="actions"><button class="btn primary">Save sources</button><button class="btn">Check connections</button></div>
+  </div>
+
+  <!-- ================= polished ================= -->
+  <div class="page view on pol" id="view-pol">
+    <div class="tabs"><span class="tab">Refresh</span><span class="tab on">Knowledge (4/4)</span><span class="tab">Rule packs</span></div>
+    <p class="lead">The panel and the Rovo agent Phase Advisor read these as the person asking, so each person only gets what they can see.</p>
+    <div class="grid">
+      <div class="card">
+        <h3><span class="mk">1</span>Architecture <span class="loz ok">Connected</span></h3>
+        <dl class="facts">
+          <dt><span class="mk" style="margin-right:4px">2</span>Page</dt><dd><a href="#" onclick="return false">Bike Share architecture</a> · version 4</dd>
+          <dt>Holds</dt><dd>3 views · 16 parts · 19 requirements · 3 parts with an inside view</dd>
+          <dt>Approved</dt><dd>Thinh Lam · 13 Dec 2026 · commit <a href="#" onclick="return false">87e7028</a></dd>
+        </dl>
+        <div class="fromlist push">
+          <div class="fromrow"><span class="dot"></span><span class="src"><span class="mk" style="margin-right:4px">3</span>Confluence</span>approved page, published by Doppelgeist</div>
+        </div>
+        <div class="small">Nothing to set here.</div>
+      </div>
+
+      <div class="card">
+        <h3>Lessons learnt <span class="loz ok">Connected</span></h3>
+        <dl class="facts">
+          <dt>Found</dt><dd>5 pages in all spaces <span class="dim">· 0 resolved Jira issues</span></dd>
+          <dt><span class="mk" style="margin-right:4px">4</span>Latest</dt>
+          <dd><ul class="ex"><li>Dock count wrong after a terminal reboot</li><li>Reservation expired while the rider stood at the dock</li><li>Bike unlocked without a stored ride</li></ul><span class="dim">and 2 more</span></dd>
+        </dl>
+        <div class="fromlist">
+          <div class="fromrow"><span class="dot"></span><span class="src">Confluence</span>pages with the lesson labels</div>
+          <div class="fromrow"><span class="dot"></span><span class="src">Jira</span>resolved issues with the lesson labels</div>
+        </div>
+        <div class="fields">
+          <div class="field"><label for="p-ls"><span class="mk" style="margin-right:4px">5</span>Spaces</label><div class="input sel" id="p-ls"><span class="ph">All spaces</span></div></div>
+          <div class="field"><label for="p-lab">Labels that mark a lesson</label><div class="input" id="p-lab"><span class="tag">lessons-learnt</span><span class="tag">lessons-learned</span><span class="tag">lesson-learnt</span><span class="tag">lesson-learned</span><span class="tag">postmortem</span><span class="tag">post-mortem</span><span class="tag">retrospective</span></div><span class="small">Separate with commas.</span></div>
+          <div class="toggle"><span class="sw"></span>Also resolved Jira issues with these labels</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Code <span class="loz ok">Connected</span></h3>
+        <dl class="facts">
+          <dt>Repository</dt><dd><a href="#" onclick="return false">thinhquoc17091989-sudo/BikeShare</a></dd>
+          <dt>Mapped</dt><dd>14 files to 12 parts</dd>
+          <dt>Linked work</dt><dd class="dim">No issue has linked commits or pull requests yet</dd>
+          <dt>Opens at</dt><dd>approved commit <a href="#" onclick="return false">87e7028</a></dd>
+        </dl>
+        <div class="fromlist push">
+          <div class="fromrow"><span class="dot"></span><span class="src">Confluence</span>which files belong to which part</div>
+          <div class="fromrow"><span class="dot"></span><span class="src">Repository</span>the files, at the approved commit</div>
+          <div class="fromrow"><span class="dot"></span><span class="src">Jira</span>commits, pull requests and builds per issue</div>
+          <div class="fromrow off"><span class="dot off"></span><span class="src">Teamwork Graph</span>who changed a part, and when: not connected yet</div>
+        </div>
+        <div class="fields">
+          <div class="field"><label for="p-repo">Repository link</label><div class="input" id="p-repo">https://github.com/thinhquoc17091989-sudo/BikeShare</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Other knowledge <span class="loz ok">Connected</span></h3>
+        <dl class="facts">
+          <dt>Searches</dt><dd>Design notes and standards in all spaces the person asking can see</dd>
+        </dl>
+        <div class="fromlist">
+          <div class="fromrow"><span class="dot"></span><span class="src">Confluence</span>page search</div>
+        </div>
+        <div class="fields push">
+          <div class="field"><label for="p-ks">Spaces</label><div class="input sel" id="p-ks"><span class="ph">All spaces</span></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="actions stickybar"><span class="mk">6</span><button class="btn primary">Save sources</button><button class="btn">Check connections</button><span class="saved">Checked 2 minutes ago · all 4 connected</span></div>
+  </div>
+
+  <div class="notes">
+    <h2>The changes</h2>
+    <ol>
+      <li><span class="mk">1</span><div><b>Cards in a row are the same height.</b> <span class="d">No more big empty gap under Architecture. The headings are a step smaller.</span></div></li>
+      <li><span class="mk">2</span><div><b>Facts as a short label list.</b> <span class="d">Page, Holds, Approved, instead of three loose sentences with big gaps. The page name and commit are links, and the date reads "13 Dec 2026".</span></div></li>
+      <li><span class="mk">3</span><div><b>"From" as a small list with a dot.</b> <span class="d">Green dot = connected, hollow dot = not connected. Source names are never cut off ("Confluen...", "Teamwork Gra..."), and "(not connected)" is no longer said twice.</span></div></li>
+      <li><span class="mk">4</span><div><b>Lessons: three titles, then "and 2 more".</b> <span class="d">Without the "Lesson:" prefix on each one, and the label list is not repeated in the text.</span></div></li>
+      <li><span class="mk">5</span><div><b>Short field names with "All spaces" in the box.</b> <span class="d">"Spaces" instead of "(none: all spaces)" in the label; the labels show as tags.</span></div></li>
+      <li><span class="mk">6</span><div><b>Buttons stay in view, and the last check is named.</b> <span class="d">Save and Check connections sit at the bottom of the tab with "Checked 2 minutes ago · all 4 connected".</span></div></li>
+    </ol>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-view]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    document.querySelectorAll('.view').forEach((v) => v.classList.toggle('on', v.id === `view-${b.dataset.view}`));
+  }));
+  const mk = (on) => { document.body.classList.toggle('marks-off', !on); document.getElementById('mk-on').setAttribute('aria-pressed', String(on)); document.getElementById('mk-off').setAttribute('aria-pressed', String(!on)); };
+  document.getElementById('mk-on').addEventListener('click', () => mk(true));
+  document.getElementById('mk-off').addEventListener('click', () => mk(false));
+  document.querySelectorAll('[data-th]').forEach((b) => b.addEventListener('click', () => {
+    document.documentElement.setAttribute('data-theme', b.dataset.th);
+    document.querySelectorAll('[data-th]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+</script>
+</body>
+</html>

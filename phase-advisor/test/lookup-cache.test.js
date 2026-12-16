@@ -229,7 +229,7 @@ test('an unreadable setting falls back to 15 minutes', async () => {
 
 /** Bundles settings-page.jsx with plain-string stand-ins for the Forge components, as the panel test does. */
 async function loadSettingsModule() {
-  const names = ['Box', 'Button', 'Heading', 'Inline', 'Label', 'Link', 'Lozenge', 'RadioGroup', 'SectionMessage', 'Select', 'Stack', 'Strong', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Textfield', 'Toggle'];
+  const names = ['Box', 'Button', 'Heading', 'Inline', 'Label', 'Link', 'List', 'ListItem', 'Lozenge', 'RadioGroup', 'SectionMessage', 'Select', 'Stack', 'Strong', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Tag', 'TagGroup', 'Text', 'TextArea', 'Textfield', 'Toggle'];
   const stubs = {
     '@forge/react': `${names.map((n) => `export const ${n} = '${n}';`).join('\n')}\nexport const xcss = (s) => s;\nexport default { render() {} };`,
     '@forge/bridge': 'export const invoke = async () => ({});',
@@ -290,4 +290,74 @@ test('the summary line: refresh, sources connected, packs on, and a tag per sour
   // before the check: four placeholder cards in a fixed order
   assert.deepEqual(sourceCards(null, true).map((c) => [c.id, c.lines[0]]), [['architecture', 'Checking...'], ['lessons', 'Checking...'], ['code', 'Checking...'], ['knowledge', 'Checking...']]);
   assert.deepEqual(sourceCards(SOURCES).map((c) => c.id), ['architecture', 'lessons', 'code', 'knowledge']);
+});
+
+/** Expands function components into { type, props, children } nodes, as the panel test does. */
+function expandTree(node) {
+  if (node === null || node === undefined || typeof node === 'boolean') return [];
+  if (Array.isArray(node)) return node.flatMap(expandTree);
+  if (typeof node === 'string' || typeof node === 'number') return [{ type: '#text', text: String(node) }];
+  if (typeof node.type === 'function') return expandTree(node.type(node.props));
+  const { children, ...props } = node.props ?? {};
+  return [{ type: node.type, props, children: expandTree(children) }];
+}
+const walkTree = (nodes, fn) => nodes.forEach((n) => { fn(n); if (n.children) walkTree(n.children, fn); });
+const findAll = (nodes, type) => { const out = []; walkTree(nodes, (n) => { if (n.type === type) out.push(n); }); return out; };
+const words = (nodes) => { const out = []; walkTree(nodes, (n) => { if (n.type === '#text') out.push(n.text); }); return out.join(' | '); };
+
+const CHECKED = {
+  architecture: { connected: true, title: 'Bike Share architecture', version: 4, views: 3, parts: 16, requirements: 19, behaviourViews: 3, link: '/wiki/arch', approved: { commit: '87e7028abcdef', by: 'Thinh Lam', at: '2026-12-13T09:00:00Z' } },
+  lessons: { pages: 5, labels: ['lessons-learnt'], issues: 0, examples: ['Lesson: Dock count wrong after a terminal reboot', 'Lesson: Reservation expired while the rider stood at the dock', 'Lesson: Bike unlocked without a stored ride', 'Lesson: Ride charged twice after a payment timeout', 'Lesson: Same bike booked by two riders'] },
+  code: { connected: true, repoUrl: 'https://github.com/team/BikeShare', files: 14, partsWithCode: 12, issuesWithCode: 0, commit: '87e7028abcdef', commitLink: 'https://github.com/team/BikeShare/commit/87e7028abcdef' },
+  knowledge: { spaces: null },
+};
+
+test('a source card: facts as a label list, three lesson titles and "and 2 more", dots for where each piece comes from', async () => {
+  const { SourceCard, sourceCards } = await loadSettingsModule();
+  const [arch, lessons, code] = sourceCards(CHECKED);
+  const a = expandTree(SourceCard({ card: arch }));
+  const at = words(a);
+  assert.match(at, /Page \| Bike Share architecture \| · version 4/);
+  assert.match(at, /Holds \| 3 views · 16 parts · 19 requirements · 3 parts with an inside view/);
+  assert.match(at, /Approved \| Thinh Lam · 13 Dec 2026 · commit 87e7028/);
+  assert.equal(findAll(a, 'Link')[0].props.href, '/wiki/arch', 'the page name is a link');
+  assert.equal(findAll(a, 'Heading')[0].props.size, 'xsmall');
+  assert.equal(findAll(a, 'Box')[0].props.xcss.height, '100%', 'the card fills its row');
+  // no source lozenge that could be cut: the name is text next to a dot
+  assert.equal(findAll(a, 'Lozenge').length, 1, 'only the state');
+  assert.match(at, /Confluence \| approved page, published by Doppelgeist/);
+
+  const l = expandTree(SourceCard({ card: lessons }));
+  const lt = words(l);
+  assert.equal(findAll(l, 'ListItem').length, 3);
+  assert.match(lt, /Dock count wrong after a terminal reboot/);
+  assert.doesNotMatch(lt, /Lesson:/, 'no prefix on each title');
+  assert.match(lt, /and 2 more/);
+  assert.match(lt, /Found \| 5 pages in all spaces \| · 0 resolved Jira issues/);
+
+  const c = expandTree(SourceCard({ card: code }));
+  const ct = words(c);
+  assert.match(ct, /Repository \| team\/BikeShare/);
+  assert.match(ct, /Linked work \| No issue has linked commits or pull requests yet/);
+  assert.match(ct, /Opens at \| approved commit \| 87e7028/);
+  assert.match(ct, /Teamwork Graph \| who changed a part, and when: not connected yet/);
+  assert.doesNotMatch(ct, /\(not connected\)/, 'not said twice');
+  // a connected source has a filled dot, one not connected a hollow one
+  const dots = findAll(c, 'Box').filter((b) => b.props.xcss?.width === '8px');
+  assert.deepEqual(dots.map((d) => d.props.backgroundColor ?? 'hollow'), ['color.background.success.bold', 'color.background.success.bold', 'color.background.success.bold', 'hollow']);
+  // before the check: a status fact
+  assert.match(words(expandTree(SourceCard({ card: sourceCards(null, true)[0] }))), /Status \| Checking\.\.\./);
+});
+
+test('the check line and the lesson labels', async () => {
+  const { checkLine, checkedAgo, labelList, sourceCards } = await loadSettingsModule();
+  assert.equal(checkedAgo(10_000), 'just now');
+  assert.equal(checkedAgo(2 * 60000), '2 minutes ago');
+  assert.equal(checkedAgo(65 * 60000), '1 hour ago');
+  assert.equal(checkLine({ checkedAt: 1000, cards: sourceCards(CHECKED), now: 1000 + 2 * 60000 }), 'Checked 2 minutes ago · all 4 connected');
+  const missing = sourceCards({ ...CHECKED, code: { repoUrl: '', files: 0 } });
+  assert.equal(checkLine({ checkedAt: 0, cards: missing, now: 0 }), 'Checked just now · 3 of 4 connected');
+  assert.equal(checkLine({ checkedAt: null, cards: missing }), null);
+  assert.equal(checkLine({ checkedAt: 0, cards: sourceCards(null, true) }), null, 'not while checking');
+  assert.deepEqual(labelList(' lessons-learnt, postmortem,, retro '), ['lessons-learnt', 'postmortem', 'retro']);
 });

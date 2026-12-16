@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Box, Button, Heading, Inline, Label, Link, Lozenge, RadioGroup, SectionMessage, Select, Stack, Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, Textfield, Toggle, xcss,
+  Box, Button, Heading, Inline, Label, Link, List, ListItem, Lozenge, RadioGroup, SectionMessage, Select, Stack, Strong, Tab, TabList, TabPanel, Tabs, Tag, TagGroup, Text, TextArea, Textfield, Toggle, xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { describeSources } from './knowledge-cards.js';
@@ -19,6 +19,11 @@ const PACK_WHAT = {
 };
 
 const cardStyle = xcss({ borderColor: 'color.border', borderWidth: 'border.width', borderStyle: 'solid', borderRadius: 'border.radius.200', padding: 'space.200', width: '100%' });
+// a source card fills the height of its row, so two cards side by side end at the same line
+const sourceCardStyle = xcss({ borderColor: 'color.border', borderWidth: 'border.width', borderStyle: 'solid', borderRadius: 'border.radius.200', padding: 'space.200', width: '100%', height: '100%' });
+const factLabel = xcss({ width: '96px', minWidth: '96px' });
+const dotOn = xcss({ width: '8px', height: '8px', borderRadius: 'border.radius.circle' });
+const dotOff = xcss({ width: '8px', height: '8px', borderRadius: 'border.radius.circle', borderColor: 'color.border.bold', borderWidth: 'border.width', borderStyle: 'solid' });
 const halfStyle = xcss({ width: '50%' });
 const fullWidth = xcss({ width: '100%' });
 const summaryStyle = xcss({ borderColor: 'color.border', borderWidth: 'border.width', borderStyle: 'solid', borderRadius: 'border.radius.200', paddingInline: 'space.200', paddingBlock: 'space.100' });
@@ -135,7 +140,6 @@ export function PackForm({ initial, corePacks, onChange = () => {} }) {
 }
 
 // @doppel:req R43 -- what the Phase Advisor expert knows: each source, its state now, and the fields to set it
-const VIA_APPEARANCE = { Confluence: 'inprogress', Jira: 'new', Repository: 'success', 'Teamwork Graph': 'moved' };
 const STATE_LOZENGE = { connected: ['success', 'Connected'], missing: ['moved', 'Not set up'], error: ['removed', 'Cannot read'] };
 const CARD_TITLES = { architecture: 'Architecture', lessons: 'Lessons learnt', code: 'Code', knowledge: 'Other knowledge' };
 
@@ -147,46 +151,97 @@ export function spaceOptions(spaces = [], keys = []) {
 }
 const picked = (opts, keys) => opts.filter((o) => keys.includes(o.value));
 
+/** One fact: a fixed label column, then the value in pieces (a piece with href is a link). */
+function Fact({ fact }) {
+  return (
+    <Inline space="space.150" alignBlock="start">
+      <Box xcss={factLabel}><Text size="small" color="color.text.subtlest">{fact.label}</Text></Box>
+      <Inline space="space.050" alignBlock="baseline" shouldWrap>
+        {fact.parts.map((p, i) => (p.href
+          ? <Link key={i} href={p.href} openNewTab>{p.text.trim()}</Link>
+          : <Text key={i} size="small" color={fact.dim || p.dim ? 'color.text.subtlest' : 'color.text'}>{p.text.trim()}</Text>))}
+      </Inline>
+    </Inline>
+  );
+}
+
+/** Where each piece comes from: a green dot when connected, a hollow one when not; the source name is never cut. */
+function FromList({ via = [] }) {
+  if (!via.length) return null;
+  return (
+    <Stack space="space.075">
+      {via.map((v) => (
+        <Inline key={v.from + v.what} space="space.100" alignBlock="center">
+          {v.on ? <Box xcss={dotOn} backgroundColor="color.background.success.bold" /> : <Box xcss={dotOff} />}
+          <Box xcss={factLabel}><Text size="small" weight="semibold" color={v.on ? 'color.text' : 'color.text.subtlest'}>{v.from}</Text></Box>
+          <Text size="small" color={v.on ? 'color.text.subtle' : 'color.text.subtlest'}>{v.short ?? v.what}</Text>
+        </Inline>
+      ))}
+    </Stack>
+  );
+}
+
+// @doppel:req R43 -- one card per source: the state, the facts as a label list, where each piece comes from, then its fields
 export function SourceCard({ card, children = null }) {
   const [appearance, text] = STATE_LOZENGE[card.state] ?? STATE_LOZENGE.missing;
+  const facts = Array.isArray(card.facts) ? card.facts : (card.lines ?? []).map((l) => ({ label: '', parts: [{ text: l }], dim: true }));
+  const examples = Array.isArray(card.examples) ? card.examples : [];
   return (
-    <Box xcss={cardStyle}>
-      <Stack space="space.100">
+    <Box xcss={sourceCardStyle}>
+      <Stack space="space.150">
         <Inline space="space.100" alignBlock="center">
-          <Heading size="small">{card.title}</Heading>
+          <Heading size="xsmall">{card.title}</Heading>
           <Lozenge appearance={appearance}>{text}</Lozenge>
         </Inline>
-        {card.lines.map((line) => <Text key={line} size="small" color="color.text.subtle">{line}</Text>)}
-        {(card.via ?? []).length ? (
-          // @doppel:req R43 -- where each piece comes from: Confluence, Jira, the repository or Teamwork Graph
-          <Stack space="space.050">
-            {card.via.map((v) => (
-              <Inline key={v.from + v.what} space="space.100" alignBlock="center">
-                <Lozenge appearance={v.on ? VIA_APPEARANCE[v.from] ?? 'inprogress' : 'default'}>{v.from}</Lozenge>
-                <Text size="small" color={v.on ? 'color.text' : 'color.text.subtlest'}>{v.on ? v.what : `${v.what} (not connected)`}</Text>
-              </Inline>
-            ))}
-          </Stack>
-        ) : null}
-        {card.links.length ? (
-          <Inline space="space.150" shouldWrap>
-            {card.links.map((l) => <Link key={l.href} href={l.href} openNewTab>{l.label}</Link>)}
-          </Inline>
-        ) : null}
-        {children}
+        <Stack space="space.050">
+          {facts.map((f, i) => <Fact key={i} fact={f} />)}
+          {examples.length ? (
+            <Inline space="space.150" alignBlock="start">
+              <Box xcss={factLabel}><Text size="small" color="color.text.subtlest">Latest</Text></Box>
+              <Stack space="space.025">
+                <List type="unordered">{examples.map((t) => <ListItem key={t}><Text size="small">{t}</Text></ListItem>)}</List>
+                {card.more ? <Text size="small" color="color.text.subtlest">{`and ${card.more} more`}</Text> : null}
+              </Stack>
+            </Inline>
+          ) : null}
+        </Stack>
+        {(card.via ?? []).length ? <Stack space="space.100"><Hairline /><FromList via={card.via} /></Stack> : null}
+        {children ? <Stack space="space.100"><Hairline />{children}</Stack> : null}
       </Stack>
     </Box>
   );
 }
 
+/** "just now", "2 minutes ago", "1 hour ago": when the sources were last checked. */
+export function checkedAgo(ms) {
+  const m = Math.floor(Math.max(0, ms) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} minute${m === 1 ? '' : 's'} ago`;
+  const h = Math.floor(m / 60);
+  return `${h} hour${h === 1 ? '' : 's'} ago`;
+}
+
+/** The line next to the buttons: "Checked 2 minutes ago · all 4 connected". */
+export function checkLine({ checkedAt = null, cards = [], now = Date.now() } = {}) {
+  if (checkedAt == null || !cards.length || cards.some((c) => c.pending)) return null;
+  const n = cards.filter((c) => c.state === 'connected').length;
+  return `Checked ${checkedAgo(now - checkedAt)} · ${n === cards.length ? `all ${n} connected` : `${n} of ${cards.length} connected`}`;
+}
+
+/** The lesson labels as a list, from the comma-separated text. */
+export const labelList = (text) => String(text ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+
 /** The four source cards, or placeholders while the check runs. */
 export function sourceCards(sources, checking = false) {
   const cards = sources ? describeSources(sources) : null;
   return Object.keys(CARD_TITLES).map((id) => cards?.find((c) => c.id === id)
-    ?? { id, title: CARD_TITLES[id], state: 'missing', lines: [checking ? 'Checking...' : 'Not checked yet.'], links: [], pending: true });
+    ?? {
+      id, title: CARD_TITLES[id], state: 'missing', lines: [checking ? 'Checking...' : 'Not checked yet.'], links: [], pending: true,
+      facts: [{ label: 'Status', parts: [{ text: checking ? 'Checking...' : 'Not checked yet.' }], dim: true }],
+    });
 }
 
-export function KnowledgeSection({ initial, spaces = [], spacesError = null, sources = null, checking = false, onCheck = () => {}, onSave = async () => ({ ok: true }) }) {
+export function KnowledgeSection({ initial, spaces = [], spacesError = null, sources = null, checking = false, checkedAt = null, onCheck = () => {}, onSave = async () => ({ ok: true }) }) {
   const [form, setForm] = useState({
     lessonSpaces: initial.lessons.spaces,
     labels: initial.lessons.labels.join(', '),
@@ -196,6 +251,8 @@ export function KnowledgeSection({ initial, spaces = [], spacesError = null, sou
   });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
+  // the labels show as tags; Edit turns them into a text field
+  const [editLabels, setEditLabels] = useState(false);
   const options = spaceOptions(spaces, [...form.lessonSpaces, ...form.knowledgeSpaces]);
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
   const keysOf = (v) => (Array.isArray(v) ? v.map((o) => o.value) : []);
@@ -233,13 +290,23 @@ export function KnowledgeSection({ initial, spaces = [], spacesError = null, sou
       {spacesError ? <SectionMessage appearance="warning"><Text>{`The space list could not be read: ${spacesError}`}</Text></SectionMessage> : null}
       {pair(
         <SourceCard card={card('architecture')}>
-          <Text size="small" color="color.text.subtlest">Published to Confluence from Doppelgeist after each approval. Nothing to set here.</Text>
+          <Text size="small" color="color.text.subtlest">Nothing to set here.</Text>
         </SourceCard>,
         <SourceCard card={card('lessons')}>
-          <Label labelFor="lesson-spaces">Spaces with lessons learnt (none: all spaces)</Label>
-          <Select inputId="lesson-spaces" isMulti isSearchable options={options} value={picked(options, form.lessonSpaces)} onChange={(v) => set('lessonSpaces')(keysOf(v))} />
-          <Label labelFor="lesson-labels">Labels that mark a lesson (comma-separated)</Label>
-          <Textfield id="lesson-labels" value={form.labels} onChange={(e) => set('labels')(e.target.value)} />
+          <Label labelFor="lesson-spaces">Spaces</Label>
+          <Select inputId="lesson-spaces" isMulti isSearchable placeholder="All spaces" options={options} value={picked(options, form.lessonSpaces)} onChange={(v) => set('lessonSpaces')(keysOf(v))} />
+          <Inline space="space.100" alignBlock="center" spread="space-between">
+            <Label labelFor="lesson-labels">Labels that mark a lesson</Label>
+            <Button appearance="subtle" spacing="compact" onClick={() => setEditLabels((x) => !x)}>{editLabels ? 'Done' : 'Edit'}</Button>
+          </Inline>
+          {editLabels ? (
+            <Stack space="space.050">
+              <Textfield id="lesson-labels" value={form.labels} onChange={(e) => set('labels')(e.target.value)} />
+              <Text size="small" color="color.text.subtlest">Separate with commas.</Text>
+            </Stack>
+          ) : (
+            <TagGroup>{labelList(form.labels).map((l) => <Tag key={l} text={l} />)}</TagGroup>
+          )}
           <Inline space="space.100" alignBlock="center">
             <Toggle id="lesson-jira" isChecked={form.jira} onChange={() => set('jira')(!form.jira)} />
             <Label labelFor="lesson-jira">Also resolved Jira issues with these labels</Label>
@@ -248,19 +315,20 @@ export function KnowledgeSection({ initial, spaces = [], spacesError = null, sou
       )}
       {pair(
         <SourceCard card={card('code')}>
-          <Label labelFor="repo-url">Repository (https link to GitHub, GitLab or Bitbucket)</Label>
+          <Label labelFor="repo-url">Repository link</Label>
           <Textfield id="repo-url" placeholder="https://github.com/team/repo" value={form.repoUrl} onChange={(e) => set('repoUrl')(e.target.value)} />
-          <Text size="small" color="color.text.subtlest">Commits and pull requests come from Jira's development information: commits whose message names the issue key.</Text>
+          <Text size="small" color="color.text.subtlest">GitHub, GitLab or Bitbucket. Commits and pull requests come from Jira: commits whose message names the issue key.</Text>
         </SourceCard>,
         <SourceCard card={card('knowledge')}>
-          <Label labelFor="knowledge-spaces">Spaces for design notes and standards (none: all spaces)</Label>
-          <Select inputId="knowledge-spaces" isMulti isSearchable options={options} value={picked(options, form.knowledgeSpaces)} onChange={(v) => set('knowledgeSpaces')(keysOf(v))} />
+          <Label labelFor="knowledge-spaces">Spaces</Label>
+          <Select inputId="knowledge-spaces" isMulti isSearchable placeholder="All spaces" options={options} value={picked(options, form.knowledgeSpaces)} onChange={(v) => set('knowledgeSpaces')(keysOf(v))} />
         </SourceCard>,
       )}
       {msg ? <SectionMessage appearance={msg.appearance}><Text>{msg.text}</Text></SectionMessage> : null}
       <Inline space="space.100">
         <Button appearance="primary" isDisabled={busy} onClick={save}>Save sources</Button>
-        <Button isDisabled={checking} onClick={onCheck}>Check connections</Button>
+        <Button isDisabled={checking} onClick={onCheck}>{checking ? 'Checking...' : 'Check connections'}</Button>
+        {checkLine({ checkedAt, cards }) ? <Text size="small" color="color.text.subtlest">{checkLine({ checkedAt, cards })}</Text> : null}
       </Inline>
     </Stack>
   );
@@ -359,6 +427,7 @@ export function SettingsPage() {
   const [packs, setPacks] = useState(null);
   const [sources, setSources] = useState(null);
   const [checking, setChecking] = useState(false);
+  const [checkedAt, setCheckedAt] = useState(null);
   const [tab, setTab] = useState(0);
 
   const check = async () => {
@@ -366,6 +435,7 @@ export function SettingsPage() {
     try {
       const r = await invoke('checkKnowledge');
       setSources(r?.ok ? r.sources : null);
+      setCheckedAt(r?.ok ? Date.now() : null);
     } catch {
       setSources(null);
     } finally {
@@ -413,7 +483,7 @@ export function SettingsPage() {
             {state.knowledgeError ? <SectionMessage appearance="error"><Text>{state.knowledgeError}</Text></SectionMessage> : (
               <KnowledgeSection
                 initial={state.knowledge.knowledge} spaces={state.knowledge.spaces} spacesError={state.knowledge.spacesError}
-                sources={sources} checking={checking} onCheck={check}
+                sources={sources} checking={checking} checkedAt={checkedAt} onCheck={check}
                 onSave={(knowledge) => invoke('saveKnowledge', { knowledge })}
               />
             )}
