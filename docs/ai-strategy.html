@@ -349,7 +349,7 @@
       <tr><td>Can a rejected suggestion come back?</td><td>Only when the CR text changed since the rejection. (Recommended; not overruled yet.)</td></tr>
       <tr><td>A confirmed new part now exists</td><td>Show "Now in the architecture"; the person clears it. (Recommended; not overruled yet.)</td></tr>
       <tr><td>Where are lessons kept?</td><td>Confluence pages, labelled <code>lessons-learnt</code> and <code>phase-advisor-lesson</code>. The app now writes to Confluence, but only when a person presses Save on a lesson. (Agreed 2026-12-16.)</td></tr>
-      <tr><td>What guides the person?</td><td>A step-by-step form in the panel. The AI only fills suggestions in it. (Agreed 2026-12-16.)</td></tr>
+      <tr><td>What guides the person?</td><td>One form in the panel with every field, and a 5-why helper: paste a 5-why to fill the form, or "Ask me" for the next why. The AI only suggests. (Agreed 2026-12-16; changed from steps to one form the same day.)</td></tr>
       <tr><td>What is in scope?</td><td>All of sections 2 to 8, before the submission on 2026-12-22. (Agreed 2026-12-16.)</td></tr>
     </tbody>
   </table>
@@ -409,6 +409,7 @@
   </table>
   </div>
   <p>Without AI, only the part points and the kind count. A lesson on a part the CR changes still shows, so the panel is useful with no model.</p>
+  <p><b>In the panel</b> the lessons sit above the tabs, one line each (a Lesson lozenge, the title, the part and the strongest reason). A click opens the card with why it matches, what to watch for, the cause then, the check and the page. One card is open at a time; the first starts open.</p>
 
   <h2 style="margin-top:12px">Adding a lesson</h2>
   <div class="box scroll">
@@ -427,8 +428,8 @@
       <text x="515" y="66" text-anchor="middle" class="small">AI fills the form</text>
 
       <rect class="n" x="430" y="170" width="170" height="60" rx="8"/>
-      <text x="515" y="196" text-anchor="middle" class="bold">Guided questions</text>
-      <text x="515" y="216" text-anchor="middle" class="small">7 short steps</text>
+      <text x="515" y="196" text-anchor="middle" class="bold">Ask me</text>
+      <text x="515" y="216" text-anchor="middle" class="small">AI asks the next why</text>
 
       <rect class="p" x="650" y="95" width="160" height="60" rx="8"/>
       <text x="730" y="121" text-anchor="middle" class="bold">Check and save</text>
@@ -444,7 +445,7 @@
     </svg>
   </div>
 
-  <p><b>A good lesson has these fields.</b> The guided questions ask for exactly these, so a lesson is complete even without a 5-why.</p>
+  <p><b>One form, all fields at once</b>, with the 5-why helper beside it (mockup: <code>mockups/lessons-panel.html</code>). Fields the AI filled carry an AI tag until the person edits them. A bar counts the 7 needed fields; Save stays off until all are there. <b>A good lesson has these fields:</b></p>
   <div class="box scroll">
   <table>
     <thead><tr><th>Step</th><th>Question</th><th>Needed</th></tr></thead>
@@ -469,7 +470,8 @@
     <li>Only 3 are shown, high points first. A lesson below the minimum is not shown.</li>
     <li>A lesson page with a broken or missing code block is skipped without breaking the panel.</li>
     <li>The path sketch keeps only blocks linked to the picked blocks, and only known block ids.</li>
-    <li>The lesson form: each needed field missing gives one clear message naming it, and nothing is saved.</li>
+    <li>The lesson form: the bar names each needed field still missing, Save stays off, and the server refuses a lesson with a field missing, naming it.</li>
+    <li>"Ask me": one question ending in "?", from the problem and the last answer; nothing written gives no AI call.</li>
     <li>Save writes one page with both labels and the code block, then a Timeline line on the ticket.</li>
     <li>Reading a 5-why: a part the AI names that is not in the architecture is dropped. The person sees every field before saving.</li>
   </ul>

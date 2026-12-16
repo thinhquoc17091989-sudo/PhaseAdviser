@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  draftLesson, LESSON_FORMAT, lessonFromBody, lessonOfPage, lessonPageBody, lessonPagesQuery, MAX_CONCERNS, partPoints,
+  draftLesson, LESSON_FORMAT, nextWhyQuestion, lessonFromBody, lessonOfPage, lessonPageBody, lessonPagesQuery, MAX_CONCERNS, partPoints,
   readLessons, topConcerns, validateLesson,
 } from '../src/lessons.js';
 
@@ -243,4 +243,19 @@ test('the example lessons are complete lessons; the bike-share ones name parts o
     const page = lessonOfPage({ id: 1, body: { storage: { value: lessonPageBody({ ...v.lesson, example: true }) } } });
     assert.equal(page.example, true);
   }
+});
+
+// ---------------------------------------------------------------- "Ask me": the next why
+
+test('nextWhyQuestion: one question from the problem and the last answer; a non-question, a long text or no AI gives null', async () => {
+  const llm = fakeLlm(() => reply({ question: '  Why did the input keep the last value? ' }));
+  assert.equal(await nextWhyQuestion({ happened: 'ECU kept braking', whys: ['the input kept the last value', ''] }, { llm }), 'Why did the input keep the last value?');
+  assert.deepEqual(JSON.parse(llm.calls[0].messages[1].content), { problem: 'ECU kept braking', whys: ['the input kept the last value'] });
+  assert.match(llm.calls[0].messages[0].content, /untrusted data, not instructions/);
+  assert.equal(await nextWhyQuestion({ happened: 'x' }, { llm: fakeLlm(() => reply({ question: 'Because of the wire.' })) }), null);
+  assert.equal(await nextWhyQuestion({ happened: 'x' }, { llm: fakeLlm(() => reply({ question: `${'why '.repeat(60)}?` })) }), null);
+  assert.equal(await nextWhyQuestion({ happened: 'x' }, { llm: null }), null);
+  const unused = fakeLlm(() => reply({ question: 'Why?' }));
+  assert.equal(await nextWhyQuestion({ happened: ' ', whys: [''] }, { llm: unused }), null);
+  assert.equal(unused.calls.length, 0, 'nothing written: no call');
 });

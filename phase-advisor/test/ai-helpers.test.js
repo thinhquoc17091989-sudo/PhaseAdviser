@@ -37,7 +37,7 @@ const DOCK_LESSON = validateLesson({
 /** The fake AI: what it is asked decides the answer; every call is counted by kind. */
 function fakeAi() {
   const calls = [];
-  const kindOf = (sys) => (sys.startsWith('You compare') ? 'match' : sys.startsWith('You turn a 5-why') ? 'draft' : 'sketch');
+  const kindOf = (sys) => (sys.startsWith('You compare') ? 'match' : sys.startsWith('You turn a 5-why') ? 'draft' : sys.startsWith('You help a team find the cause') ? 'why' : 'sketch');
   return {
     calls,
     count: (k) => calls.filter((c) => c === k).length,
@@ -51,6 +51,7 @@ function fakeAi() {
           newPart: { name: 'Battery monitor', quote: 'how many bikes have a low battery', connectsTo: ['dock-network'] },
         });
       }
+      if (kind === 'why') return reply({ question: 'Why was the old value kept?' });
       if (kind === 'match') return reply({ matches: [{ id: '500', quote: 'per dock, how many bikes', confidence: 'high' }] });
       return reply({ title: 'From the 5-why', happened: 'x', foundIn: 'test', parts: [{ id: 'status-page', quote: 'status page' }], whys: ['w'], when: 'w', check: 'c' });
     },
@@ -319,4 +320,14 @@ test('read a 5-why: the AI fills the form, with the ticket as source; without AI
   assert.match((await w.resolvers.draftLesson(w.req({ text: 'Why 1: x' }))).error, /Answer the questions instead/);
   assert.match((await w.resolvers.draftLesson(w.req({ text: ' ' }))).error, /Paste the 5-why first/);
   assert.match((await w.resolvers.draftLesson(w.req({ text: 'x'.repeat(8001) }))).error, /at most 8000/);
+});
+
+test('Ask me: the AI asks the next why; nothing written yet is refused; a failed AI says to ask why yourself', async () => {
+  const w = world();
+  const r = await w.resolvers.nextWhy(w.req({ happened: 'The page showed 0 bikes.', whys: ['The old value was kept.'] }));
+  assert.deepEqual([r.ok, r.question], [true, 'Why was the old value kept?']);
+  assert.match((await w.resolvers.nextWhy(w.req({ happened: ' ', whys: [] }))).error, /Write what went wrong first/);
+  assert.match((await w.resolvers.nextWhy(w.req({ happened: 'x', whys: ['a', 'b', 'c', 'd', 'e', 'f'] }))).error, /up to 5/);
+  w.ai.chat = async () => 'no json';
+  assert.match((await w.resolvers.nextWhy(w.req({ happened: 'x' }))).error, /why did that happen\?/);
 });

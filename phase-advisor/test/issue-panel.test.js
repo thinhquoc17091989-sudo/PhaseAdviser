@@ -117,7 +117,7 @@ test('markHandled rejects an unknown risk, a missing user and an oversized note'
 async function loadPanelModule() {
   const stubs = {
     '@forge/react': `
-      ${['Box', 'Button', 'Checkbox', 'Code', 'DynamicTable', 'Em', 'Frame', 'Heading', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Pressable', 'SectionMessage', 'Select', 'Stack', 'Strong', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Tooltip', 'User'].map((n) => `export const ${n} = '${n}';`).join('\n')}
+      ${['Box', 'Button', 'Checkbox', 'Code', 'DynamicTable', 'Em', 'Frame', 'Heading', 'Inline', 'Link', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Pressable', 'ProgressBar', 'RadioGroup', 'SectionMessage', 'Select', 'Stack', 'Strong', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Textfield', 'Tooltip', 'User'].map((n) => `export const ${n} = '${n}';`).join('\n')}
       export const xcss = (s) => s;
       export default { render() {} };`,
     '@forge/bridge': `export const invoke = async () => ({});
@@ -952,22 +952,40 @@ const CONCERN = {
   when: 'A dock reports a value it has not read yet', cause: 'The network took it as the truth', check: 'Reboot a terminal during a status poll',
 };
 
-test('the panel shows the top concerns with why, the check and the page; the path; and Add a lesson', async () => {
+test('lessons sit above the tabs, one line each; the first is open; a click opens another; Add a lesson is a discovery button', async () => {
   const { PanelView } = await loadPanelModule();
   const { resolvers } = setup();
   const { panel } = await resolvers.getPanel(req('BIKE-4'));
-  let opened = false;
-  const tree = expand(PanelView({ panel: { ...panel, concerns: [CONCERN], path: [{ id: 'maintenance', name: 'Maintenance' }], lessonCount: 1 }, onAddLesson: () => { opened = true; } }));
+  const second = { ...CONCERN, id: '501', title: 'Bike unlocked without a stored ride', quote: undefined, when: 'A device acts before the ride is stored', cause: 'Order never reviewed', check: 'Fail the ride write after unlock', reasons: ['About Dock terminals, a part this change touches.'], blocks: [{ id: 'dock-terminals', name: 'Dock terminals', how: 'direct' }] };
+  const withLessons = { ...panel, concerns: [{ ...CONCERN, quote: 'per dock', blocks: [{ id: 'dock-network', name: 'Dock network', how: 'direct' }] }, second], path: [{ id: 'maintenance', name: 'Maintenance' }], lessonCount: 5 };
+  let opened = null;
+  let added = false;
+  const tree = expand(PanelView({ panel: withLessons, onLessonOpen: (id) => { opened = id; }, onAddLesson: () => { added = true; } }));
   const text = textOf(tree);
-  assert.match(text, /Top concern from lessons learnt/);
+  assert.match(text, /Lessons learnt/);
+  assert.match(text, /· 2 match this change/);
   assert.match(text, /Likely path \(AI sketch\): Maintenance/);
-  for (const s of [CONCERN.title, CONCERN.reasons[0], CONCERN.reasons[1], CONCERN.when, CONCERN.cause, CONCERN.check, '#1', 'example']) assert.ok(text.includes(s), s);
-  assert.equal(find(tree, 'Link').find((l) => textOf(l.children) === 'Open the lesson').props.href, CONCERN.link);
-  find(tree, 'Button').find((b) => textOf(b.children) === 'Add a lesson').props.onClick();
-  assert.equal(opened, true);
-  const none = textOf(expand(PanelView({ panel: { ...panel, concerns: [], lessonCount: 0 } })));
-  assert.match(none, /No lessons learnt yet for this project/);
-  const frozen = expand(PanelView({ panel: { ...panel, concerns: [CONCERN], history: { ...panel.history, frozen: true } }, onAddLesson: () => {} }));
+  // one line per lesson: the Lesson lozenge, the title on one line, the part and the reason
+  const rows = find(tree, 'Pressable').filter((p) => find(p.children, 'Lozenge').some((l) => textOf(l.children) === 'Lesson'));
+  assert.equal(rows.length, 2);
+  assert.equal(find(rows[0].children, 'Text').find((t) => t.props.maxLines === 1) != null, true);
+  assert.match(textOf(rows[0].children), /▣ Dock network · same situation/);
+  assert.match(textOf(rows[1].children), /▣ Dock terminals · changed part/);
+  // the first card is open: why, watch for, cause, check, the page
+  for (const s of [CONCERN.reasons[0], CONCERN.when, CONCERN.cause, CONCERN.check, 'Open the lesson ↗']) assert.ok(text.includes(s), s);
+  assert.ok(!text.includes(second.reasons[0]), 'only one card is open');
+  rows[1].props.onClick();
+  assert.equal(opened, '501');
+  const other = textOf(expand(PanelView({ panel: withLessons, lessonOpenId: '501' })));
+  assert.ok(other.includes(second.reasons[0]) && !other.includes(CONCERN.when));
+  // the lessons come before the phase tabs
+  assert.ok(text.indexOf('Lessons learnt') < text.indexOf('Design & code'));
+  const add = find(tree, 'Button').find((b) => textOf(b.children) === 'Add a lesson');
+  assert.deepEqual([add.props.appearance, add.props.iconBefore], ['discovery', 'add']);
+  add.props.onClick();
+  assert.equal(added, true);
+  assert.match(textOf(expand(PanelView({ panel: { ...panel, concerns: [], lessonCount: 0 } }))), /No lessons learnt yet for this project/);
+  const frozen = expand(PanelView({ panel: { ...withLessons, history: { ...panel.history, frozen: true } }, onAddLesson: () => {} }));
   assert.ok(!find(frozen, 'Button').some((b) => textOf(b.children) === 'Add a lesson'), 'a done ticket takes no new lesson from the panel');
 });
 
@@ -989,31 +1007,44 @@ test('the new-part card: an AI suggestion with Yes and No; a confirmed part with
   assert.deepEqual(expand(NewPartCard({ card: null })), []);
 });
 
-test('Add a lesson: the start offers a 5-why or the questions; each step says where it is; review lists it all', async () => {
-  const { LessonModal, LESSON_STEPS, emptyLesson, lessonStepError, lessonPayload } = await loadPanelModule();
+test('Add a lesson: one form with every field and the 5-why helper; AI-filled fields are tagged; Save waits for the 7 needed fields', async () => {
+  const { LessonModal, LESSON_NEEDED, emptyLesson, lessonMissing, lessonPayload } = await loadPanelModule();
   const blocks = [{ id: 'dock-network', name: 'Dock network' }, { id: 'status-page', name: 'Status page' }];
-  const steps = [];
-  const start = expand(LessonModal({ wizard: { step: 'start', fiveWhy: '', fields: emptyLesson('BIKE-4', ['dock-network']) }, blocks, onStep: (s) => steps.push(s) }));
-  assert.match(textOf(start), /Paste it and the AI fills the form/);
-  assert.equal(find(start, 'Button').find((b) => textOf(b.children) === 'Read the 5-why').props.isDisabled, true, 'nothing pasted yet');
-  find(start, 'Button').find((b) => textOf(b.children) === 'Answer the questions').props.onClick();
-  assert.deepEqual(steps, ['title']);
-  const parts = expand(LessonModal({ wizard: { step: 'parts', fields: emptyLesson('BIKE-4', ['dock-network']) }, blocks }));
-  assert.match(textOf(parts), /Step 4 of 7/);
-  assert.deepEqual(find(parts, 'Checkbox').filter((c) => c.props.isChecked).map((c) => c.props.label), ['Dock network'], 'the touched parts are ticked');
-  const fields = { ...emptyLesson('BIKE-4', ['dock-network']), title: 'T', happened: 'H', foundIn: 'test', whys: ['w1', '', 'w3', '', ''], when: 'W', check: 'C' };
-  const review = expand(LessonModal({ wizard: { step: 'review', fields }, blocks }));
-  const rt = textOf(review);
-  for (const s of ['T', 'H', 'A test', 'Dock network', '1. w1', '2. w3', 'W', 'C', 'BIKE-4']) assert.ok(rt.includes(s), s);
-  assert.ok(find(review, 'Button').some((b) => textOf(b.children) === 'Save to Confluence'));
-  // Next needs an answer on each question step; the payload drops empty whys
-  assert.equal(LESSON_STEPS.length, 8);
-  assert.equal(lessonStepError('title', emptyLesson()), 'Give the lesson a title.');
-  assert.equal(lessonStepError('foundIn', { foundIn: 'dream' }), 'Pick where it was found.');
-  assert.equal(lessonStepError('whys', { whys: ['', ' '] }), 'Give at least one why.');
-  assert.equal(lessonStepError('whys', fields), null);
-  assert.deepEqual(lessonPayload(fields).whys, ['w1', 'w3']);
-  const saved = expand(LessonModal({ wizard: { step: 'saved', page: { title: 'Lesson: T', link: '/wiki/x' }, fields }, blocks }));
+  const calls = [];
+  const on = { onMode: (m) => calls.push(['mode', m]), onDraft: () => calls.push(['draft']), onAsk: () => calls.push(['ask']), onField: (k, v) => calls.push([k, v]) };
+  const empty = { mode: 'paste', fiveWhy: '', fields: emptyLesson('BIKE-4', ['dock-network']), ai: [] };
+  const start = expand(LessonModal({ wizard: empty, blocks, ...on }));
+  const st = textOf(start);
+  assert.match(st, /✦ 5-why helper/);
+  assert.match(st, /From BIKE-4 · saved as a page in Confluence/);
+  for (const label of ['Title *', 'What went wrong *', 'Found in *', 'Kind of change', 'Parts of the architecture *', 'Why did it happen *', 'When could it happen again *', 'What would have found it earlier *', 'Source', 'Reviewed by']) assert.ok(st.includes(label), label);
+  assert.equal(find(start, 'Textfield').filter((t) => /^lesson-why-/.test(t.props.id)).length, 5);
+  assert.deepEqual(find(start, 'Select')[0].props.value.map((o) => o.value), ['dock-network'], 'the touched parts are ticked');
+  assert.equal(find(start, 'Button').find((b) => textOf(b.children) === '✦ Fill the form').props.isDisabled, true, 'nothing pasted yet');
+  assert.equal(find(start, 'Button').find((b) => textOf(b.children) === 'Save lesson').props.isDisabled, true);
+  assert.match(st, /1 of 7 needed fields · missing: Title, What went wrong, Found in, A why, When it could happen again, The check/);
+  find(start, 'Button').find((b) => textOf(b.children) === 'Ask me').props.onClick();
+  find(start, 'RadioGroup')[0].props.onChange({ target: { value: 'test' } });
+  assert.deepEqual(calls, [['mode', 'ask'], ['foundIn', 'test']]);
+
+  const fields = { ...emptyLesson('BIKE-4', ['dock-network']), title: 'T', happened: 'H', foundIn: 'field', whys: ['w1', 'w2', '', '', ''], when: 'W', check: 'C' };
+  const full = expand(LessonModal({ wizard: { mode: 'ask', fields, ai: ['title', 'whys'], question: 'Why were the values kept?' }, blocks, ...on }));
+  const ft = textOf(full);
+  assert.match(ft, /A good lesson: all 7 needed fields/);
+  assert.equal(find(full, 'Button').find((b) => textOf(b.children) === 'Save lesson').props.isDisabled, false);
+  assert.equal(find(full, 'Lozenge').filter((l) => textOf(l.children) === 'AI').length, 2, 'only the fields the AI filled and nobody edited');
+  assert.match(ft, /Next: Why were the values kept\?/);
+  assert.equal(find(full, 'Textfield').find((t) => t.props.id === 'lesson-why-3').props.placeholder, 'Why were the values kept?', 'the question waits in the next empty why');
+  // the last why filled is the cause, marked green
+  assert.equal(find(full, 'Lozenge').find((l) => textOf(l.children) === '2').props.appearance, 'success');
+  find(full, 'Button').find((b) => textOf(b.children) === '✦ Ask the next why').props.onClick();
+  assert.deepEqual(calls.at(-1), ['ask']);
+
+  assert.equal(LESSON_NEEDED.length, 7);
+  assert.deepEqual(lessonMissing(fields), []);
+  assert.deepEqual(lessonMissing({ ...fields, foundIn: 'dream', whys: [' '] }), ['Found in', 'A why']);
+  assert.deepEqual(lessonPayload(fields).whys, ['w1', 'w2']);
+  const saved = expand(LessonModal({ wizard: { ...empty, fields, page: { title: 'Lesson: T', link: '/wiki/x' } }, blocks }));
   assert.match(textOf(saved), /Saved as "Lesson: T"/);
   assert.equal(find(saved, 'Link')[0].props.href, '/wiki/x');
 });

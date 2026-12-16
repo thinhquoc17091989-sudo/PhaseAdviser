@@ -3,7 +3,7 @@ import { createModelReader } from './model-reader.js';
 import { createReviewState } from './review-state.js';
 import { answerEvent, noteEvent, withEvent } from './timeline.js';
 import { createKnowledgeStore } from './knowledge.js';
-import { draftLesson as defaultDraftLesson, LESSON_LABEL, LESSONS_LEARNT_LABEL, lessonPageBody, lessonTitle, validateLesson } from './lessons.js';
+import { draftLesson as defaultDraftLesson, LESSON_LABEL, LESSONS_LEARNT_LABEL, lessonPageBody, lessonTitle, nextWhyQuestion as defaultNextWhy, validateLesson } from './lessons.js';
 import { plainText } from './marks.js';
 
 // @doppel:begin block=issue-panel req=R35,R43,R44,R53 design=codegeist-phase-advisor/evidence/analysis
@@ -136,6 +136,7 @@ export function createIssuePanelResolvers({
   readModel = defaultReadModel,
   writeLessonPage = defaultWriteLessonPage,
   draftLesson = defaultDraftLesson,
+  nextWhy = defaultNextWhy,
   knowledgeStore = createKnowledgeStore(),
   llm,
   reasonerEnabled = false,
@@ -262,6 +263,23 @@ export function createIssuePanelResolvers({
         return { ok: true, issueKey, draft: { ...draft, source: issueKey } };
       } catch (e) {
         return fail(e?.message ?? 'The 5-why could not be read.');
+      }
+    },
+
+    // docs/ai-strategy.html section 8 -- "Ask me": the AI asks the next why from the problem and the whys so far
+    async nextWhy(req) {
+      const issueKey = issueKeyOf(req);
+      if (!issueKey) return fail('No valid Jira issue in this context.');
+      const { happened = '', whys = [] } = req?.payload ?? {};
+      if (typeof happened !== 'string' || happened.length > 1000) return fail('What went wrong must be text of up to 1000 characters.');
+      if (!Array.isArray(whys) || whys.length > 5 || whys.some((w) => typeof w !== 'string' || w.length > 500)) return fail('The whys must be up to 5 texts.');
+      if (!happened.trim() && !whys.some((w) => w.trim())) return fail('Write what went wrong first.');
+      try {
+        const question = await nextWhy({ happened, whys }, { llm });
+        if (!question) return fail('The AI could not suggest a question. Ask: why did that happen?');
+        return { ok: true, issueKey, question };
+      } catch (e) {
+        return fail(e?.message ?? 'The AI could not suggest a question.');
       }
     },
 

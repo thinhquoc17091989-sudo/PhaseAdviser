@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ForgeReconciler, {
   Box, Button, Checkbox, Code, DynamicTable, Em, Frame, Heading, Inline, Link, Lozenge, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle,
-  ModalTransition, Pressable, SectionMessage, Select, Stack, Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, Tooltip, User, xcss,
+  ModalTransition, Pressable, ProgressBar, RadioGroup, SectionMessage, Select, Stack, Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, Textfield, Tooltip, User, xcss,
 } from '@forge/react';
 import { events, invoke, rovo, router } from '@forge/bridge';
 import { EVENTS, nextFilter, rowsOfBlock } from './diagram-focus.js';
@@ -30,6 +30,9 @@ const hairline = xcss({ height: '1px', width: '100%' });
 export const Hairline = () => <Box xcss={hairline} backgroundColor="color.background.neutral.hovered" />;
 // the time column of the timeline
 const timeColumn = xcss({ width: '96px', minWidth: '96px' });
+// the number of a why, and the bar of needed fields in the lesson window
+const whyNumber = xcss({ width: '28px', minWidth: '28px' });
+const meterStyle = xcss({ width: '120px', minWidth: '120px' });
 // the order of the tabs: the two phases, then the timeline
 const STAGE_ORDER = ['build', 'verify', 'timeline'];
 // the tab of the details window to open on
@@ -611,8 +614,6 @@ const MAX_DESCRIPTION = 2000;
 // ------------------------------------------------------------ lessons learnt, the AI sketch, the new-part card
 // docs/ai-strategy.html sections 5 and 8. All AI output here is a suggestion; nothing counts until a person says so.
 
-const HOW_SHORT = { direct: 'changed', path: 'on the path', neighbour: 'neighbour' };
-
 // @doppel:req R43 -- the blocks the AI thinks the behaviour passes through, after the ones the change touches
 export function PathLine({ path = [] }) {
   if (!list(path).length) return null;
@@ -654,72 +655,110 @@ export function NewPartCard({ card, busy = false, onDecide = null }) {
   );
 }
 
-function ConcernCard({ concern, n }) {
+const HOW_ORDER = ['direct', 'path', 'neighbour'];
+const HOW_SHORT = { direct: 'changed part', path: 'on the path', neighbour: 'neighbour' };
+const FOUND_WORDS = { review: 'Found in a review', test: 'Found in a test', field: 'Found in the field' };
+
+/** What a lesson row shows on its right: the part and the strongest reason ("▣ Dock network · same situation"). */
+export function lessonMeta(c) {
+  const best = HOW_ORDER.map((h) => list(c?.blocks).find((b) => b.how === h)).find(Boolean);
+  const why = c?.quote ? 'same situation' : (HOW_SHORT[best?.how] ?? null);
+  return [best ? `▣ ${best.name ?? best.id}` : null, why].filter(Boolean).join(' · ');
+}
+
+// @doppel:req R43 -- one line per lesson, like a question row: the Lesson lozenge, the title, the part and the reason
+export function LessonRow({ concern, open = false, onOpen = () => {} }) {
+  return (
+    <Pressable
+      onClick={() => onOpen(open ? null : concern.id)}
+      padding="space.075"
+      backgroundColor={open ? 'color.background.selected' : 'color.background.neutral.subtle'}
+      xcss={rowStyle}
+    >
+      <Inline space="space.100" alignBlock="center" alignInline="start" grow="fill">
+        <Box xcss={lozengeColumn}><Inline alignInline="start"><Lozenge appearance="new">Lesson</Lozenge></Inline></Box>
+        <Box xcss={factValue}><Text align="start" weight="medium" maxLines={1}>{concern.title}</Text></Box>
+        <Text size="small" color="color.text.subtlest">{`${lessonMeta(concern)} ${open ? '⌄' : '›'}`}</Text>
+      </Inline>
+    </Pressable>
+  );
+}
+
+/** The card under an opened lesson row: why it matches, what to watch for, the cause then, the check, the page. */
+export function LessonCard({ concern }) {
+  const foot = [FOUND_WORDS[concern.foundIn] ?? null, concern.source ?? null, concern.example ? 'example' : null].filter(Boolean).join(' · ');
   return (
     <Box xcss={cardStyle} padding="space.150">
-      <Stack space="space.075">
-        <Inline space="space.100" alignBlock="center">
-          <Lozenge appearance="moved">{`#${n}`}</Lozenge>
-          <Strong>{concern.title}</Strong>
-          {concern.example ? <Lozenge>example</Lozenge> : null}
-        </Inline>
-        {list(concern.reasons).map((r, i) => <Text key={i} size="small" color="color.text.subtle">{r}</Text>)}
+      <Stack space="space.100">
+        <Fact label="Why it matches"><Stack space="space.025">{list(concern.reasons).map((r, i) => <Text key={i}>{r}</Text>)}</Stack></Fact>
         {concern.when ? <Fact label="Watch for"><Text>{concern.when}</Text></Fact> : null}
         {concern.cause ? <Fact label="Cause then"><Text>{concern.cause}</Text></Fact> : null}
         {concern.check ? <Fact label="Check"><Text>{concern.check}</Text></Fact> : null}
-        {concern.link ? <Link href={concern.link} openNewTab>Open the lesson</Link> : null}
+        <Hairline />
+        <Inline space="space.100" alignBlock="center" spread="space-between">
+          <Text size="small" color="color.text.subtlest">{foot}</Text>
+          {concern.link ? <Link href={concern.link} openNewTab>Open the lesson ↗</Link> : null}
+        </Inline>
       </Stack>
     </Box>
   );
 }
 
-// @doppel:req R43 -- the top 3 concerns from lessons learnt, with why each matches and the check that would catch it
-export function ConcernsBlock({ concerns = [], lessonCount = null, path = [], onAddLesson = null }) {
+// @doppel:req R43 -- the lessons that match the change, above the tabs: one line each, one card open at a time
+export function LessonsBlock({ concerns = [], lessonCount = null, path = [], openId = undefined, onOpen = () => {}, onAddLesson = null }) {
   const cs = list(concerns);
+  // nothing chosen yet: the first lesson is open
+  const shownId = openId === undefined ? (cs[0]?.id ?? null) : openId;
   return (
-    <Stack space="space.100">
+    <Stack space="space.075">
       <Inline space="space.100" alignBlock="center" spread="space-between">
-        <Heading size="small">{cs.length ? `Top ${cs.length === 1 ? 'concern' : `${cs.length} concerns`} from lessons learnt` : 'Lessons learnt'}</Heading>
-        {onAddLesson ? <Button appearance="default" spacing="compact" onClick={onAddLesson}>Add a lesson</Button> : null}
+        <Inline space="space.075" alignBlock="baseline">
+          <Heading size="small">Lessons learnt</Heading>
+          {cs.length ? <Text color="color.text.subtlest">{`· ${cs.length} match${cs.length === 1 ? 'es' : ''} this change`}</Text> : null}
+        </Inline>
+        {onAddLesson ? <Button appearance="discovery" iconBefore="add" spacing="compact" onClick={onAddLesson}>Add a lesson</Button> : null}
       </Inline>
       <PathLine path={path} />
-      {cs.length
-        ? cs.map((c, i) => <ConcernCard key={c.id ?? i} concern={c} n={i + 1} />)
-        : <Text size="small" color="color.text.subtle">{lessonCount === 0 ? 'No lessons learnt yet for this project. Add the first one from a 5-why or a fixed bug.' : 'No lesson learnt is about the parts this change touches.'}</Text>}
+      {cs.length ? (
+        <Stack space="space.025">
+          {cs.map((c) => (
+            <Stack key={c.id} space="space.050">
+              <LessonRow concern={c} open={c.id === shownId} onOpen={onOpen} />
+              {c.id === shownId ? <LessonCard concern={c} /> : null}
+            </Stack>
+          ))}
+        </Stack>
+      ) : (
+        <Text size="small" color="color.text.subtle">{lessonCount === 0 ? 'No lessons learnt yet for this project. Add the first one from a 5-why or a fixed bug.' : 'No lesson learnt is about the parts this change touches.'}</Text>
+      )}
     </Stack>
   );
 }
 
-// the steps of the lesson window, in order; the first seven are the questions of docs/ai-strategy.html section 8
-export const LESSON_STEPS = ['title', 'happened', 'foundIn', 'parts', 'whys', 'when', 'check', 'review'];
-const FOUND_OPTIONS = [{ label: 'A review', value: 'review' }, { label: 'A test', value: 'test' }, { label: 'The field (customer)', value: 'field' }];
-const STEP_TEXT = {
-  title: ['Title', 'One line someone would search for later.'],
-  happened: ['What went wrong', 'What the tester or the customer saw.'],
-  foundIn: ['Where was it found', 'The earlier, the cheaper. Say where it was seen.'],
-  parts: ['Which parts', 'The parts of the architecture where it happened.'],
-  whys: ['Why did it happen', 'Ask why, up to five times. Stop when the cause is clear.'],
-  when: ['When could it happen again', 'The situation, e.g. "a signal is lost while the system is active". Concerns are matched on this.'],
-  check: ['What would have found it', 'The check or test that would have caught it earlier.'],
-  review: ['Check and save', 'The lesson is saved as a Confluence page, labelled lessons-learnt.'],
-};
+// ---- the Add a lesson window: the whole lesson in one form, the 5-why helper beside it
+
+const FOUND_OPTIONS = [{ name: 'lesson-found-in', value: 'review', label: 'Review' }, { name: 'lesson-found-in', value: 'test', label: 'Test' }, { name: 'lesson-found-in', value: 'field', label: 'Field' }];
+/** The 7 fields a good lesson needs, in the order of the form. */
+export const LESSON_NEEDED = [
+  ['title', 'Title'], ['happened', 'What went wrong'], ['foundIn', 'Found in'], ['blocks', 'Parts'],
+  ['whys', 'A why'], ['when', 'When it could happen again'], ['check', 'The check'],
+];
+const helperStyle = xcss({ width: '300px', minWidth: '300px', borderRadius: 'border.radius.200' });
 
 /** An empty lesson form; the parts the change touches are ticked. */
 export function emptyLesson(issueKey = null, blocks = []) {
   return { title: '', happened: '', foundIn: '', blocks: [...list(blocks)], whys: ['', '', '', '', ''], when: '', check: '', kinds: [], reviewedBy: '', source: issueKey };
 }
 
-/** What is missing on a step before Next, or null. */
-export function lessonStepError(step, f = {}) {
+/** The needed fields still empty, by name. */
+export function lessonMissing(f = {}) {
   const has = (s) => typeof s === 'string' && s.trim() !== '';
-  if (step === 'title' && !has(f.title)) return 'Give the lesson a title.';
-  if (step === 'happened' && !has(f.happened)) return 'Say what went wrong.';
-  if (step === 'foundIn' && !['review', 'test', 'field'].includes(f.foundIn)) return 'Pick where it was found.';
-  if (step === 'parts' && !list(f.blocks).length) return 'Tick at least one part.';
-  if (step === 'whys' && !list(f.whys).some(has)) return 'Give at least one why.';
-  if (step === 'when' && !has(f.when)) return 'Say when it could happen again.';
-  if (step === 'check' && !has(f.check)) return 'Name the check that would have found it.';
-  return null;
+  return LESSON_NEEDED.filter(([k]) => {
+    if (k === 'foundIn') return !['review', 'test', 'field'].includes(f.foundIn);
+    if (k === 'blocks') return !list(f.blocks).length;
+    if (k === 'whys') return !list(f.whys).some(has);
+    return !has(f[k]);
+  }).map(([, label]) => label);
 }
 
 /** The form as the resolver takes it. */
@@ -727,110 +766,170 @@ export function lessonPayload(f = {}) {
   return { ...f, whys: list(f.whys).map((w) => String(w ?? '').trim()).filter(Boolean) };
 }
 
-function LessonStep({ step, fields: f, blocks, onField }) {
-  const names = new Map(list(blocks).map((b) => [b.id, b.name ?? b.id]));
-  if (step === 'title') return <TextArea label="Title" value={f.title} onChange={(e) => onField('title', e?.target?.value ?? '')} />;
-  if (step === 'happened') return <TextArea label="What went wrong" value={f.happened} onChange={(e) => onField('happened', e?.target?.value ?? '')} />;
-  if (step === 'foundIn') {
-    return <Select inputId="lesson-found-in" options={FOUND_OPTIONS} value={FOUND_OPTIONS.find((o) => o.value === f.foundIn) ?? null} onChange={(o) => onField('foundIn', o?.value ?? '')} />;
-  }
-  if (step === 'parts') {
-    return (
-      <Stack space="space.050">
-        {list(blocks).map((b) => (
-          <Checkbox key={b.id} label={b.name ?? b.id} isChecked={list(f.blocks).includes(b.id)}
-            onChange={() => onField('blocks', list(f.blocks).includes(b.id) ? list(f.blocks).filter((x) => x !== b.id) : [...list(f.blocks), b.id])} />
-        ))}
-        <Text size="small" color="color.text.subtle">Kind of change (optional)</Text>
-        <Inline space="space.200">
-          {CHANGE_KINDS.map((k) => <Checkbox key={k} label={k} isChecked={list(f.kinds).includes(k)} onChange={() => onField('kinds', list(f.kinds).includes(k) ? list(f.kinds).filter((x) => x !== k) : [...list(f.kinds), k])} />)}
-        </Inline>
-      </Stack>
-    );
-  }
-  if (step === 'whys') {
-    return (
-      <Stack space="space.050">
-        {list(f.whys).map((w, i) => (
-          <TextArea key={i} label={`Why ${i + 1}`} value={w} onChange={(e) => onField('whys', list(f.whys).map((x, j) => (j === i ? (e?.target?.value ?? '') : x)))} />
-        ))}
-      </Stack>
-    );
-  }
-  if (step === 'when') return <TextArea label="When could it happen again" value={f.when} onChange={(e) => onField('when', e?.target?.value ?? '')} />;
-  if (step === 'check') {
-    return (
-      <Stack space="space.050">
-        <TextArea label="The check or test" value={f.check} onChange={(e) => onField('check', e?.target?.value ?? '')} />
-        <TextArea label="Reviewed by (optional)" value={f.reviewedBy} onChange={(e) => onField('reviewedBy', e?.target?.value ?? '')} />
-      </Stack>
-    );
-  }
-  // review: every field once more, as it will be saved
-  const whys = list(f.whys).filter((w) => String(w).trim());
+/** A field label, with an AI tag while the field holds what the AI filled in. */
+function FieldLabel({ text, needed = false, ai = false }) {
   return (
-    <Stack space="space.075">
-      <Fact label="Title"><Text>{f.title}</Text></Fact>
-      <Fact label="Went wrong"><Text>{f.happened}</Text></Fact>
-      <Fact label="Found in"><Text>{FOUND_OPTIONS.find((o) => o.value === f.foundIn)?.label ?? ''}</Text></Fact>
-      <Fact label="Parts"><Text>{list(f.blocks).map((id) => names.get(id) ?? id).join(', ')}</Text></Fact>
-      <Fact label="Why"><Stack space="space.025">{whys.map((w, i) => <Text key={i}>{`${i + 1}. ${w}`}</Text>)}</Stack></Fact>
-      <Fact label="Again when"><Text>{f.when}</Text></Fact>
-      <Fact label="Check"><Text>{f.check}</Text></Fact>
-      {f.source ? <Fact label="Source"><Text>{f.source}</Text></Fact> : null}
-    </Stack>
+    <Inline space="space.050" alignBlock="center">
+      <Text size="small" weight="bold" color="color.text.subtle">{`${text}${needed ? ' *' : ''}`}</Text>
+      {ai ? <Lozenge appearance="new">AI</Lozenge> : null}
+    </Inline>
   );
 }
 
-// @doppel:req R43 -- Add a lesson: a 5-why read by the AI, or seven short questions; the person checks it all, then saves
-export function LessonModal({ wizard, blocks = [], busy = false, onField = () => {}, onFiveWhy = () => {}, onDraft = () => {}, onStep = () => {}, onSave = () => {}, onClose = () => {} }) {
+function WhyHelper({ wizard, busy, onMode, onFiveWhy, onDraft, onAsk }) {
+  const mode = wizard.mode ?? 'paste';
+  return (
+    <Box xcss={helperStyle} padding="space.150" backgroundColor="color.background.discovery">
+      <Stack space="space.100">
+        <Heading size="xsmall">✦ 5-why helper</Heading>
+        <Inline space="space.050">
+          <Button spacing="compact" appearance={mode === 'paste' ? 'discovery' : 'subtle'} onClick={() => onMode('paste')}>Paste a 5-why</Button>
+          <Button spacing="compact" appearance={mode === 'ask' ? 'discovery' : 'subtle'} onClick={() => onMode('ask')}>Ask me</Button>
+        </Inline>
+        {mode === 'paste' ? (
+          <Stack space="space.100">
+            <Text size="small">Paste the 5-why your project reviewed. The AI fills the form; you check every field.</Text>
+            <TextArea label="5-why text" value={wizard.fiveWhy ?? ''} onChange={(e) => onFiveWhy(e?.target?.value ?? '')} />
+            <Button appearance="discovery" isDisabled={busy || !String(wizard.fiveWhy ?? '').trim()} onClick={onDraft}>✦ Fill the form</Button>
+          </Stack>
+        ) : (
+          <Stack space="space.100">
+            <Text size="small">No 5-why yet? Write what went wrong, then answer one why at a time. The AI asks the next why from your last answer.</Text>
+            {wizard.question ? <Text color="color.text.discovery">{`Next: ${wizard.question}`}</Text> : null}
+            <Button appearance="discovery" isDisabled={busy} onClick={onAsk}>✦ Ask the next why</Button>
+          </Stack>
+        )}
+        <Text size="small" color="color.text.subtlest">The AI only suggests. A part it names must be in the architecture and quoted from your text.</Text>
+      </Stack>
+    </Box>
+  );
+}
+
+function LessonForm({ wizard, blocks, onField }) {
+  const f = wizard.fields;
+  const ai = new Set(list(wizard.ai));
+  const options = list(blocks).map((b) => ({ label: b.name ?? b.id, value: b.id }));
+  const whys = list(f.whys);
+  const lastFilled = whys.map((w) => String(w).trim() !== '').lastIndexOf(true);
+  const nextEmpty = whys.findIndex((w) => !String(w).trim());
+  return (
+    <Box xcss={factValue}>
+      <Stack space="space.150">
+        <Stack space="space.050">
+          <FieldLabel text="Title" needed ai={ai.has('title')} />
+          <Textfield id="lesson-title" placeholder="One line someone would search for later" value={f.title} onChange={(e) => onField('title', e?.target?.value ?? '')} />
+        </Stack>
+        <Stack space="space.050">
+          <FieldLabel text="What went wrong" needed ai={ai.has('happened')} />
+          <TextArea id="lesson-happened" placeholder="What the tester or the customer saw" value={f.happened} onChange={(e) => onField('happened', e?.target?.value ?? '')} />
+        </Stack>
+        <Inline space="space.300" alignBlock="start">
+          <Stack space="space.050">
+            <FieldLabel text="Found in" needed ai={ai.has('foundIn')} />
+            <RadioGroup name="lesson-found-in" options={FOUND_OPTIONS} value={f.foundIn} onChange={(e) => onField('foundIn', e?.target?.value ?? '')} />
+          </Stack>
+          <Stack space="space.050">
+            <FieldLabel text="Kind of change" ai={ai.has('kinds')} />
+            <Inline space="space.150">
+              {CHANGE_KINDS.map((k) => <Checkbox key={k} label={k} isChecked={list(f.kinds).includes(k)} onChange={() => onField('kinds', list(f.kinds).includes(k) ? list(f.kinds).filter((x) => x !== k) : [...list(f.kinds), k])} />)}
+            </Inline>
+          </Stack>
+        </Inline>
+        <Stack space="space.050">
+          <FieldLabel text="Parts of the architecture" needed ai={ai.has('blocks')} />
+          <Select inputId="lesson-parts" isMulti options={options} value={options.filter((o) => list(f.blocks).includes(o.value))} onChange={(v) => onField('blocks', list(v).map((o) => o.value))} />
+          <Text size="small" color="color.text.subtlest">The parts this change touches are ticked to start with.</Text>
+        </Stack>
+        <Stack space="space.050">
+          <FieldLabel text="Why did it happen" needed ai={ai.has('whys')} />
+          {whys.map((w, i) => (
+            <Inline key={i} space="space.100" alignBlock="center">
+              <Box xcss={whyNumber}><Lozenge appearance={i === lastFilled ? 'success' : 'default'}>{String(i + 1)}</Lozenge></Box>
+              <Box xcss={factValue}>
+                <Textfield
+                  id={`lesson-why-${i + 1}`}
+                  placeholder={i === nextEmpty && wizard.question ? wizard.question : (i === 0 ? 'Why did it happen?' : '')}
+                  value={w}
+                  onChange={(e) => onField('whys', whys.map((x, j) => (j === i ? (e?.target?.value ?? '') : x)))}
+                />
+              </Box>
+            </Inline>
+          ))}
+          <Text size="small" color="color.text.subtlest">Stop when the cause is clear. The last one filled (green) is the cause.</Text>
+        </Stack>
+        <Stack space="space.050">
+          <FieldLabel text="When could it happen again" needed ai={ai.has('when')} />
+          <TextArea id="lesson-when" placeholder="The situation, not this bug. E.g. a part reports a value it has not read yet" value={f.when} onChange={(e) => onField('when', e?.target?.value ?? '')} />
+          <Text size="small" color="color.text.subtlest">Future changes are matched on this sentence. Write it so it fits more than this one case.</Text>
+        </Stack>
+        <Stack space="space.050">
+          <FieldLabel text="What would have found it earlier" needed ai={ai.has('check')} />
+          <TextArea id="lesson-check" placeholder="The check or test, so the next team can run it" value={f.check} onChange={(e) => onField('check', e?.target?.value ?? '')} />
+        </Stack>
+        <Inline space="space.200" alignBlock="start" grow="fill">
+          <Box xcss={factValue}>
+            <Stack space="space.050">
+              <FieldLabel text="Source" />
+              <Textfield id="lesson-source" value={f.source ?? ''} onChange={(e) => onField('source', e?.target?.value ?? '')} />
+            </Stack>
+          </Box>
+          <Box xcss={factValue}>
+            <Stack space="space.050">
+              <FieldLabel text="Reviewed by" />
+              <Textfield id="lesson-reviewed" placeholder="Team or review" value={f.reviewedBy ?? ''} onChange={(e) => onField('reviewedBy', e?.target?.value ?? '')} />
+            </Stack>
+          </Box>
+        </Inline>
+      </Stack>
+    </Box>
+  );
+}
+
+// @doppel:req R43 -- Add a lesson: the whole lesson in one form; the 5-why helper fills it or asks the next why
+export function LessonModal({ wizard, blocks = [], busy = false, onField = () => {}, onFiveWhy = () => {}, onMode = () => {}, onDraft = () => {}, onAsk = () => {}, onSave = () => {}, onClose = () => {} }) {
   if (!wizard) return null;
-  const step = wizard.step;
-  const at = LESSON_STEPS.indexOf(step);
-  const title = step === 'start' ? 'Add a lesson learnt' : step === 'saved' ? 'Lesson saved' : STEP_TEXT[step][0];
+  const saved = wizard.page != null;
+  const missing = lessonMissing(wizard.fields);
+  const done = LESSON_NEEDED.length - missing.length;
   return (
     <ModalTransition>
-      <Modal onClose={onClose} width="medium">
-        <ModalHeader><ModalTitle>{title}</ModalTitle></ModalHeader>
-        <ModalBody>
-          <Stack space="space.150">
-            {step === 'start' ? (
-              <Stack space="space.100">
-                <Text>Did your project review a 5-why for this? Paste it and the AI fills the form for you to check. No 5-why? Answer seven short questions instead.</Text>
-                <TextArea label="5-why (optional)" value={wizard.fiveWhy ?? ''} onChange={(e) => onFiveWhy(e?.target?.value ?? '')} />
-              </Stack>
-            ) : step === 'saved' ? (
-              <Stack space="space.100">
-                <Text>{`Saved as "${wizard.page?.title ?? 'the lesson'}". It now counts for every change request on these parts.`}</Text>
-                {wizard.page?.link ? <Link href={wizard.page.link} openNewTab>Open the page</Link> : null}
-              </Stack>
-            ) : (
-              <Stack space="space.100">
-                {at < LESSON_STEPS.length - 1 ? <Text size="small" color="color.text.subtlest">{`Step ${at + 1} of ${LESSON_STEPS.length - 1}`}</Text> : null}
-                <Text>{STEP_TEXT[step][1]}</Text>
-                {wizard.drafted && step !== 'review' ? <Text size="small" color="color.text.subtle">Filled in by the AI from the 5-why. Check it.</Text> : null}
-                <LessonStep step={step} fields={wizard.fields} blocks={blocks} onField={onField} />
-              </Stack>
-            )}
-            {wizard.error ? <SectionMessage appearance="error"><Text>{wizard.error}</Text></SectionMessage> : null}
+      <Modal onClose={onClose} width="x-large">
+        <ModalHeader>
+          <Stack space="space.025">
+            <ModalTitle>{saved ? 'Lesson saved' : 'Add a lesson learnt'}</ModalTitle>
+            {!saved ? <Text size="small" color="color.text.subtle">{`${wizard.fields?.source ? `From ${wizard.fields.source} · ` : ''}saved as a page in Confluence, labelled lessons-learnt`}</Text> : null}
           </Stack>
+        </ModalHeader>
+        <ModalBody>
+          {saved ? (
+            <Stack space="space.100">
+              <Text>{`Saved as "${wizard.page?.title ?? 'the lesson'}". It now counts for every change request on these parts.`}</Text>
+              {wizard.page?.link ? <Link href={wizard.page.link} openNewTab>Open the page</Link> : null}
+            </Stack>
+          ) : (
+            <Stack space="space.150">
+              <Inline space="space.200" alignBlock="start" grow="fill">
+                <WhyHelper wizard={wizard} busy={busy} onMode={onMode} onFiveWhy={onFiveWhy} onDraft={onDraft} onAsk={onAsk} />
+                <LessonForm wizard={wizard} blocks={blocks} onField={onField} />
+              </Inline>
+              {wizard.error ? <SectionMessage appearance="error"><Text>{wizard.error}</Text></SectionMessage> : null}
+            </Stack>
+          )}
         </ModalBody>
         <ModalFooter>
-          {step === 'start' ? (
-            <Inline space="space.100">
-              <Button appearance="subtle" onClick={onClose}>Cancel</Button>
-              <Button appearance="default" isDisabled={busy} onClick={() => onStep('title')}>Answer the questions</Button>
-              <Button appearance="primary" isDisabled={busy || !String(wizard.fiveWhy ?? '').trim()} onClick={onDraft}>Read the 5-why</Button>
-            </Inline>
-          ) : step === 'saved' ? (
-            <Button appearance="primary" onClick={onClose}>Close</Button>
-          ) : (
-            <Inline space="space.100">
-              <Button appearance="subtle" isDisabled={busy} onClick={() => onStep(at > 0 ? LESSON_STEPS[at - 1] : 'start')}>Back</Button>
-              {step === 'review'
-                ? <Button appearance="primary" isDisabled={busy} onClick={onSave}>Save to Confluence</Button>
-                : <Button appearance="primary" isDisabled={busy} onClick={() => onStep(LESSON_STEPS[at + 1])}>Next</Button>}
-            </Inline>
+          {saved ? <Button appearance="primary" onClick={onClose}>Close</Button> : (
+            <Box xcss={fullWidth}>
+              <Inline space="space.100" alignBlock="center" spread="space-between">
+                <Inline space="space.100" alignBlock="center">
+                  <Box xcss={meterStyle}><ProgressBar value={done / LESSON_NEEDED.length} appearance={missing.length ? 'default' : 'success'} ariaLabel="Needed fields filled" /></Box>
+                  <Text size="small" color="color.text.subtle">{missing.length ? `${done} of ${LESSON_NEEDED.length} needed fields · missing: ${missing.join(', ')}` : `A good lesson: all ${LESSON_NEEDED.length} needed fields`}</Text>
+                </Inline>
+                <Inline space="space.100">
+                  <Button appearance="subtle" onClick={onClose}>Cancel</Button>
+                  <Button appearance="primary" isDisabled={busy || missing.length > 0} onClick={onSave}>Save lesson</Button>
+                </Inline>
+              </Inline>
+            </Box>
           )}
         </ModalFooter>
       </Modal>
@@ -1286,7 +1385,7 @@ export function PanelView({
   showLow = false, onShowLow = () => {}, onSkip = null, onStage = null,
   onExpand = () => {}, onView = () => {}, onAsk = null, askError = null, onSources = null,
   pick = {}, onTogglePart, onSetParts, onPickView, onToggleKind, onDescription, onSave,
-  onDecideNewPart = null, onAddLesson = null, lessonWizard = null, lessonProps = {},
+  onDecideNewPart = null, onAddLesson = null, lessonWizard = null, lessonProps = {}, lessonOpenId = undefined, onLessonOpen = () => {},
 }) {
   if (panel?.status === 'insufficient') {
     return (
@@ -1339,7 +1438,7 @@ export function PanelView({
         <SectionMessage appearance="information"><Text>No block was matched. Add block:&lt;block id&gt; labels to the change request.</Text></SectionMessage>
       ) : null}
       {ok ? <NewPartCard card={panel.newPart ?? null} busy={busy} onDecide={panel?.history?.frozen ? null : onDecideNewPart} /> : null}
-      {ok ? <ConcernsBlock concerns={panel.concerns} lessonCount={panel.lessonCount ?? null} path={panel.path} onAddLesson={panel?.history?.frozen ? null : onAddLesson} /> : null}
+      {ok ? <LessonsBlock concerns={panel.concerns} lessonCount={panel.lessonCount ?? null} path={panel.path} openId={lessonOpenId} onOpen={onLessonOpen} onAddLesson={panel?.history?.frozen ? null : onAddLesson} /> : null}
       <FilterLine filter={filter} selectedId={selectedId} selectedTitle={rows.find((r) => r.id === selectedId)?.title ?? null} blockName={blockName} openCount={openRows.length} inside={inside} onShowAll={onShowAll} onView={onView} />
       {markError && !open ? <SectionMessage appearance="error"><Text>{markError}</Text></SectionMessage> : null}
       {ok && rows.length > 0 ? (
@@ -1592,29 +1691,41 @@ export const IssuePanel = () => {
     }
   };
 
-  // docs/ai-strategy.html section 8 -- Add a lesson: the window's state, one step at a time
+  // docs/ai-strategy.html section 8 -- the lesson rows (one card open; undefined: the first) and the Add a lesson window
+  const [lessonOpenId, setLessonOpenId] = useState(undefined);
   const [lesson, setLesson] = useState(null);
-  const openLesson = () => setLesson({ step: 'start', fiveWhy: '', fields: emptyLesson(state.panel?.issueKey ?? null, state.panel?.directBlocks), error: null, drafted: false, page: null });
-  const lessonField = (k, v) => setLesson((w) => (w ? { ...w, fields: { ...w.fields, [k]: v }, error: null } : w));
-  const lessonStep = (to) => setLesson((w) => {
-    if (!w) return w;
-    const from = LESSON_STEPS.indexOf(w.step);
-    // forward only when the step is answered; back always
-    const problem = LESSON_STEPS.indexOf(to) > from ? lessonStepError(w.step, w.fields) : null;
-    return problem ? { ...w, error: problem } : { ...w, step: to, error: null };
-  });
+  const openLesson = () => setLesson({ mode: 'paste', fiveWhy: '', fields: emptyLesson(state.panel?.issueKey ?? null, state.panel?.directBlocks), ai: [], question: null, error: null, page: null });
+  // an edited field is the person's own: its AI tag goes
+  const lessonField = (k, v) => setLesson((w) => (w ? { ...w, fields: { ...w.fields, [k]: v }, ai: list(w.ai).filter((x) => x !== k), error: null } : w));
   const draftFromFiveWhy = async () => {
     setBusy(true);
     try {
       const r = await invoke('draftLesson', { text: lesson?.fiveWhy ?? '' });
       if (!r?.ok) { setLesson((w) => ({ ...w, error: r?.error ?? 'The 5-why could not be read.' })); return; }
       const d = r.draft ?? {};
-      setLesson((w) => ({
-        ...w, step: 'title', drafted: true, error: null,
-        fields: { ...w.fields, ...d, blocks: list(d.blocks).length ? d.blocks : w.fields.blocks, whys: [...list(d.whys), '', '', '', '', ''].slice(0, 5) },
-      }));
+      const filled = ['title', 'happened', 'foundIn', 'blocks', 'whys', 'when', 'check', 'kinds'].filter((k) => (Array.isArray(d[k]) ? d[k].length : d[k]));
+      setLesson((w) => {
+        const fields = { ...w.fields };
+        for (const k of filled) fields[k] = k === 'whys' ? [...d.whys, '', '', '', '', ''].slice(0, 5) : d[k];
+        return { ...w, fields, ai: [...new Set([...list(w.ai), ...filled])], error: null };
+      });
     } catch (e) {
       setLesson((w) => ({ ...w, error: e?.message ?? 'The 5-why could not be read.' }));
+    } finally {
+      setBusy(false);
+    }
+  };
+  // "Ask me": the AI asks the next why; without an answer the plain question stands in
+  const askNextWhy = async () => {
+    setBusy(true);
+    try {
+      const r = await invoke('nextWhy', { happened: lesson?.fields?.happened ?? '', whys: list(lesson?.fields?.whys) });
+      // nothing written yet: say so; any other failure: the plain question stands in
+      if (r?.ok) setLesson((w) => ({ ...w, question: r.question, error: null }));
+      else if (/what went wrong first/i.test(r?.error ?? '')) setLesson((w) => ({ ...w, error: r.error }));
+      else setLesson((w) => ({ ...w, question: 'Why did that happen?', error: null }));
+    } catch {
+      setLesson((w) => ({ ...w, question: 'Why did that happen?' }));
     } finally {
       setBusy(false);
     }
@@ -1624,7 +1735,7 @@ export const IssuePanel = () => {
     try {
       const r = await invoke('saveLesson', { lesson: lessonPayload(lesson?.fields) });
       if (!r?.ok) { setLesson((w) => ({ ...w, error: r?.error ?? 'The lesson could not be saved.' })); return; }
-      setLesson((w) => ({ ...w, step: 'saved', page: r.page, error: null }));
+      setLesson((w) => ({ ...w, page: r.page, error: null }));
     } catch (e) {
       setLesson((w) => ({ ...w, error: e?.message ?? 'The lesson could not be saved.' }));
     } finally {
@@ -1632,7 +1743,7 @@ export const IssuePanel = () => {
     }
   };
   // a saved lesson counts at once: the panel is read again when the window closes
-  const closeLesson = () => { const saved = lesson?.step === 'saved'; setLesson(null); if (saved) load(); };
+  const closeLesson = () => { const saved = lesson?.page != null; setLesson(null); if (saved) load(); };
 
   const toggle = (key) => (v) => setForm((f) => {
     const cur = list(f?.[key]);
@@ -1710,7 +1821,9 @@ export const IssuePanel = () => {
       onDecideNewPart={decideNewPart}
       onAddLesson={openLesson}
       lessonWizard={lesson}
-      lessonProps={{ onField: lessonField, onFiveWhy: (t) => setLesson((w) => ({ ...w, fiveWhy: t.slice(0, 8000) })), onDraft: draftFromFiveWhy, onStep: lessonStep, onSave: saveLesson, onClose: closeLesson }}
+      lessonProps={{ onField: lessonField, onFiveWhy: (t) => setLesson((w) => ({ ...w, fiveWhy: t.slice(0, 8000) })), onMode: (m) => setLesson((w) => ({ ...w, mode: m })), onDraft: draftFromFiveWhy, onAsk: askNextWhy, onSave: saveLesson, onClose: closeLesson }}
+      lessonOpenId={lessonOpenId}
+      onLessonOpen={setLessonOpenId}
     />
   );
 };
