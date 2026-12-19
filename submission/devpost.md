@@ -94,7 +94,7 @@ The submission targets the Rovo, `rovo:mcp` and Teamwork Graph bonus prizes, and
 
 ## Install and test
 
-- **Sharing link:** **TO DO before submitting.** The last `forge deploy` was blocked by a corporate proxy (see `phase-advisor/README.md`). Deploy, install on a Jira and Confluence Cloud site, and put the sharing link here.
+- **Sharing link:** **TO DO before submitting.** Deploy, install on a Jira and Confluence Cloud site, and put the sharing link here.
 - Publish the demo architecture for project BIKE as described in `docs/architecture-format.md`, create BIKE-1 to BIKE-4, and follow `demo-script.md`.
 
 ## Built with

@@ -1,81 +1,66 @@
-# Phase Advisor — Codegeist 2026 handover
+# Phase Advisor
 
-A Forge app with a Rovo agent that gives **phase-aware advice** on Jira issues (change request, development, testing, review), grounded in **similar past issues** and **Confluence knowledge**, so users learn from earlier problems at the moment they need it. Built for the Atlassian Codegeist 2026 hackathon. See [RULES.md](RULES.md) for the rules summary.
+**Lessons learnt that find the next change.**
 
-- **Deadline:** Tuesday 22 Dec 2026, 12:00 pm Pacific. Target: submit by **15 Dec**.
-- **Category:** Apps for Specialized Industries (automotive), also relevant to Software Teams.
-- **Bonus tracks aimed at:** Best Agents (`rovo:agent`, `rovo:skill`, `rovo:action`); Teamwork Graph if the integration is built; Marketplace and MCP are optional extras.
+Teams write lessons learnt and then never see them again. The pages sit in a folder, a developer has to know what to search for, and a lesson they do find is often about some other product.
 
-## Idea
+Phase Advisor pins every lesson to the parts of the architecture it is about. When a new change request (CR) touches those parts, the lessons show up inside the Jira ticket. Nobody has to search for them.
 
-Teams repeat mistakes because lessons sit in old tickets and pages. When someone works on an issue, the app tells them what to watch for **in the phase they are in**, citing the past issues and pages it used. Example for embedded automotive software: a change to the communication stack that touches non-volatile memory should surface earlier memory and timing problems on the same component.
+It is a Forge app for Jira and Confluence Cloud, built for [Atlassian Codegeist 2026](https://codegeist2026.devpost.com).
 
-### Existing apps (checked 18 Nov 2026, shallow search)
+## What it does
 
-| App | What it does | Gap |
-|---|---|---|
-| WorkshopIQ (Marketplace) | Captures lessons from retros and post-mortems, shows related lessons on new tickets, Rovo-queryable | Generic; no development-phase logic or system model that I could find |
-| Rovo Ops Expert (built in) | Similar incidents, PIRs and next steps | Aimed at incidents (JSM), not the development life cycle |
-| Links Explorer, Ketryx | Traceability and change-impact views for ASPICE / ISO 26262 | Show what is linked, do not advise on what can go wrong |
+Open a CR in Jira and the Phase Advisor panel shows:
 
-## Decisions made
+- **The parts the CR touches.** It finds them from `block:<id>` labels, components and part names in the text. Parts one link away count as the likely path.
+- **The top 3 lessons for those parts.** Each one says why it matches, what situation to watch for and which check would catch it. A lesson pinned to a part the CR changes always counts.
+- **Risks from rule packs.** Impact, verification and interfaces are always on. Security is an optional example pack, and admins can add their own rules. Each risk cites the facts it is based on.
+- **Add a lesson.** A form with a 5-why helper. The lesson is saved as a Confluence page and pinned to the parts the CR touched, so the next CR on those parts finds it.
 
-1. **No demo data ships with the app.** It works on whatever the user already has in Jira and Confluence. Judges will probably test on a generic software demo site, so output must be useful on generic history, with automotive depth when the data supports it.
-2. **Phase is configurable.** Teams name statuses differently. v0.1 infers the phase from status names and says when it is guessing. A later admin screen maps statuses to phases.
-3. **Evidence or silence.** Every point cites an issue key or page title. With no evidence the agent says so and falls back to generic phase checks. It never invents history.
-4. **Domain knowledge lives in templates, not data.** Automotive checks (memory, COM stack, timing, diagnostics, safety, ASPICE) are a separate reference file the skill reads only when the issue looks automotive or embedded. Other domains can add their own.
-5. **Read-only.** The agent never edits Jira or Confluence.
-6. **Test with the existing seeded dev-site data first.** An automotive sample set can be added to the dev site later for the demo video only.
-7. **Rovo has no memory between conversations**, so any stored lessons must live in app storage or Confluence, not in the agent.
+There is also a **Rovo agent** and a `rovo:mcp` server with the same read-only actions, so other AI clients get the same answers.
 
-## Design (version 0.1)
+Phase Advisor gives advice only. It never changes Jira. It writes to Confluence only when a person saves a lesson. AI answers are suggestions, and the rules and the matched parts don't depend on them.
 
-Forge manifest modules:
+## Where the architecture comes from
 
-- `rovo:agent` "Phase Advisor": prompt says to advise by phase, cite evidence, never invent, never modify data. Uses one skill.
-- `rovo:skill` `phase-advice`: SKILL.md workflow plus reference files: generic checks per phase, automotive checks, an answer template.
-- Three read-only `action` modules, each backed by a function:
-  - `get-issue-context`: issue fields plus the phase inferred from the status (inputs: issueKey, optional phase).
-  - `find-similar-issues`: resolved issues sharing components, labels or summary keywords with the source issue, ranked, with the reason for each match (inputs: issueKey, optional keywords).
-  - `search-knowledge`: Confluence pages about the issue's components or a given topic (inputs: issueKey or terms).
-- Scopes: `read:jira-work`, `read:confluence-content.summary`, `search:confluence`. Runtime `nodejs24.x`.
+Phase Advisor reads a tool-neutral format: a `model.json` with blocks and links, plus one SVG per view, published on a Confluence page. See [docs/architecture-format.md](docs/architecture-format.md).
 
-Logic worth keeping (all unit-tested):
+Any tool, or a person by hand, can produce it. **[Doppelgeist](https://github.com/thinhquoc17091989-sudo/Doppelgeist-Next)** is one producer. It links requirements, design and code with `@doppel` markers in the source, so the parts the lessons point to stay the parts that are in the code today.
 
-- **Phase inference:** first matching pattern on the status name wins, in this order: done, review, testing, development, change-request. Falls back to the status category (marked "not confident"), otherwise `unknown`. A user-stated phase overrides.
-- **Search safety:** all search terms are sanitised to letters, digits, spaces, hyphens and underscores before going into JQL or CQL. If there is nothing to match on, no query is sent (never unbounded).
-- **Similar-issue query:** resolved issues only, excluding the source issue, matching components OR labels OR summary keywords. Uses `POST /rest/api/3/search/jql`.
-- **Ranking:** component match 3 points, label 2, each keyword 1, same issue type 1. Only issues with at least one match are returned, with a `matchedOn` list.
-- **Knowledge search:** CQL on page title or text for each term, via the Confluence search REST endpoint.
+## Repository layout
 
-## Plan to the deadline
-
-| Week | Work |
+| Folder | What is in it |
 |---|---|
-| 1 (to 24 Nov) | Scaffold and register the app; first deploy and install on the dev site; test the agent on seeded issues |
-| 2 | Phase-aware advice end to end; Jira issue panel; fix issues found in testing |
-| 3 | Teamwork Graph integration; read component constraints from Confluence pages; empty-data fallback |
-| 4 | Admin screen for status-to-phase mapping; test on several seeded projects and on a fresh install via the install link |
-| 5 (to 15 Dec) | Video under 5 minutes, write-up, setup instructions, submission |
+| [phase-advisor/](phase-advisor/) | The Forge app: manifest, source, tests, example lessons |
+| [docs/](docs/) | Architecture exchange format, AI strategy, older handover notes |
+| [architecture/](architecture/) | The app's own architecture model |
+| [test-env/](test-env/) | Scripts that seed demo projects on a test site |
+| [submission/](submission/) | Devpost text, demo script, video slides |
 
-## Status (18 Nov 2026)
+## Install and run
 
-- Done: dev site provisioned, Forge CLI and Atlassian access set up, app scaffolded, registered, lint clean, 10 unit tests passing.
-- **Blocked:** `forge deploy` from the company laptop is blocked by the corporate proxy's data-loss-prevention policy (the upload to Forge's storage returns 403). Deploying needs a permitted machine or an exception from IT.
-- Not built yet: status-to-phase admin screen, Jira issue panel, Teamwork Graph integration, lesson capture.
+You need Node.js 22.23.4+, 24.22.1+ or 26.12.1+, and the Forge CLI.
 
-## Setting up on another computer
+```
+npm install -g --allow-scripts=@forge/cli,cloudflared,keytar @forge/cli@latest
+cd phase-advisor
+npm install
+npm test
+forge login
+forge register        # only for your own copy of the app
+forge deploy -e development
+forge install -e development --site <your-site>.atlassian.net --product jira
+forge install -e development --site <your-site>.atlassian.net --product confluence
+```
 
-1. Install Node.js 20 or later.
-2. `npm install -g @forge/cli`
-3. Create an API token at https://id.atlassian.com/manage-profile/security/api-tokens, then `forge login` (email and token) and `forge whoami`.
-4. `forge site provision` shows the development site for the account (free, 90 days). Use the same site for all apps.
-5. In the app folder: `npm install`, `forge register` (only if the app is not yet registered to this account), `forge lint`, `forge deploy -e development`, `forge install --demo-site`.
-6. Test in Rovo Chat on a real issue: "What should I watch out for on this issue?"
+Then go to **Project settings → Phase Advisor** in Jira to set it up, and open a CR to see the panel. More detail is in [phase-advisor/README.md](phase-advisor/README.md).
 
-## Useful links
+## Support the work
 
-- Hackathon: https://codegeist2026.devpost.com
-- Forge getting started: https://developer.atlassian.com/platform/forge/getting-started/
-- Forge Rovo sample apps: https://developer.atlassian.com/platform/forge/example-apps-rovo/
-- Distribute apps for testing: https://developer.atlassian.com/platform/marketplace/distributing-your-apps/
+Phase Advisor and Doppelgeist are built and maintained by one developer. If they help your team, you can [sponsor me on GitHub](https://github.com/sponsors/thinhquoc17091989-sudo). Sponsorship supports development. It does not buy support or guarantee features.
+
+Bug reports and ideas are welcome as [GitHub issues](https://github.com/thinhquoc17091989-sudo/PhaseAdviser/issues).
+
+## License
+
+[MIT](LICENSE). Atlassian, Jira, Confluence, Rovo and Forge are trademarks of Atlassian. This project is not made, endorsed or supported by Atlassian.

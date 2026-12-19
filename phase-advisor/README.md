@@ -10,9 +10,9 @@ Forge app (Jira and Confluence) that gives phase-aware, advice-only guidance on 
 |---|---|
 | `forge lint` | Passes: no issues (after the two manifest fixes below). |
 | `npm test` | 350 pass, 0 fail, 9 todo (359 total). Same before and after the manifest fixes. |
-| `forge deploy -e development` | **Done.** Version 2.0.0, then 2.1.0 with the new icon. The earlier DLP block (HTTP 403 on upload) did not occur on this machine and network. |
+| `forge deploy -e development` | **Done.** Version 2.0.0, then 2.1.0 with the new icon. |
 | `forge install` | **Not run.** `forge install list` reports the app is not installed anywhere. |
-| Test data (`test-env/`, via `twg`) | **Not run.** `twg login` could not be completed with the account available (it requires the company account). See "Test data without twg" below. |
+| Test data (`test-env/`, via `twg`) | **Not run.** `twg login` could not be completed with the account available. See "Test data without twg" below. |
 
 ### Tool versions used
 
@@ -60,7 +60,7 @@ Then restart the IDE from a new terminal. `setx` stores the token in plain text 
 
 ### Which site
 
-The earlier target was the company site `one-atlas-ibep.atlassian.net`. Installing a development build there may need company approval. The alternative is a free developer site (https://go.atlassian.com/cloud-dev, Jira and Confluence, you are admin) with a personal Atlassian account, used for both `forge login` and `twg login`. Not decided yet.
+Use a free developer site (https://go.atlassian.com/cloud-dev, Jira and Confluence, you are admin) with a personal Atlassian account, used for both `forge login` and `twg login`.
 
 ### Test data without twg
 
