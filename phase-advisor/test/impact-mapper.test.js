@@ -124,6 +124,29 @@ test('an LLM block is kept only with a real quote and a model id', async () => {
   assert.equal(out.matched, true);
 });
 
+// @doppel:req R39 -- a CR in the asker's words: the model sees what each block does, not only its name
+test('the model is told what each block does, so a CR that names no block can still reach the right one', async () => {
+  const ecu = {
+    blocks: [
+      { id: 'output', name: 'Output stage', requirements: [{ id: 'R2', text: 'The output stage drives the valve and switches the brake light on above 5 % pedal and off below 3 %.' }] },
+      { id: 'pedal-monitor', name: 'Pedal monitor', requirements: [{ id: 'R1', text: 'Every 10 ms the application reads both pedal channels.' }] },
+      { id: 'sched', name: 'Scheduler' },
+    ],
+    edges: [],
+  };
+  const llm = fakeLlm({ blocks: [{ id: 'output', quote: 'the brake light flashes', confidence: 'medium' }] });
+  const out = await mapImpactWithFallback({ model: ecu, summary: 'Flash the brake light on emergency braking', description: adf('When the driver brakes hard, the brake light flashes.') }, { llm });
+  const asked = JSON.parse(llm.calls[0].messages[1].content);
+  assert.deepEqual(asked.blocks.map((b) => [b.id, b.does ?? null]), [
+    ['output', 'The output stage drives the valve and switches the brake light on above 5 % pedal and off below 3 %.'],
+    ['pedal-monitor', 'Every 10 ms the application reads both pedal channels.'],
+    ['sched', null],
+  ]);
+  assert.match(llm.calls[0].messages[0].content, /rarely uses the block names/);
+  assert.deepEqual(ids(out.direct), ['output']);
+  assert.equal(out.matched, true);
+});
+
 // @doppel:req R39 -- only invented quotes: no blocks
 test('an LLM reply with only made-up quotes gives no blocks', async () => {
   const llm = fakeLlm({ blocks: [{ id: 'billing', quote: 'invented words' }] });
