@@ -40,6 +40,10 @@ function fakeConfluence({ spaces = { BIKESPACE: '7' } } = {}) {
       for (const l of JSON.parse(init.body)) if (!page.labels.includes(l.name)) page.labels.push(l.name);
       return ok({});
     }
+    if (url.pathname === '/wiki/rest/api/search') { // the spaces the person can see
+      const key = /space = "([^"]+)"/.exec(q.get('cql') ?? '')?.[1];
+      return ok({ results: key && spaces[key] ? [{ space: { key } }] : [] });
+    }
     if (url.pathname === '/wiki/rest/api/content/search') {
       const cql = q.get('cql');
       if (/space =/.test(cql)) return ok({ results: [] }); // the example's space is not named after the project
@@ -144,6 +148,14 @@ test('a project that reads lessons from chosen spaces gets the example space add
   const r = await loadExample({ projectKey: 'DEMO', spaceKey: 'BIKESPACE' }, { client, readModel: (k) => reader.readModel(k), knowledgeStore: knowledge });
   assert.equal(r.addedToKnowledge, true);
   assert.deepEqual(knowledge.now().lessons.spaces, ['TEAM', 'BIKESPACE']);
+});
+
+test('the app writes, so a space the person cannot see is refused before anything is written', async () => {
+  const { client, pages } = fakeConfluence();
+  const r = await loadExample({ projectKey: 'DEMO', spaceKey: 'BIKESPACE' }, { client, canSee: async () => false, readModel: async () => null, knowledgeStore: memoryKnowledge([]) });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /cannot see it/);
+  assert.equal(pages.length, 0);
 });
 
 test('when the person has not allowed access yet, the error reaches Forge so it can ask; other errors are shown', async () => {

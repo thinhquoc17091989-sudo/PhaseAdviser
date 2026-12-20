@@ -57,8 +57,8 @@ async function answer(r, what) {
   const status = Number.isInteger(r?.status) ? r.status : 0;
   let detail = '';
   try { const j = await r.json(); detail = j?.errors?.[0]?.title ?? j?.message ?? ''; } catch { detail = ''; }
-  const why = status === 403 ? 'you may not add pages in that space'
-    : status === 401 ? 'the app needs to be allowed to write pages (forge install --upgrade)'
+  const why = status === 403 ? 'Phase Advisor may not add pages in that space (space settings, Permissions, Apps)'
+    : status === 401 ? 'Phase Advisor is not allowed to write pages on this site'
       : status === 404 ? 'not found' : `status ${status}`;
   const e = new Error(`The example could not be loaded: ${what}: ${why}${detail ? ` (${String(detail).slice(0, 200)})` : ''}.`);
   e.status = status;
@@ -72,10 +72,10 @@ const linkOf = (page) => (page?._links?.webui ? `/wiki${page._links.webui}` : `/
 
 /**
  * Loads the example for `projectKey` into the space `spaceKey`.
- * deps: client ({ confluence }), readModel(projectKey) -> { title, pageId } | null, knowledgeStore ({ getKnowledge, saveKnowledge }).
+ * deps: client ({ confluence }) writes as the app; canSee(spaceKey) -> boolean checks as the person; readModel(projectKey) -> { title, pageId } | null, knowledgeStore ({ getKnowledge, saveKnowledge }).
  * -> { ok: true, created, kept, link, title, spaceKey, addedToKnowledge } or { ok: false, error }
  */
-export async function loadExample({ projectKey, spaceKey }, { client, readModel, knowledgeStore }) {
+export async function loadExample({ projectKey, spaceKey }, { client, canSee = null, readModel, knowledgeStore }) {
   if (typeof spaceKey !== 'string' || !SPACE_KEY.test(spaceKey.trim())) return { ok: false, error: 'Pick a Confluence space for the example.' };
   const key = spaceKey.trim();
   const title = exampleTitle(projectKey);
@@ -88,6 +88,13 @@ export async function loadExample({ projectKey, spaceKey }, { client, readModel,
   }
   if (current && current.title !== title) {
     return { ok: false, error: `${projectKey} already has an architecture: "${current.title}". The example is for a project without one.` };
+  }
+
+  // the app writes, so first the person must be able to see the space: nobody loads into a space they cannot open
+  if (canSee) {
+    let visible = false;
+    try { visible = await canSee(key); } catch (e) { if (needsConsent(e)) throw e; visible = false; }
+    if (!visible) return { ok: false, error: `The space ${key} was not found, or you cannot see it.` };
   }
 
   try {

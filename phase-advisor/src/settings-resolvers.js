@@ -167,7 +167,9 @@ export function createSettingsResolvers({
     async loadExample(req) {
       const projectKey = projectKeyOf(req);
       if (!projectKey) return fail('No valid Jira project in this context.');
-      const r = await loadExample({ projectKey, spaceKey: req?.payload?.spaceKey }, { client: viewer(), readModel: modelOf, knowledgeStore });
+      // Confluence writes as the app: from a Jira page Forge holds no user token for them; the person must see the space
+      const canSee = async (key) => (await viewer().confluence(`/wiki/rest/api/search?cql=${encodeURIComponent(`type = space and space = "${key}"`)}&limit=1`, { headers: { Accept: 'application/json' } }).then((x) => (x?.ok ? x.json() : null)))?.results?.length > 0;
+      const r = await loadExample({ projectKey, spaceKey: req?.payload?.spaceKey }, { client: client ?? viewer(), canSee, readModel: modelOf, knowledgeStore });
       return r.ok ? { ...r, projectKey, crs: exampleCrs() } : r;
     },
 
