@@ -1,4 +1,5 @@
 import { adfToText } from './adf.js';
+import { FORGE_MODELS, chatWithModel, defaultLlm, replyText } from './llm-client.js';
 
 // @doppel:begin block=impact-mapper req=R39,R53 design=codegeist-phase-advisor/evidence/analysis
 
@@ -139,37 +140,10 @@ function indirectOf(blocks, edges, direct) {
 
 // ------------------------------------------------------------ LLM fallback (step 4)
 
-export const PREFERRED_MODELS = ['claude-3-5-haiku', 'claude-3-haiku', 'claude-3-5-sonnet', 'claude-3-7-sonnet'];
+export const PREFERRED_MODELS = FORGE_MODELS;
 export const LLM_TIMEOUT_MS = 20000;
 
 const collapse = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
-
-async function defaultLlm() {
-  const mod = await import('@forge/llm');
-  return mod.default?.chat ? mod.default : mod;
-}
-
-function modelIds(listed) {
-  const arr = Array.isArray(listed) ? listed : (listed?.models ?? listed?.data ?? []);
-  return arr.map((m) => (typeof m === 'string' ? m : (m?.id ?? m?.name))).filter((m) => typeof m === 'string');
-}
-
-// @doppel:req R39 -- the model is picked from list(), first preferred match, else the first listed
-async function pickModel(llm, preferred) {
-  if (typeof llm.list !== 'function') return preferred[0];
-  const ids = modelIds(await llm.list());
-  if (ids.length === 0) return null;
-  for (const p of preferred) {
-    const hit = ids.find((id) => id === p) ?? ids.find((id) => id.startsWith(p));
-    if (hit) return hit;
-  }
-  return ids[0];
-}
-
-function replyText(resp) {
-  if (typeof resp === 'string') return resp;
-  return resp?.choices?.[0]?.message?.content ?? resp?.content ?? resp?.text ?? '';
-}
 
 function parseJson(raw) {
   const s = String(raw ?? '');
@@ -290,11 +264,8 @@ async function fallback(input = {}, { llm, cache, timeoutMs = LLM_TIMEOUT_MS, pr
   try {
     const client = llm ?? (await defaultLlm());
     const raw = await withDeadline((async () => {
-      const chosen = await pickModel(client, preferredModels);
-      if (!chosen) return null;
       const catalogue = catalogueOf(blocks);
-      return client.chat({
-        model: chosen,
+      return chatWithModel(client, {
         messages: [
           {
             role: 'system',
@@ -307,7 +278,7 @@ async function fallback(input = {}, { llm, cache, timeoutMs = LLM_TIMEOUT_MS, pr
           },
           { role: 'user', content: JSON.stringify({ blocks: catalogue, changeRequest: text }) },
         ],
-      });
+      }, preferredModels);
     })(), timeoutMs);
     if (raw == null) return none;
     const parsed = parseJson(replyText(raw));
@@ -335,12 +306,9 @@ export async function askJson({ system, user }, { llm, timeoutMs = LLM_TIMEOUT_M
   try {
     const client = llm ?? (await defaultLlm());
     const raw = await withDeadline((async () => {
-      const chosen = await pickModel(client, preferredModels);
-      if (!chosen) return null;
-      return client.chat({
-        model: chosen,
+      return chatWithModel(client, {
         messages: [{ role: 'system', content: system }, { role: 'user', content: typeof user === 'string' ? user : JSON.stringify(user) }],
-      });
+      }, preferredModels);
     })(), timeoutMs);
     if (raw == null) return null;
     const parsed = parseJson(replyText(raw));

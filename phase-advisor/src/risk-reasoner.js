@@ -1,4 +1,5 @@
 import { adfToText } from './adf.js';
+import { FORGE_MODELS, chatWithModel, defaultLlm, replyText } from './llm-client.js';
 import { phasesOf, stableRiskId, stageFor, stageOfName } from './rule-engine.js';
 
 // @doppel:begin block=risk-reasoner req=R41,R45 design=codegeist-phase-advisor/evidence/analysis
@@ -31,7 +32,7 @@ import { phasesOf, stableRiskId, stageFor, stageOfName } from './rule-engine.js'
  */
 
 export const LLM_TIMEOUT_MS = 20000;
-export const PREFERRED_MODELS = ['claude-3-5-haiku', 'claude-3-haiku', 'claude-3-5-sonnet', 'claude-3-7-sonnet'];
+export const PREFERRED_MODELS = FORGE_MODELS;
 const SEVERITIES = new Set(['high', 'medium', 'low']);
 const CAP = { high: 'medium', medium: 'medium', low: 'low' };
 const PACK = 'llm';
@@ -42,31 +43,7 @@ const isStr = (v) => typeof v === 'string' && v.trim() !== '';
 const collapse = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const edgeKey = (e) => `${e.from}>${e.to}`;
 
-async function defaultLlm() {
-  const mod = await import('@forge/llm');
-  return mod.default?.chat ? mod.default : mod;
-}
 
-function modelIds(listed) {
-  const a = Array.isArray(listed) ? listed : (listed?.models ?? listed?.data ?? []);
-  return a.map((m) => (typeof m === 'string' ? m : (m?.id ?? m?.name))).filter((m) => typeof m === 'string');
-}
-
-async function pickModel(llm, preferred) {
-  if (typeof llm.list !== 'function') return preferred[0];
-  const ids = modelIds(await llm.list());
-  if (ids.length === 0) return null;
-  for (const p of preferred) {
-    const hit = ids.find((id) => id === p) ?? ids.find((id) => id.startsWith(p));
-    if (hit) return hit;
-  }
-  return ids[0];
-}
-
-function replyText(resp) {
-  if (typeof resp === 'string') return resp;
-  return resp?.choices?.[0]?.message?.content ?? resp?.content ?? resp?.text ?? '';
-}
 
 function parseJson(raw) {
   const s = String(raw ?? '');
@@ -189,15 +166,12 @@ export async function reasonRisks(input = {}, { llm, timeoutMs = LLM_TIMEOUT_MS,
   try {
     const client = llm ?? (await defaultLlm());
     const raw = await withDeadline((async () => {
-      const chosen = await pickModel(client, preferredModels);
-      if (!chosen) return null;
       const blocks = arr(input.model?.blocks).map((b) => ({
         id: b.id, name: b.name, requirements: arr(b.requirements).map((r) => r?.id).filter(isStr),
       }));
       const edges = els.edges.filter(isObj).map((e) => ({ from: e.from, to: e.to, verb: e.verb }));
       // @doppel:req R41 -- the CR travels as a JSON string value in the user message: data, not instructions
-      return client.chat({
-        model: chosen,
+      return chatWithModel(client, {
         messages: [
           { role: 'system', content: SYSTEM },
           {
