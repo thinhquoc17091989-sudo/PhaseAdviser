@@ -73,7 +73,12 @@ export const ROVO_AGENT = Object.freeze({ type: 'forge', agentKey: 'phase-adviso
 export function askPrompt(issueKey, row) {
   const key = issueKey ?? 'this issue';
   // no row: the general question from the top of the panel
-  if (!row) return `Explain the risks on ${key} in plain words: what the change touches, which risk matters most and why, and what I should check first.`;
+  if (!row) return `Explain the risks on ${key} in plain words: what the change touches, which risk matters most and why, what our lessons learnt say about this change, and what I should check first.`;
+  // a lesson learnt: by its title, so the agent finds it in the lessons get-cr-risks returns
+  if (row.lesson) {
+    const name = String(row.lesson.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    return `Explain the lesson learnt "${name}" on ${key}: what went wrong then, why it matches this change, whether it really applies here, what the team said about it, and what I should check.`;
+  }
   const title = String(row.fullTitle ?? row.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
   return `Explain the risk "${title}" on ${key}: what it means, why it applies to this change, which parts and files it is about, what we learnt before on these parts, and what I should check.`;
 }
@@ -808,25 +813,34 @@ export function LessonRow({ concern, open = false, onOpen = () => {} }) {
 }
 
 /** The card under an opened lesson row: why it matches, what to watch for, the cause then, the check, the page. */
-export function LessonCard({ concern, talk = null }) {
+// @doppel:req R2,R43 -- the card ends like a question card: Ask Phase Advisor on the left, the page on the right
+export function LessonCard({ concern, talk = null, onAsk = null }) {
   const foot = [FOUND_WORDS[concern.foundIn] ?? null, concern.source ?? null, concern.example ? 'example' : null].filter(Boolean).join(' · ');
   return (
-    <Box xcss={cardStyle} padding="space.150">
-      <Stack space="space.100">
-        <Fact label="Why it matches"><Stack space="space.025">{list(concern.reasons).map((r, i) => <Text key={i}>{r}</Text>)}</Stack></Fact>
-        {concern.when ? <Fact label="Watch for"><Text>{concern.when}</Text></Fact> : null}
-        {concern.cause ? <Fact label="Cause then"><Text>{concern.cause}</Text></Fact> : null}
-        {concern.check ? <Fact label="Check"><Text>{concern.check}</Text></Fact> : null}
-        <Hairline />
-        <Inline space="space.100" alignBlock="center" spread="space-between">
-          <Text size="small" color="color.text.subtlest">{foot}</Text>
-          {concern.link ? <Link href={concern.link} openNewTab>Open the lesson ↗</Link> : null}
-        </Inline>
-        {/* is this lesson about this change? one answer per person; the comments say why */}
-        {talk?.onRelevance || list(concern.talk?.comments).length ? <Hairline /> : null}
-        {talk?.onRelevance ? <RelevanceLine issueKey={talk.issueKey ?? null} mine={concern.talk?.mine ?? null} busy={talk.busy === true} onChoose={(v) => talk.onRelevance(concern.id, v)} /> : null}
-        {talk?.onRelevance || list(concern.talk?.comments).length ? (
-          <Thread comments={concern.talk?.comments} talk={talk} kind="lesson" id={concern.id} target={{ lessonId: concern.id }} hint={talk?.issueKey ? `Saved with ${talk.issueKey}, as you` : null} />
+    <Box xcss={cardStyle}>
+      <Stack space="space.0">
+        <Box padding="space.150">
+          <Stack space="space.100">
+            <Fact label="Why it matches"><Stack space="space.025">{list(concern.reasons).map((r, i) => <Text key={i}>{r}</Text>)}</Stack></Fact>
+            {concern.when ? <Fact label="Watch for"><Text>{concern.when}</Text></Fact> : null}
+            {concern.cause ? <Fact label="Cause then"><Text>{concern.cause}</Text></Fact> : null}
+            {concern.check ? <Fact label="Check"><Text>{concern.check}</Text></Fact> : null}
+            {foot ? <Text size="small" color="color.text.subtlest">{foot}</Text> : null}
+            {/* is this lesson about this change? one answer per person; the comments say why */}
+            {talk?.onRelevance || list(concern.talk?.comments).length ? <Hairline /> : null}
+            {talk?.onRelevance ? <RelevanceLine issueKey={talk.issueKey ?? null} mine={concern.talk?.mine ?? null} busy={talk.busy === true} onChoose={(v) => talk.onRelevance(concern.id, v)} /> : null}
+            {talk?.onRelevance || list(concern.talk?.comments).length ? (
+              <Thread comments={concern.talk?.comments} talk={talk} kind="lesson" id={concern.id} target={{ lessonId: concern.id }} hint={talk?.issueKey ? `Saved with ${talk.issueKey}, as you` : null} />
+            ) : null}
+          </Stack>
+        </Box>
+        {onAsk || concern.link ? (
+          <Box padding="space.100" backgroundColor="color.background.neutral">
+            <Inline space="space.100" alignBlock="center" spread="space-between">
+              {onAsk ? <Button appearance="subtle" spacing="compact" onClick={() => onAsk(concern)}>Ask Phase Advisor</Button> : <Box />}
+              {concern.link ? <Link href={concern.link} openNewTab>Open the lesson ↗</Link> : null}
+            </Inline>
+          </Box>
         ) : null}
       </Stack>
     </Box>
@@ -834,7 +848,7 @@ export function LessonCard({ concern, talk = null }) {
 }
 
 // @doppel:req R43 -- the lessons that match the change, above the tabs: one line each, one card open at a time
-export function LessonsBlock({ concerns = [], lessonCount = null, path = [], openId = undefined, onOpen = () => {}, onAddLesson = null, talk = null }) {
+export function LessonsBlock({ concerns = [], lessonCount = null, path = [], openId = undefined, onOpen = () => {}, onAddLesson = null, talk = null, onAsk = null }) {
   const cs = list(concerns);
   const notRelevant = cs.filter((c) => judgedNotRelevant(c.talk)).length;
   // all lessons start closed; a click opens one
@@ -858,7 +872,7 @@ export function LessonsBlock({ concerns = [], lessonCount = null, path = [], ope
           {cs.map((c) => (
             <Stack key={c.id} space="space.050">
               <LessonRow concern={c} open={c.id === shownId} onOpen={onOpen} />
-              {c.id === shownId ? <LessonCard concern={c} talk={talk} /> : null}
+              {c.id === shownId ? <LessonCard concern={c} talk={talk} onAsk={onAsk} /> : null}
             </Stack>
           ))}
         </Stack>
@@ -1589,7 +1603,7 @@ export function PanelView({
         <SectionMessage appearance="information"><Text>No block was matched. Add block:&lt;block id&gt; labels to the change request.</Text></SectionMessage>
       ) : null}
       {ok ? <NewPartCard card={panel.newPart ?? null} busy={busy} onDecide={panel?.history?.frozen ? null : onDecideNewPart} /> : null}
-      {ok ? <LessonsBlock concerns={panel.concerns} lessonCount={panel.lessonCount ?? null} path={panel.path} openId={lessonOpenId} onOpen={onLessonOpen} onAddLesson={panel?.history?.frozen ? null : onAddLesson} talk={panel?.history?.frozen ? null : talk} /> : null}
+      {ok ? <LessonsBlock concerns={panel.concerns} lessonCount={panel.lessonCount ?? null} path={panel.path} openId={lessonOpenId} onOpen={onLessonOpen} onAddLesson={panel?.history?.frozen ? null : onAddLesson} talk={panel?.history?.frozen ? null : talk} onAsk={onAsk ? (c) => onAsk({ lesson: c }) : null} /> : null}
       <FilterLine filter={filter} selectedId={selectedId} selectedTitle={rows.find((r) => r.id === selectedId)?.title ?? null} blockName={blockName} openCount={openRows.length} inside={inside} onShowAll={onShowAll} onView={onView} />
       {markError && !open ? <SectionMessage appearance="error"><Text>{markError}</Text></SectionMessage> : null}
       {ok && rows.length > 0 ? (
@@ -1759,7 +1773,8 @@ export const IssuePanel = () => {
       .catch((e) => setAskError(`Rovo could not be opened: ${e?.message ?? 'unknown error'}`));
   }, [state.panel]);
   const ask = useCallback((row) => {
-    if (!row) { openRovo(null); return; }
+    // the general question and a lesson open Rovo at once: no details window to close first
+    if (!row || row.lesson) { openRovo(row ?? null); return; }
     setOpenId(null);
     setExpanded(false);
     setPendingAsk({ row });

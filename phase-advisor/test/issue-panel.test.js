@@ -862,6 +862,7 @@ test('the risk details offer Ask Phase Advisor, which opens the agent with the r
   find(top, 'Button').find((b) => textOf(b.children) === 'Ask Phase Advisor').props.onClick();
   assert.equal(asked.at(-1), null);
   assert.match(askPrompt('BIKE-4', null), /^Explain the risks on BIKE-4 in plain words/);
+  assert.match(askPrompt('BIKE-4', null), /what our lessons learnt say about this change/);
   assert.equal(find(expand(PanelView({ panel })), 'Button').find((b) => textOf(b.children) === 'Ask Phase Advisor'), undefined);
   // below the diagram, not above it: the button comes after the Frame
   const order = [];
@@ -1003,6 +1004,33 @@ test('lessons sit above the tabs, one line each under a header line; all closed;
   assert.match(textOf(expand(PanelView({ panel: { ...panel, concerns: [], lessonCount: 0 } }))), /No lessons learnt yet for this project/);
   const frozen = expand(PanelView({ panel: { ...withLessons, history: { ...panel.history, frozen: true } }, onAddLesson: () => {} }));
   assert.ok(!find(frozen, 'Button').some((b) => textOf(b.children) === 'Add a lesson'), 'a done ticket takes no new lesson from the panel');
+});
+
+// @doppel:req R2,R43 -- a lesson card ends like a question card: Ask Phase Advisor on the left, the page on the right
+test('an opened lesson offers Ask Phase Advisor, which asks about that lesson by its title', async () => {
+  const { PanelView, askPrompt } = await loadPanelModule();
+  const { resolvers } = setup();
+  const { panel } = await resolvers.getPanel(req('BIKE-4'));
+  const withLessons = { ...panel, concerns: [{ ...CONCERN, foundIn: 'field', blocks: [{ id: 'dock-network', name: 'Dock network', how: 'direct' }] }] };
+  const asked = [];
+  const tree = expand(PanelView({ panel: withLessons, lessonOpenId: CONCERN.id, onAsk: (t) => asked.push(t) }));
+  const asks = find(tree, 'Button').filter((b) => textOf(b.children) === 'Ask Phase Advisor');
+  // the one at the top of the panel, and the one in the lesson card, styled as on a question card
+  assert.equal(asks.length, 2);
+  const inCard = asks.at(-1);
+  assert.deepEqual([inCard.props.appearance, inCard.props.spacing], ['subtle', 'compact']);
+  inCard.props.onClick();
+  assert.equal(asked.at(-1).lesson.id, CONCERN.id);
+  const prompt = askPrompt('BIKE-4', { lesson: { title: `  ${CONCERN.title}\n` } });
+  assert.ok(prompt.startsWith(`Explain the lesson learnt "${CONCERN.title}" on BIKE-4:`), prompt);
+  assert.match(prompt, /whether it really applies here/);
+  assert.match(prompt, /what the team said/);
+  // the page link stays, in the same footer
+  assert.match(textOf(tree), /Open the lesson ↗/);
+  // without Rovo: no Ask in the card, the page link still there
+  const quiet = expand(PanelView({ panel: withLessons, lessonOpenId: CONCERN.id }));
+  assert.equal(find(quiet, 'Button').filter((b) => textOf(b.children) === 'Ask Phase Advisor').length, 0);
+  assert.match(textOf(quiet), /Open the lesson ↗/);
 });
 
 test('the new-part card: an AI suggestion with Yes and No; a confirmed part with Clear and its notes', async () => {
