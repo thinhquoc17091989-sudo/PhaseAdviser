@@ -172,7 +172,10 @@ test('get-cr-risks and analyze_change_request return the same insufficient statu
   }
   assert.equal(direct.headline, 'Not enough to judge impact');
   assert.deepEqual(mcp, direct);
-  assert.deepEqual(panel.panel, direct);
+  // the panel adds only how long ago the architecture and lessons were read, for its Refresh line
+  const { lookups, ...same } = panel.panel;
+  assert.equal(lookups.readAgo, null);
+  assert.deepEqual(same, direct);
 });
 
 // @doppel:req R53 -- the picker reads one view's diagram on request; an unknown view or a bad id is refused

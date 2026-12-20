@@ -103,7 +103,7 @@ export async function askRovo(open, prompt, wait = (ms) => new Promise((r) => se
 // The age of the held lookups sits at the right end of the same row: "Read 12 minutes ago · Refresh".
 export function AskLine({ onAsk = null, sources = [], onSources = null, error = null, lookups = null, busy = false, refreshing = false, onRefresh = null }) {
   const items = list(sources);
-  const held = lookups?.readAgo ? lookups : null;
+  const held = lookups && typeof lookups === 'object' ? lookups : null;
   if (!onAsk && !onSources && !held) return null;
   const uses = items.length ? `Uses ${items.map((s) => `${s.source}: ${s.from}`).join(' · ')}` : 'The sources the expert uses';
   const noRepo = items.some((s) => s.source === 'Code' && s.on === false);
@@ -120,7 +120,7 @@ export function AskLine({ onAsk = null, sources = [], onSources = null, error = 
         </Inline>
         {held ? (
           <Inline space="space.050" alignBlock="center">
-            {refreshing ? <RefreshingNote /> : <Text size="small" color="color.text.subtlest">{`Read ${held.readAgo} ago`}</Text>}
+            {refreshing ? <RefreshingNote /> : <Text size="small" color="color.text.subtlest">{held.readAgo ? `Read ${held.readAgo} ago` : 'Read just now'}</Text>}
             {onRefresh ? (
               <Tooltip content="Read the architecture and the lessons again now">
                 <Button appearance="subtle" spacing="compact" iconBefore="refresh" isDisabled={busy || refreshing} onClick={() => onRefresh()}>{refreshing ? 'Refreshing...' : 'Refresh'}</Button>
@@ -1289,10 +1289,10 @@ export function RefreshingNote() {
 
 /** "Architecture and lessons read 12 minutes ago. Refresh now": shown only when this open used held lookups. */
 export function RefreshLine({ lookups = null, busy = false, refreshing = false, onRefresh = null }) {
-  if (!lookups?.readAgo) return null;
+  if (!lookups || typeof lookups !== 'object') return null;
   return (
     <Inline space="space.100" alignBlock="center">
-      {refreshing ? <RefreshingNote /> : <Text size="small" color="color.text.subtle">{`Architecture and lessons read ${lookups.readAgo} ago.`}</Text>}
+      {refreshing ? <RefreshingNote /> : <Text size="small" color="color.text.subtle">{lookups.readAgo ? `Architecture and lessons read ${lookups.readAgo} ago.` : 'Architecture and lessons read just now.'}</Text>}
       {onRefresh ? <Button appearance="subtle" spacing="compact" isDisabled={busy || refreshing} onClick={() => onRefresh()}>{refreshing ? 'Refreshing...' : 'Refresh now'}</Button> : null}
     </Inline>
   );

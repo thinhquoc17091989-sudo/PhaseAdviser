@@ -1124,6 +1124,10 @@ test('the refresh line shows only when held lookups were used, and Refresh now c
   // a panel that could not find the architecture also says it, so a page published a moment ago can be read at once
   const none = { status: 'no-pages', issueKey: 'BIKE-4', projectKey: 'BIKE', message: 'No architecture pages found for this project.', lookups: { readAgo: '4 minutes', everyMinutes: 15 } };
   assert.match(textOf(expand(PanelView({ panel: none, onRefresh: () => {} }))), /Refresh now/);
+  // right after a fresh read: "Read just now", and Refresh stays
+  const fresh = expand(PanelView({ panel: { ...panel, lookups: { readAgo: null, everyMinutes: 15 } }, onAsk: () => {}, onSources: () => {}, onRefresh: () => {} }));
+  assert.match(textOf(fresh), /Read just now/);
+  assert.ok(find(fresh, 'Button').some((b) => textOf(b.children) === 'Refresh'));
   // while it runs, the press is seen: a spinner, what is read, and the button says so and waits
   const running = expand(PanelView({ panel: { ...panel, lookups: { readAgo: '3 hours', everyMinutes: 1440 } }, onAsk: () => {}, onSources: () => {}, onRefresh: () => {}, refreshing: true }));
   assert.match(textOf(running), /Reading the architecture and lessons again/);

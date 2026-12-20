@@ -166,7 +166,8 @@ export function createIssuePanelResolvers({
         let panel = await getCrRisks(issueKey, { client: held, reviewState, llm, reasonerEnabled, now });
         // what this open took from the held lookups: the line "read 12 minutes ago · Refresh now"
         const used = held.lookupInfo();
-        if (panel && typeof panel === 'object' && used.cachedAt !== null) panel.lookups = { readAgo: ago(now() - used.cachedAt), everyMinutes: minutes };
+        // always there, so Refresh stays: right after a fresh read the age is null ("read just now")
+        if (panel && typeof panel === 'object') panel.lookups = { readAgo: used.cachedAt !== null ? ago(now() - used.cachedAt) : null, everyMinutes: minutes };
         // @doppel:req R43 -- what came after this person's last visit is fresh: a dot in the timeline and on the rows
         const viewer = req?.context?.accountId;
         // the comments on the lessons and questions, and the viewer's own "relevant here?" answers

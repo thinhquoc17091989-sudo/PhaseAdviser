@@ -185,14 +185,14 @@ test('the panel line tells how long ago the held lookups were read, and Refresh 
   const { resolvers, client, req, advance } = panelSetup({ minutes: 60 });
   const first = await resolvers.getPanel(req());
   assert.equal(first.ok, true);
-  assert.equal(first.panel.lookups, undefined, 'the first open read everything live: no line');
+  assert.deepEqual(first.panel.lookups, { readAgo: null, everyMinutes: 60 }, 'the first open read everything live: "read just now"');
   advance(12 * 60000);
   const second = await resolvers.getPanel(req());
   assert.deepEqual(second.panel.lookups, { readAgo: '12 minutes', everyMinutes: 60 });
   assert.equal(client.calls.length, 1, 'the second open did not ask Confluence');
   const refreshed = await resolvers.getPanel(req({ refresh: true }));
   assert.equal(client.calls.length, 2, 'Refresh now asked Confluence again');
-  assert.equal(refreshed.panel.lookups, undefined);
+  assert.deepEqual(refreshed.panel.lookups, { readAgo: null, everyMinutes: 60 }, 'after Refresh: "read just now", and Refresh stays');
 });
 
 test('after the chosen time the panel reads again; "every time" never holds', async () => {
@@ -206,7 +206,7 @@ test('after the chosen time the panel reads again; "every time" never holds', as
   await always.resolvers.getPanel(always.req());
   await always.resolvers.getPanel(always.req());
   assert.equal(always.client.calls.length, 2);
-  assert.equal((await always.resolvers.getPanel(always.req())).panel.lookups, undefined);
+  assert.equal((await always.resolvers.getPanel(always.req())).panel.lookups.readAgo, null);
 });
 
 test('an unreadable setting falls back to 15 minutes', async () => {
