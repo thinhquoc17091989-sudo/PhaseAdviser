@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Box, Button, Heading, Inline, Label, Link, List, ListItem, Lozenge, RadioGroup, SectionMessage, Select, Stack, Strong, Tab, TabList, TabPanel, Tabs, Tag, TagGroup, Text, TextArea, Textfield, Toggle, xcss,
+  Box, Button, Heading, Inline, Label, Link, List, ListItem, Lozenge, RadioGroup, SectionMessage, Select, Spinner, Stack, Strong, Tab, TabList, TabPanel, Tabs, Tag, TagGroup, Text, TextArea, Textfield, Toggle, xcss,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { describeSources } from './knowledge-cards.js';
@@ -477,7 +477,7 @@ export function TryIt({ projectKey, crs = [], crIndex = 0, onNextCr }) {
 
 // @doppel:req R43,R51 -- the Example tab: what it creates, the space, Load; after loading the way to try it
 export function ExampleSection({ projectKey, info, spaces = [], spacesError = null, onLoad }) {
-  const [spaceKey, setSpaceKey] = useState(null);
+  const [spaceKey, setSpaceKey] = useState(() => (spaces.some((s) => s?.key === projectKey) ? projectKey : null));
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
@@ -533,10 +533,18 @@ export function ExampleSection({ projectKey, info, spaces = [], spacesError = nu
         <Label labelFor="example-space">Confluence space</Label>
         <Select inputId="example-space" isSearchable placeholder="Pick a space" options={options} value={options.find((o) => o.value === spaceKey) ?? null} onChange={(v) => setSpaceKey(v?.value ?? null)} />
       </Stack>
-      {error ? <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage> : null}
+      {error ? <SectionMessage appearance="error" title="The example was not loaded"><Text>{error}</Text></SectionMessage> : null}
+      {busy ? (
+        <SectionMessage appearance="information" title={`Loading the example into ${spaceKey}...`}>
+          <Inline space="space.100" alignBlock="center">
+            <Spinner size="small" label="Loading" />
+            <Text>Writing 8 pages to Confluence. This takes up to half a minute; keep this page open.</Text>
+          </Inline>
+        </SectionMessage>
+      ) : null}
       <Inline space="space.100" alignBlock="center">
         <Button appearance={loaded ? 'default' : 'primary'} isDisabled={busy || !spaceKey} onClick={load}>{busy ? 'Loading...' : loaded ? 'Load again' : 'Load the example'}</Button>
-        <Text size="small" color="color.text.subtlest">Nothing is written to Jira. Loading again adds what is missing and never makes copies.</Text>
+        <Text size="small" color="color.text.subtlest">{spaceKey ? 'Nothing is written to Jira. Loading again adds what is missing and never makes copies.' : 'Pick a Confluence space first.'}</Text>
       </Inline>
     </Stack>
   );

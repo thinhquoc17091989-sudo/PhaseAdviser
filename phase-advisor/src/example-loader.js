@@ -115,12 +115,11 @@ export async function loadExample({ projectKey, spaceKey }, { client, readModel,
     };
 
     const parent = await ensure({ pageTitle: title, body: architectureBody(), labels: [ARCHITECTURE_LABEL, projectKey.toLowerCase(), EXAMPLE_LABEL] });
-    for (const view of EXAMPLE.model.views) {
-      await ensure({ pageTitle: viewTitle(projectKey, view.id), body: viewBody(EXAMPLE.svgs[view.id]), parentId: parent.id, labels: [ARCHITECTURE_LABEL, EXAMPLE_LABEL] });
-    }
-    for (const lesson of exampleLessons()) {
-      await ensure({ pageTitle: lessonTitle(lesson), body: lessonPageBody(lesson), labels: [LESSONS_LEARNT_LABEL, LESSON_LABEL, EXAMPLE_LABEL] });
-    }
+    // the views and lessons side by side: one after another they can pass the 25 s a resolver may run
+    await Promise.all([
+      ...EXAMPLE.model.views.map((view) => ensure({ pageTitle: viewTitle(projectKey, view.id), body: viewBody(EXAMPLE.svgs[view.id]), parentId: parent.id, labels: [ARCHITECTURE_LABEL, EXAMPLE_LABEL] })),
+      ...exampleLessons().map((lesson) => ensure({ pageTitle: lessonTitle(lesson), body: lessonPageBody(lesson), labels: [LESSONS_LEARNT_LABEL, LESSON_LABEL, EXAMPLE_LABEL] })),
+    ]);
 
     // lessons are read from every space unless the project names some: then this space joins them
     let addedToKnowledge = false;

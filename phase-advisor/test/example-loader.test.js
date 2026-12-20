@@ -167,7 +167,7 @@ test('the resolvers: getExample says there is no architecture yet, loadExample l
 // ---------------------------------------------------------------- the Settings page
 
 async function loadSettingsModule() {
-  const names = ['Box', 'Button', 'Heading', 'Inline', 'Label', 'Link', 'List', 'ListItem', 'Lozenge', 'RadioGroup', 'SectionMessage', 'Select', 'Stack', 'Strong', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Tag', 'TagGroup', 'Text', 'TextArea', 'Textfield', 'Toggle'];
+  const names = ['Box', 'Button', 'Heading', 'Inline', 'Label', 'Link', 'List', 'ListItem', 'Lozenge', 'RadioGroup', 'SectionMessage', 'Select', 'Spinner', 'Stack', 'Strong', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Tag', 'TagGroup', 'Text', 'TextArea', 'Textfield', 'Toggle'];
   const stubs = {
     '@forge/react': `${names.map((n) => `export const ${n} = '${n}';`).join('\n')}\nexport const xcss = (s) => s;\nexport default { render() {} };`,
     '@forge/bridge': 'export const invoke = async () => ({});',
