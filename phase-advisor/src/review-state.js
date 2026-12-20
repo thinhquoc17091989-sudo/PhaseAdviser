@@ -22,6 +22,8 @@ export const seenKey = (issue, account) => `seen:${issue}:${account}`;
 export const stageKey = (issue) => `stage:${issue}`;
 // the person's answer to the AI's "this may need a new part": { state: confirmed|rejected, name, textHash, by, at }
 export const newPartKey = (issue) => `newpart:${issue}`;
+// the comments on the lessons and questions of a Change_Request, and each person's "relevant here?" (src/talk.js)
+export const talkKey = (issue) => `talk:${issue}`;
 const metaKey = (key) => `${key}:meta`;
 const chunkKey = (key, n) => `${key}:chunk:${n}`;
 
@@ -135,6 +137,9 @@ export function createReviewState({ kvs } = {}) {
     // the answer to the AI's new-part suggestion; null after Clear
     setNewPart: (issue, choice) => (choice ? put(newPartKey(issue), choice) : remove(newPartKey(issue))),
     getNewPart: (issue) => get(newPartKey(issue)),
+    // comments and "relevant here?" answers; large threads are split into chunks like any other value
+    saveTalk: (issue, talk) => put(talkKey(issue), talk),
+    getTalk: (issue) => get(talkKey(issue)),
 
     // @doppel:req R44 -- handled mark per Change_Request, risk and stage: who, when, note, evidence, and the question
     // as it was asked (the wording of a later version may differ)

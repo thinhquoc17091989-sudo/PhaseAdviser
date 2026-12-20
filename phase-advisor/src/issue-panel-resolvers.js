@@ -7,6 +7,7 @@ import { draftLesson as defaultDraftLesson, LESSON_LABEL, LESSONS_LEARNT_LABEL, 
 import { plainText } from './marks.js';
 import { ago, DEFAULT_REFRESH_MINUTES, withLookupCache } from './lookup-cache.js';
 import { createSettingsStore } from './settings.js';
+import { addComment as withComment, MAX_COMMENT, setVerdict, VERDICTS, withTalk } from './talk.js';
 
 // @doppel:begin block=issue-panel req=R35,R43,R44,R53 design=codegeist-phase-advisor/evidence/analysis
 
@@ -127,7 +128,7 @@ async function defaultWriteLessonPage({ lesson, body, projectKey, current, knowl
 
 /**
  * Resolver functions behind the issue panel. Content is read as the viewing user (`client`);
- * the only write is the handled mark in Forge storage.
+ * the writes are the handled marks, comments and "relevant here?" answers, in Forge storage.
  */
 export function createIssuePanelResolvers({
   client = createViewerClient(),
@@ -162,12 +163,16 @@ export function createIssuePanelResolvers({
       if (!issueKey) return fail('No valid Jira issue in this context.');
       try {
         const { held, minutes } = await panelClient(issueKey, req, req?.payload?.refresh === true);
-        const panel = await getCrRisks(issueKey, { client: held, reviewState, llm, reasonerEnabled, now });
+        let panel = await getCrRisks(issueKey, { client: held, reviewState, llm, reasonerEnabled, now });
         // what this open took from the held lookups: the line "read 12 minutes ago · Refresh now"
         const used = held.lookupInfo();
         if (panel && typeof panel === 'object' && used.cachedAt !== null) panel.lookups = { readAgo: ago(now() - used.cachedAt), everyMinutes: minutes };
         // @doppel:req R43 -- what came after this person's last visit is fresh: a dot in the timeline and on the rows
         const viewer = req?.context?.accountId;
+        // the comments on the lessons and questions, and the viewer's own "relevant here?" answers
+        if (panel && typeof panel === 'object' && typeof reviewState.getTalk === 'function') {
+          panel = withTalk(panel, await reviewState.getTalk(issueKey), viewer ?? null);
+        }
         if (viewer && Array.isArray(panel?.timeline) && typeof reviewState.getSeen === 'function') {
           const seen = await reviewState.getSeen(issueKey, viewer);
           for (const e of panel.timeline) e.fresh = seen != null && e.at > seen;
@@ -214,6 +219,98 @@ export function createIssuePanelResolvers({
         return { ok: true, issueKey, riskId: ids[0], riskIds: [...new Set(ids)], mark };
       } catch (e) {
         return fail(e?.message ?? 'The mark could not be saved.');
+      }
+    },
+
+    // A comment on a lesson (`lessonId`) or on a question (`riskIds`, the risks of its row). Anyone working on the
+    // change request can add one; nobody edits another person's. Saved in Forge storage with the issue.
+    async addComment(req) {
+      const issueKey = issueKeyOf(req);
+      if (!issueKey) return fail('No valid Jira issue in this context.');
+      const by = req?.context?.accountId;
+      if (typeof by !== 'string' || !by) return fail('The viewing user is unknown.');
+      const { lessonId = null, riskIds = null, text } = req?.payload ?? {};
+      if (typeof text !== 'string' || !text.trim()) return fail('Write a comment first.');
+      if (text.length > MAX_COMMENT) return fail(`A comment can be up to ${MAX_COMMENT} characters.`);
+      if ((lessonId == null) === (riskIds == null)) return fail('A comment is on one lesson or on one question.');
+      try {
+        const analysis = await reviewState.getAnalysis(issueKey);
+        if (!analysis) return fail('This change request has no analysis yet.');
+        const at = now();
+        let target;
+        if (lessonId != null) {
+          const lesson = (analysis.concerns ?? []).find((c) => String(c.id) === String(lessonId));
+          if (!lesson) return fail('This lesson is not shown for the change request.');
+          target = { on: 'lesson', lessonId: String(lessonId), title: lesson.title ?? '' };
+        } else {
+          const ids = Array.isArray(riskIds) ? riskIds : [];
+          const known = new Set((analysis.risks ?? []).map((r) => r.id));
+          if (!ids.length || ids.some((id) => typeof id !== 'string' || !known.has(id))) return fail('This question is not in the analysis of the change request.');
+          const moved = typeof reviewState.getStage === 'function' ? await reviewState.getStage(issueKey) : null;
+          const stage = STAGES.includes(moved?.stage) ? moved.stage : (analysis.stage ?? 'build');
+          const title = typeof req.payload.question === 'string' ? plainText(req.payload.question).slice(0, MAX_QUESTION) : '';
+          target = { on: 'risk', riskIds: ids, stage, title };
+        }
+        const { talk, comment } = withComment(await reviewState.getTalk(issueKey), { ...target, by, at, text });
+        await reviewState.saveTalk(issueKey, talk);
+        if (typeof reviewState.getTimeline === 'function') {
+          await reviewState.saveTimeline(issueKey, withEvent(await reviewState.getTimeline(issueKey), noteEvent({ at, by, cause: 'remark', on: target.on, title: target.title, text: comment.text.slice(0, 200) })));
+        }
+        return { ok: true, issueKey, comment };
+      } catch (e) {
+        return fail(e?.message ?? 'The comment could not be saved.');
+      }
+    },
+
+    // "Relevant to <CR>?" on a lesson: one answer per person, `choice` 'relevant', 'not', or null to take it back
+    async setRelevance(req) {
+      const issueKey = issueKeyOf(req);
+      if (!issueKey) return fail('No valid Jira issue in this context.');
+      const by = req?.context?.accountId;
+      if (typeof by !== 'string' || !by) return fail('The viewing user is unknown.');
+      const { lessonId, choice = null } = req?.payload ?? {};
+      if (choice !== null && !VERDICTS.includes(choice)) return fail('The answer must be "relevant", "not" or empty.');
+      try {
+        const analysis = await reviewState.getAnalysis(issueKey);
+        const lesson = (analysis?.concerns ?? []).find((c) => String(c.id) === String(lessonId));
+        if (!lesson) return fail('This lesson is not shown for the change request.');
+        const at = now();
+        await reviewState.saveTalk(issueKey, setVerdict(await reviewState.getTalk(issueKey), { lessonId, by, at, v: choice }));
+        if (typeof reviewState.getTimeline === 'function') {
+          await reviewState.saveTimeline(issueKey, withEvent(await reviewState.getTimeline(issueKey), noteEvent({ at, by, cause: 'relevance', choice: choice ?? 'clear', title: lesson.title ?? '' })));
+        }
+        return { ok: true, issueKey, lessonId: String(lessonId), choice };
+      } catch (e) {
+        return fail(e?.message ?? 'The answer could not be saved.');
+      }
+    },
+
+    // Reopen a handled question in the stage the issue is in now; its comments and the earlier answer stay
+    async reopen(req) {
+      const issueKey = issueKeyOf(req);
+      if (!issueKey) return fail('No valid Jira issue in this context.');
+      const by = req?.context?.accountId;
+      if (typeof by !== 'string' || !by) return fail('The viewing user is unknown.');
+      const ids = Array.isArray(req?.payload?.riskIds) ? req.payload.riskIds : [];
+      try {
+        const analysis = await reviewState.getAnalysis(issueKey);
+        const known = new Set((analysis?.risks ?? []).map((r) => r.id));
+        if (!ids.length || ids.some((id) => typeof id !== 'string' || !known.has(id))) return fail('This question is not in the analysis of the change request.');
+        const moved = typeof reviewState.getStage === 'function' ? await reviewState.getStage(issueKey) : null;
+        const stage = STAGES.includes(moved?.stage) ? moved.stage : (analysis.stage ?? 'build');
+        for (const id of new Set(ids)) {
+          await reviewState.clearHandled(issueKey, id, stage);
+          // a mark kept before stages were apart counts as the design-and-code answer, so it goes too
+          if (stage === 'build') await reviewState.clearHandled(issueKey, id);
+        }
+        const at = now();
+        if (typeof reviewState.getTimeline === 'function') {
+          const title = typeof req.payload.question === 'string' ? plainText(req.payload.question).slice(0, MAX_QUESTION) : '';
+          await reviewState.saveTimeline(issueKey, withEvent(await reviewState.getTimeline(issueKey), noteEvent({ at, by, cause: 'reopen', title, stage })));
+        }
+        return { ok: true, issueKey, riskIds: [...new Set(ids)], stage };
+      } catch (e) {
+        return fail(e?.message ?? 'The question could not be reopened.');
       }
     },
 

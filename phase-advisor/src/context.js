@@ -18,6 +18,7 @@ import { buildRecord, decideHistory, isFrozen } from './analysis-history.js';
 import { approvalLine, buildRows, notRunLines, summarise } from './panel-rows.js';
 import { advanceTimeline, changeOfRow, flatChanges, labelNamer, rowSummaries, ticketFacts, timelineView } from './timeline.js';
 import { plainText } from './marks.js';
+import { talkLines } from './talk.js';
 import { blocksOfView, checkSnapshot, fileNameHints, pickOutline, touchedViews, viewTitle } from './views.js';
 
 // @doppel:begin block=context-actions req=R1,R2,R3,R4,R5,R6,R8,R13,R20,R35,R45,R47,R54 design=codegeist-phase-advisor/evidence
@@ -959,7 +960,14 @@ export async function getCrRisks(issueKey, deps = {}) {
   if (analysis.status !== 'ok') {
     return { status: analysis.status, issueKey: analysis.issueKey, message: analysis.message, headline: analysis.message, risks: [] };
   }
-  return buildPanel(analysis, deps);
+  const panel = await buildPanel(analysis, deps);
+  // what people said in the panel about the lessons and questions, for the Rovo agent and MCP clients to weigh
+  try {
+    const reviewState = deps.reviewState ?? createReviewState();
+    const talk = typeof reviewState.getTalk === 'function' ? await reviewState.getTalk(analysis.issueKey) : null;
+    if (talk) panel.comments = talkLines(talk, { lessons: panel.concerns, rows: panel.rows });
+  } catch { /* the comments are extra; the panel stands without them */ }
+  return panel;
 }
 
 // @doppel:end block=context-actions

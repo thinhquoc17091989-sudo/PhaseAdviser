@@ -7,6 +7,7 @@ import { events, invoke, rovo, router } from '@forge/bridge';
 import { EVENTS, nextFilter, rowsOfBlock } from './diagram-focus.js';
 import { pieces, plainText } from './marks.js';
 import { viewOfRow } from './views.js';
+import { judgedNotRelevant, MAX_COMMENT } from './talk.js';
 
 // @doppel:begin block=issue-panel req=R35,R43,R44,R45,R53 design=codegeist-phase-advisor/evidence/analysis
 
@@ -38,7 +39,7 @@ const meterStyle = xcss({ width: '120px', minWidth: '120px' });
 // the order of the tabs: the two phases, then the timeline
 const STAGE_ORDER = ['build', 'verify', 'timeline'];
 // the tab of the details window to open on
-const DETAIL_TAB = { todo: 0, evidence: 1, code: 2 };
+const DETAIL_TAB = { todo: 0, evidence: 1, code: 2, comments: 3 };
 // No public URL of the repository is known, so the document is named by its path in the repository, not linked.
 const EXCHANGE_FORMAT_DOC = 'docs/architecture-format.md';
 
@@ -221,7 +222,7 @@ export function CodePlaces({ places, more = 0 }) {
 
 // @doppel:req R43 -- the details of one row: why it matters, what to check (ticked into the note), the evidence, code and tests
 // Shared by the details modal and the full screen view (which shows them under the diagram instead of a second modal).
-export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}, error = null, onAsk = null, startTab = null }) {
+export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}, error = null, onAsk = null, startTab = null, talk = null }) {
   const files = list(row.files);
   const tests = list(row.tests);
   const open = row.state === 'open';
@@ -265,6 +266,7 @@ export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}
           <Tab>{`What to do${checks.length ? ` (${checks.length})` : ''}`}</Tab>
           <Tab>{`Evidence${evidenceCount ? ` (${evidenceCount})` : ''}`}</Tab>
           <Tab>{`Code${codeCount ? ` (${codeCount})` : ''}`}</Tab>
+          <Tab>{`Comments${talkCount(row.talk) ? ` (${talkCount(row.talk)})` : ''}`}</Tab>
         </TabList>
         <TabPanel>
           <Box paddingBlock="space.150" xcss={fullWidth}>
@@ -313,6 +315,15 @@ export function RowDetails({ row, note, onNote, checked = [], onCheck = () => {}
             </Stack>
           </Box>
         </TabPanel>
+        <TabPanel>
+          <Box paddingBlock="space.150" xcss={fullWidth}>
+            <Thread
+              comments={row.talk?.comments} talk={talk} kind="risk" id={row.id}
+              target={{ riskIds: list(row.riskIds), question: String(row.fullTitleMarks ?? row.fullTitle ?? '').slice(0, 1000) || null }}
+              hint="Comments stay when the question is handled or comes back"
+            />
+          </Box>
+        </TabPanel>
       </Tabs>
       {/* in full screen (no modal footer) the expert is asked from here, and the rule is named here */}
       {onAsk ? (
@@ -336,13 +347,13 @@ export function withEarlierAnswer(note, earlier) {
 /** "Rule INT-3 · interfaces": the rule and its pack, in small print. */
 export const ruleLine = (row) => [row?.rule && `Rule ${row.rule}`, row?.pack].filter(Boolean).join(' · ');
 
-export function RowModal({ row, note, onNote, checked = [], onCheck, onMark, onClose, busy = false, error = null, onAsk = null, startTab = null }) {
+export function RowModal({ row, note, onNote, checked = [], onCheck, onMark, onClose, busy = false, error = null, onAsk = null, startTab = null, talk = null }) {
   return (
     <ModalTransition>
       <Modal onClose={onClose} width="large">
         <ModalHeader><ModalTitle>{titleText(row)}</ModalTitle></ModalHeader>
         {/* the Ask button sits in the footer, so it stays in sight however far the details are scrolled */}
-        <ModalBody><RowDetails row={row} note={note} onNote={onNote} checked={checked} onCheck={onCheck} error={error} startTab={startTab} /></ModalBody>
+        <ModalBody><RowDetails row={row} note={note} onNote={onNote} checked={checked} onCheck={onCheck} error={error} startTab={startTab} talk={talk} /></ModalBody>
         <ModalFooter>
           {/* the rule on the left; Ask, Close and Mark handled in one row on the right */}
           <Box xcss={fullWidth}>
@@ -352,6 +363,7 @@ export function RowModal({ row, note, onNote, checked = [], onCheck, onMark, onC
                 {onAsk ? <Button appearance="discovery" onClick={() => onAsk(row)}>Ask Phase Advisor</Button> : null}
                 <Button appearance="subtle" onClick={onClose}>Close</Button>
                 {row.state === 'open' ? <Button appearance="primary" isDisabled={busy} onClick={() => onMark(row)}>Mark handled</Button> : null}
+                {row.state === 'handled' && talk?.onReopen ? <Button isDisabled={busy} onClick={() => talk.onReopen(row)}>Reopen</Button> : null}
               </Inline>
             </Inline>
           </Box>
@@ -381,8 +393,9 @@ export function RiskRow({ row, selected = false, open: unfolded = false, progres
           <Text align="start" weight="medium" as={row.state === 'closed' ? 'strike' : undefined}>{marked(row.titleMarks ?? row.title)}</Text>
         </Box>
         {/* @doppel:req R43 -- on the right only what asks for attention: changed since the last visit, checks begun, an AI suggestion */}
-        {row.change?.fresh || progress || row.suggestion ? (
+        {row.change?.fresh || progress || row.suggestion || talkCount(row.talk) ? (
           <Inline space="space.050" alignBlock="center">
+            {talkCount(row.talk) ? <Text size="small" color="color.text.subtlest">{commentWords(talkCount(row.talk))}</Text> : null}
             {row.change?.fresh ? <Tooltip content={`Changed: ${row.change.what}`}><Text size="small" color="color.text.discovery">●</Text></Tooltip> : null}
             {progress ? <Text size="small" color="color.text.subtlest">{progress}</Text> : null}
             {row.suggestion && row.chip ? <Lozenge>{row.chip}</Lozenge> : null}
@@ -492,6 +505,7 @@ export function RowCard({ row, checked = [], onCheck = () => {}, onDetails = () 
           <Inline space="space.100" alignBlock="center" spread="space-between">
             {onAsk ? <Button appearance="subtle" spacing="compact" onClick={() => onAsk(row)}>Ask Phase Advisor</Button> : <Box />}
             <Inline space="space.100" alignBlock="center">
+              <Button appearance="subtle" spacing="compact" onClick={() => onDetails(row.id, { tab: 'comments' })}>{`Comments${talkCount(row.talk) ? ` (${talkCount(row.talk)})` : ''}`}</Button>
               {!open ? <Button spacing="compact" onClick={() => onDetails(row.id)}>Open details</Button> : null}
               {/* @doppel:req R43,R44 -- one click, no note: the question is set aside, and the timeline says who did it */}
               {open && onSkip ? <Button appearance="subtle" spacing="compact" onClick={() => onSkip(row)}>Skip</Button> : null}
@@ -519,6 +533,88 @@ export function AnswerLine({ mark, stage = null }) {
       {by && ACCOUNT_ID.test(by) ? <User accountId={by} /> : <Text size="small" color={mark?.skipped ? 'color.text.subtle' : 'color.text.success'}>{by ?? 'Someone'}</Text>}
       {rest ? <Text size="small" color="color.text.subtle">{rest}</Text> : null}
     </Inline>
+  );
+}
+
+// ---- comments on lessons and questions (src/talk.js): who, when, the phase, a tag, the text
+
+const TALK_TAG = { handled: ['success', 'Marked handled'], skipped: ['default', 'Skipped'] };
+const VERDICT_TAG = { relevant: ['success', 'Relevant'], not: ['default', 'Not relevant'] };
+/** How many comments a thread has: the comments, and the handled marks that carry a note. */
+export const talkCount = (talk) => list(talk?.comments).filter((c) => !c.tag || c.text).length;
+export const commentWords = (n) => `${n} comment${n === 1 ? '' : 's'}`;
+/** The key a comment being written is held under: one per lesson, one per question row. */
+export const draftKey = (kind, id) => `${kind}:${id}`;
+
+/** The comments of a lesson or a question, oldest first. A handled mark shows as a comment with its tag. */
+export function CommentList({ comments = [] }) {
+  const cs = list(comments);
+  if (!cs.length) return <Text size="small" color="color.text.subtlest">No comments yet.</Text>;
+  return (
+    <Stack space="space.100">
+      {cs.map((c) => {
+        const tag = c.tag ? TALK_TAG[c.tag] : c.verdict ? VERDICT_TAG[c.verdict] : null;
+        const when = [c.at ? shortDate(c.at) : null, c.stage ? (STAGE_LABEL[c.stage] ?? c.stage) : null].filter(Boolean).join(' · ');
+        return (
+          <Stack key={c.id} space="space.025">
+            <Inline space="space.050" alignBlock="center" shouldWrap>
+              {c.by && ACCOUNT_ID.test(c.by) ? <User accountId={c.by} /> : <Text size="small" weight="medium">{c.by ?? 'Someone'}</Text>}
+              {when ? <Text size="small" color="color.text.subtlest">{when}</Text> : null}
+              {tag ? <Lozenge appearance={tag[0]}>{tag[1]}</Lozenge> : null}
+            </Inline>
+            {c.text ? <Text>{c.text}</Text> : <Text size="small" color="color.text.subtlest">No note.</Text>}
+          </Stack>
+        );
+      })}
+    </Stack>
+  );
+}
+
+/** The box to add a comment; the panel holds the text, per lesson or question, until it is sent. */
+export function CommentBox({ value = '', onChange = () => {}, onSubmit = () => {}, busy = false, hint = null, error = null }) {
+  return (
+    <Stack space="space.075">
+      <TextArea label="Add a comment" placeholder="Add a comment…" value={value} onChange={(e) => onChange(String(e?.target?.value ?? e ?? '').slice(0, MAX_COMMENT))} />
+      {error ? <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage> : null}
+      <Inline space="space.100" alignBlock="center" spread="space-between">
+        <Text size="small" color="color.text.subtlest">{hint ?? ''}</Text>
+        <Button appearance="primary" spacing="compact" isDisabled={busy || !String(value).trim()} onClick={onSubmit}>Comment</Button>
+      </Inline>
+    </Stack>
+  );
+}
+
+/** "Relevant to BIKE-5?" with the viewer's answer; a second click on the chosen answer takes it back. */
+export function RelevanceLine({ issueKey = null, mine = null, busy = false, onChoose = () => {} }) {
+  const pick = (v, word) => (
+    <Button spacing="compact" appearance={mine === v ? 'primary' : 'default'} isDisabled={busy} onClick={() => onChoose(mine === v ? null : v)}>
+      {mine === v ? `✓ ${word}` : word}
+    </Button>
+  );
+  return (
+    <Inline space="space.100" alignBlock="center" shouldWrap>
+      <Text size="small" weight="bold" color="color.text.subtle">{`Relevant to ${issueKey ?? 'this change'}?`}</Text>
+      {pick('relevant', 'Relevant')}
+      {pick('not', 'Not relevant')}
+    </Inline>
+  );
+}
+
+/** A thread with its header and, when the panel can save, the box under it. */
+export function Thread({ comments = [], talk = null, kind, id, target, hint = null }) {
+  const key = draftKey(kind, id);
+  return (
+    <Stack space="space.100">
+      <Text size="small" weight="bold" color="color.text.subtle">{`Comments${list(comments).length ? ` (${talkCount({ comments })})` : ''}`}</Text>
+      <CommentList comments={comments} />
+      {talk?.onComment ? (
+        <CommentBox
+          value={talk.drafts?.[key] ?? ''} busy={talk.busy === true} hint={hint}
+          error={talk.error?.key === key ? talk.error.message : null}
+          onChange={(t) => talk.onDraft(key, t)} onSubmit={() => talk.onComment(key, target)}
+        />
+      ) : null}
+    </Stack>
   );
 }
 
@@ -691,6 +787,8 @@ export const lessonTag = (c) => FOUND_TAG[c?.foundIn] ?? ['new', 'Lesson'];
 // @doppel:req R43 -- one line per lesson, like a question row: where it was found, the title, the part and the reason
 export function LessonRow({ concern, open = false, onOpen = () => {} }) {
   const [appearance, tag] = lessonTag(concern);
+  const notRelevant = judgedNotRelevant(concern?.talk);
+  const n = talkCount(concern?.talk);
   return (
     <Pressable
       onClick={() => onOpen(open ? null : concern.id)}
@@ -700,7 +798,9 @@ export function LessonRow({ concern, open = false, onOpen = () => {} }) {
     >
       <Inline space="space.100" alignBlock="baseline" alignInline="start" grow="fill">
         <Box xcss={lozengeColumn}><Inline alignInline="start"><Lozenge appearance={appearance}>{tag}</Lozenge></Inline></Box>
-        <Box xcss={factValue}><Text align="start" weight="medium" maxLines={1}>{concern.title}</Text></Box>
+        <Box xcss={factValue}><Text align="start" weight="medium" maxLines={1} color={notRelevant ? 'color.text.subtlest' : undefined}>{concern.title}</Text></Box>
+        {notRelevant ? <Lozenge>Not relevant</Lozenge> : null}
+        {n ? <Text size="small" color="color.text.subtlest">{commentWords(n)}</Text> : null}
         <Text size="small" color="color.text.subtlest">{`${lessonMeta(concern)} ${open ? '⌄' : '›'}`}</Text>
       </Inline>
     </Pressable>
@@ -708,7 +808,7 @@ export function LessonRow({ concern, open = false, onOpen = () => {} }) {
 }
 
 /** The card under an opened lesson row: why it matches, what to watch for, the cause then, the check, the page. */
-export function LessonCard({ concern }) {
+export function LessonCard({ concern, talk = null }) {
   const foot = [FOUND_WORDS[concern.foundIn] ?? null, concern.source ?? null, concern.example ? 'example' : null].filter(Boolean).join(' · ');
   return (
     <Box xcss={cardStyle} padding="space.150">
@@ -722,14 +822,21 @@ export function LessonCard({ concern }) {
           <Text size="small" color="color.text.subtlest">{foot}</Text>
           {concern.link ? <Link href={concern.link} openNewTab>Open the lesson ↗</Link> : null}
         </Inline>
+        {/* is this lesson about this change? one answer per person; the comments say why */}
+        {talk?.onRelevance || list(concern.talk?.comments).length ? <Hairline /> : null}
+        {talk?.onRelevance ? <RelevanceLine issueKey={talk.issueKey ?? null} mine={concern.talk?.mine ?? null} busy={talk.busy === true} onChoose={(v) => talk.onRelevance(concern.id, v)} /> : null}
+        {talk?.onRelevance || list(concern.talk?.comments).length ? (
+          <Thread comments={concern.talk?.comments} talk={talk} kind="lesson" id={concern.id} target={{ lessonId: concern.id }} hint={talk?.issueKey ? `Saved with ${talk.issueKey}, as you` : null} />
+        ) : null}
       </Stack>
     </Box>
   );
 }
 
 // @doppel:req R43 -- the lessons that match the change, above the tabs: one line each, one card open at a time
-export function LessonsBlock({ concerns = [], lessonCount = null, path = [], openId = undefined, onOpen = () => {}, onAddLesson = null }) {
+export function LessonsBlock({ concerns = [], lessonCount = null, path = [], openId = undefined, onOpen = () => {}, onAddLesson = null, talk = null }) {
   const cs = list(concerns);
+  const notRelevant = cs.filter((c) => judgedNotRelevant(c.talk)).length;
   // all lessons start closed; a click opens one
   const shownId = openId ?? null;
   return (
@@ -738,7 +845,7 @@ export function LessonsBlock({ concerns = [], lessonCount = null, path = [], ope
         <Inline space="space.100" alignBlock="center" spread="space-between">
           <Inline space="space.075" alignBlock="baseline">
             <Heading size="xsmall">Lessons learnt</Heading>
-            {cs.length ? <Text color="color.text.subtlest">{`· ${cs.length} match${cs.length === 1 ? 'es' : ''} this change`}</Text> : null}
+            {cs.length ? <Text color="color.text.subtlest">{`· ${cs.length} match${cs.length === 1 ? 'es' : ''} this change${notRelevant ? ` · ${notRelevant} not relevant` : ''}`}</Text> : null}
           </Inline>
           {onAddLesson ? <Button appearance="discovery" iconBefore="add" spacing="compact" onClick={onAddLesson}>Add a lesson</Button> : null}
         </Inline>
@@ -751,7 +858,7 @@ export function LessonsBlock({ concerns = [], lessonCount = null, path = [], ope
           {cs.map((c) => (
             <Stack key={c.id} space="space.050">
               <LessonRow concern={c} open={c.id === shownId} onOpen={onOpen} />
-              {c.id === shownId ? <LessonCard concern={c} /> : null}
+              {c.id === shownId ? <LessonCard concern={c} talk={talk} /> : null}
             </Stack>
           ))}
         </Stack>
@@ -1188,7 +1295,7 @@ export function SnapshotLine({ panel }) {
 // A risk clicked in full screen shows its details under the diagram (no second modal), with Back to the list.
 export function FullScreen({
   panel, rows, filter, selectedId, blockName, openRow = null, note = '', checked = [], busy = false, error = null, viewId = null, inside = null,
-  onOpen, onBack, onNote, onCheck, onMark, onShowAll, onExit, onView = () => {}, onAsk = null,
+  onOpen, onBack, onNote, onCheck, onMark, onShowAll, onExit, onView = () => {}, onAsk = null, talk = null,
 }) {
   return (
     <ModalTransition>
@@ -1202,7 +1309,7 @@ export function FullScreen({
               <Stack space="space.100">
                 <Inline><Button appearance="subtle" spacing="compact" onClick={onBack}>‹ Back to the list</Button></Inline>
                 <Heading size="small">{titleText(openRow)}</Heading>
-                <RowDetails row={openRow} note={note} onNote={onNote} checked={checked} onCheck={onCheck} error={error} onAsk={onAsk} />
+                <RowDetails row={openRow} note={note} onNote={onNote} checked={checked} onCheck={onCheck} error={error} onAsk={onAsk} talk={talk} />
               </Stack>
             ) : (
               <Stack space="space.150">
@@ -1424,6 +1531,7 @@ export function PanelView({
   onExpand = () => {}, onView = () => {}, onAsk = null, askError = null, onSources = null,
   pick = {}, onTogglePart, onSetParts, onPickView, onToggleKind, onDescription, onSave,
   onDecideNewPart = null, onAddLesson = null, onRefresh = null, lessonWizard = null, lessonProps = {}, lessonOpenId = undefined, onLessonOpen = () => {},
+  talk = null,
 }) {
   if (panel?.status === 'insufficient') {
     return (
@@ -1481,7 +1589,7 @@ export function PanelView({
         <SectionMessage appearance="information"><Text>No block was matched. Add block:&lt;block id&gt; labels to the change request.</Text></SectionMessage>
       ) : null}
       {ok ? <NewPartCard card={panel.newPart ?? null} busy={busy} onDecide={panel?.history?.frozen ? null : onDecideNewPart} /> : null}
-      {ok ? <LessonsBlock concerns={panel.concerns} lessonCount={panel.lessonCount ?? null} path={panel.path} openId={lessonOpenId} onOpen={onLessonOpen} onAddLesson={panel?.history?.frozen ? null : onAddLesson} /> : null}
+      {ok ? <LessonsBlock concerns={panel.concerns} lessonCount={panel.lessonCount ?? null} path={panel.path} openId={lessonOpenId} onOpen={onLessonOpen} onAddLesson={panel?.history?.frozen ? null : onAddLesson} talk={panel?.history?.frozen ? null : talk} /> : null}
       <FilterLine filter={filter} selectedId={selectedId} selectedTitle={rows.find((r) => r.id === selectedId)?.title ?? null} blockName={blockName} openCount={openRows.length} inside={inside} onShowAll={onShowAll} onView={onView} />
       {markError && !open ? <SectionMessage appearance="error"><Text>{markError}</Text></SectionMessage> : null}
       {ok && rows.length > 0 ? (
@@ -1503,10 +1611,11 @@ export function PanelView({
           panel={panel} rows={openRows} filter={filter} selectedId={selectedId} blockName={blockName}
           openRow={open} note={note} checked={checked} busy={busy} error={markError} viewId={view?.id} inside={inside} onView={onView}
           onOpen={onOpen} onBack={onClose} onNote={onNote} onCheck={onCheck} onMark={onMark} onShowAll={onShowAll} onExit={() => onExpand(false)} onAsk={onAsk}
+          talk={panel?.history?.frozen ? null : talk}
         />
       ) : null}
       {open && !(ok && expanded && view?.image) ? (
-        <RowModal row={open} note={note} onNote={onNote} checked={checked} onCheck={onCheck} onMark={onMark} onClose={onClose} busy={busy} error={markError} onAsk={onAsk} startTab={detailTab} />
+        <RowModal row={open} note={note} onNote={onNote} checked={checked} onCheck={onCheck} onMark={onMark} onClose={onClose} busy={busy} error={markError} onAsk={onAsk} startTab={detailTab} talk={panel?.history?.frozen ? null : talk} />
       ) : null}
       {ok && lessonWizard ? (
         <LessonModal
@@ -1737,6 +1846,53 @@ export const IssuePanel = () => {
 
   // docs/ai-strategy.html section 8 -- the lesson rows (at most one card open, none at first) and the Add a lesson window
   const [lessonOpenId, setLessonOpenId] = useState(null);
+
+  // comments and "relevant here?": the text being written is held per lesson or question until it is sent
+  const [drafts, setDrafts] = useState({});
+  const [talkError, setTalkError] = useState(null);
+  const sendComment = async (key, target) => {
+    const text = String(drafts[key] ?? '').trim();
+    if (!text) return;
+    setBusy(true);
+    setTalkError(null);
+    try {
+      const r = await invoke('addComment', target.lessonId != null ? { lessonId: target.lessonId, text } : { riskIds: target.riskIds, question: target.question, text });
+      if (!r?.ok) { setTalkError({ key, message: r?.error ?? 'The comment could not be saved.' }); return; }
+      setDrafts((d) => { const { [key]: _, ...rest } = d; return rest; });
+      await load();
+    } catch (e) {
+      setTalkError({ key, message: e?.message ?? 'The comment could not be saved.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const answerRelevance = async (lessonId, choice) => {
+    setBusy(true);
+    setTalkError(null);
+    try {
+      const r = await invoke('setRelevance', { lessonId, choice });
+      if (!r?.ok) { setTalkError({ key: draftKey('lesson', lessonId), message: r?.error ?? 'The answer could not be saved.' }); return; }
+      await load();
+    } catch (e) {
+      setTalkError({ key: draftKey('lesson', lessonId), message: e?.message ?? 'The answer could not be saved.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const reopenRow = async (row) => {
+    setBusy(true);
+    setMarkError(null);
+    try {
+      const r = await invoke('reopen', { riskIds: list(row.riskIds), question: String(row.fullTitleMarks ?? row.fullTitle ?? '').slice(0, 1000) || null });
+      if (!r?.ok) { setMarkError(r?.error ?? 'The question could not be reopened.'); return; }
+      setOpenId(null);
+      await load();
+    } catch (e) {
+      setMarkError(e?.message ?? 'The question could not be reopened.');
+    } finally {
+      setBusy(false);
+    }
+  };
   const [lesson, setLesson] = useState(null);
   const openLesson = () => setLesson({ mode: 'paste', fiveWhy: '', fields: emptyLesson(state.panel?.issueKey ?? null, state.panel?.directBlocks), ai: [], question: null, error: null, page: null });
   // an edited field is the person's own: its AI tag goes
@@ -1871,6 +2027,10 @@ export const IssuePanel = () => {
       lessonProps={{ onField: lessonField, onFiveWhy: (t) => setLesson((w) => ({ ...w, fiveWhy: t.slice(0, 8000) })), onMode: (m) => setLesson((w) => ({ ...w, mode: m })), onDraft: draftFromFiveWhy, onAsk: askNextWhy, onSave: saveLesson, onClose: closeLesson }}
       lessonOpenId={lessonOpenId}
       onLessonOpen={setLessonOpenId}
+      talk={{
+        issueKey: state.panel?.issueKey ?? null, drafts, error: talkError, busy,
+        onDraft: (key, t) => setDrafts((d) => ({ ...d, [key]: t })), onComment: sendComment, onRelevance: answerRelevance, onReopen: reopenRow,
+      }}
     />
   );
 };

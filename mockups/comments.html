@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Comments on Lessons and Risks</title>
+<!-- Static design mockup only. Data from the BIKE demo; not part of the app. Every piece maps to a Forge UI Kit component. -->
+<style>
+  /* Layout: two Phase Advisor issue panels side by side (a lesson opened, a design question opened), notes under them; numbered dots tie each change to its note. */
+  :root {
+    color-scheme: light;
+    --bg: #ffffff; --frame: #f7f8f9; --surface: #ffffff; --sunken: #f7f8f9; --text: #172b4d; --subtle: #44546f; --subtlest: #626f86;
+    --border: #dcdfe4; --line: #ebecf0; --link: #0c66e4; --focus: #388bff; --hover: #f1f2f4; --selected: #e9f2ff;
+    --ok: #216e4e; --ok-bg: #dcfff1; --warn: #a54800; --warn-bg: #fff3eb; --no: #ae2e24; --no-bg: #ffeceb;
+    --info: #0055cc; --info-bg: #e9f2ff; --new: #803fa5; --new-bg: #f8eefe; --tag: #f1f2f4;
+    --primary: #0c66e4; --primary-text: #ffffff; --disc: #6e5dc6; --disc-text: #ffffff; --mark: #e2b203; --mark-text: #172b4d;
+    --font: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #1d2125; --frame: #161a1d; --surface: #22272b; --sunken: #1d2125; --text: #dee4ea; --subtle: #9fadbc; --subtlest: #8c9bab;
+      --border: #38414a; --line: #2c333a; --link: #579dff; --focus: #85b8ff; --hover: #2c333a; --selected: #1c2b41;
+      --ok: #7ee2b8; --ok-bg: #1c3329; --warn: #fec195; --warn-bg: #3e2b1a; --no: #fd9891; --no-bg: #42221f;
+      --info: #85b8ff; --info-bg: #1c2b41; --new: #dfd8fd; --new-bg: #35243f; --tag: #2c333a;
+      --primary: #579dff; --primary-text: #1d2125; --disc: #9f8fef; --disc-text: #1d2125; --mark: #f5cd47; --mark-text: #1d2125;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #1d2125; --frame: #161a1d; --surface: #22272b; --sunken: #1d2125; --text: #dee4ea; --subtle: #9fadbc; --subtlest: #8c9bab;
+    --border: #38414a; --line: #2c333a; --link: #579dff; --focus: #85b8ff; --hover: #2c333a; --selected: #1c2b41;
+    --ok: #7ee2b8; --ok-bg: #1c3329; --warn: #fec195; --warn-bg: #3e2b1a; --no: #fd9891; --no-bg: #42221f;
+    --info: #85b8ff; --info-bg: #1c2b41; --new: #dfd8fd; --new-bg: #35243f; --tag: #2c333a;
+    --primary: #579dff; --primary-text: #1d2125; --disc: #9f8fef; --disc-text: #1d2125; --mark: #f5cd47; --mark-text: #1d2125;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); background: var(--frame); color: var(--text); font: 14px/1.45 var(--font); }
+  .wrap { max-width: 1260px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  h1 { font-size: 18px; margin: 0; }
+  .sub { margin: 0; color: var(--subtle); max-width: 80ch; }
+  .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
+  .cap { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--subtlest); margin: 0 0 6px; }
+  .panel { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .hairline { height: 1px; background: var(--line); }
+  .h { font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .row { display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; align-items: baseline; padding: 4px 6px; border-radius: 4px; }
+  .row.sel { background: var(--selected); }
+  .row .t { font-weight: 500; min-width: 0; }
+  .row .m { font-size: 12px; color: var(--subtlest); white-space: nowrap; display: flex; gap: 8px; align-items: baseline; }
+  .loz { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 0 4px; border-radius: 3px; line-height: 16px; white-space: nowrap; }
+  .loz.field { background: var(--no-bg); color: var(--no); }
+  .loz.test { background: var(--new-bg); color: var(--new); }
+  .loz.review { background: var(--info-bg); color: var(--info); }
+  .loz.ok { background: var(--ok-bg); color: var(--ok); }
+  .loz.no { background: var(--tag); color: var(--subtle); }
+  .loz.high { background: var(--no-bg); color: var(--no); }
+  .loz.done { background: var(--ok-bg); color: var(--ok); }
+  .cnt { font-size: 12px; color: var(--subtle); }
+  .card { border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); margin-left: 70px; }
+  .fact { display: grid; grid-template-columns: 96px 1fr; gap: 8px; font-size: 13px; }
+  .fact .k { color: var(--subtlest); }
+  .ask { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+  .ask span { color: var(--subtle); font-weight: 600; }
+  .btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 3px; padding: 3px 10px; font: 500 13px var(--font); cursor: pointer; }
+  .btn.sel-ok { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+  .btn.primary { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+  .btn.subtle { border-color: transparent; background: none; color: var(--subtle); }
+  .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .thread { display: flex; flex-direction: column; gap: 10px; }
+  .thread .th { font-size: 13px; font-weight: 600; }
+  .c { display: grid; grid-template-columns: 28px 1fr; gap: 8px; }
+  .av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 700 12px var(--font); color: #fff; }
+  .c .who { font-size: 12px; color: var(--subtlest); display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+  .c .who b { color: var(--text); font-weight: 600; }
+  .c .txt { font-size: 13px; margin-top: 2px; }
+  .box { border: 1px solid var(--border); border-radius: 3px; background: var(--sunken); min-height: 54px; padding: 6px 8px; color: var(--subtlest); font-size: 13px; }
+  .boxrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .modal { border: 1px solid var(--border); border-radius: 8px; padding: 16px 18px; background: var(--surface); display: flex; flex-direction: column; gap: 12px; box-shadow: 0 8px 24px rgba(9, 30, 66, .15); }
+  .modal h3 { margin: 0; font-size: 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .lead { margin: 0; font-size: 13px; color: var(--subtle); }
+  .dot { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--mark); color: var(--mark-text); font: 700 11px var(--font); flex: none; }
+  .foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  .notes { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px 18px; }
+  .notes h2 { margin: 0 0 8px; font-size: 15px; }
+  .notes ol { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 8px; }
+  .notes li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; max-width: 95ch; }
+  .notes table { border-collapse: collapse; margin-top: 6px; font-size: 13px; width: 100%; }
+  .notes th, .notes td { text-align: left; border-top: 1px solid var(--line); padding: 6px 8px; vertical-align: top; }
+  .tw { overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Comments on lessons and risks</h1>
+  <p class="sub">One comment thread, the same on a lesson and on a design question. A lesson also gets a quick "Relevant here?" answer. Example: BIKE-5 "Let a rider extend a reservation by 5 minutes at the dock".</p>
+
+  <div class="cols">
+    <!-- LESSON OPENED -->
+    <div>
+      <p class="cap">1 · A lesson opened in the panel</p>
+      <div class="panel">
+        <div class="h">Lessons learnt <span class="cnt">2 relevant · 1 not relevant</span></div>
+        <div class="hairline"></div>
+
+        <div class="row sel">
+          <span><span class="loz review">Review</span></span>
+          <span class="t">Reservation expired while the rider stood at the dock</span>
+          <span class="m"><span class="dot">3</span>2 comments</span>
+        </div>
+        <div class="card">
+          <div class="fact"><span class="k">Why here</span><span>Reservations · changed part</span></div>
+          <div class="fact"><span class="k">Watch for</span><span>A timer runs out while the person is already acting on it.</span></div>
+          <div class="fact"><span class="k">Check</span><span>Extend in the last 5 seconds of a hold.</span></div>
+
+          <div class="ask"><span class="dot">1</span><span>Relevant to BIKE-5?</span>
+            <button class="btn sel-ok" type="button">✓ Relevant</button>
+            <button class="btn" type="button">Not relevant</button>
+          </div>
+
+          <div class="thread">
+            <div class="th"><span class="dot">2</span> Comments (2)</div>
+            <div class="c"><span class="av" style="background:#1f845a">TL</span>
+              <div><div class="who"><b>Thinh Lam</b> · 10 min ago · <span class="loz ok">Relevant</span></div>
+              <div class="txt">Exactly our case: the extension is asked in the last seconds. Added the check to the test plan.</div></div>
+            </div>
+            <div class="c"><span class="av" style="background:#6e5dc6">AN</span>
+              <div><div class="who"><b>An Nguyen</b> · 2 min ago</div>
+              <div class="txt">Also check the dock shows the new end time, not the old one.</div></div>
+            </div>
+            <div>
+              <div class="box">Add a comment…</div>
+              <div class="boxrow"><span class="cnt">Saved with BIKE-5, as you</span><button class="btn primary" type="button">Comment</button></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <span><span class="loz field">Field</span></span>
+          <span class="t">Same bike booked by two riders</span>
+          <span class="m">1 comment</span>
+        </div>
+        <div class="row" style="opacity:.6">
+          <span><span class="loz field">Field</span></span>
+          <span class="t">Dock count wrong after a terminal reboot</span>
+          <span class="m"><span class="dot">4</span><span class="loz no">Not relevant</span></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- DESIGN QUESTION OPENED -->
+    <div>
+      <p class="cap">2 · A design question (risk) opened</p>
+      <div class="modal">
+        <h3><span class="loz high">High</span> Does the change to Reservations break what Dock network reads from it?</h3>
+        <p class="lead">Impact · Reservations sends "hold ended" to Dock network. A longer hold changes when it is sent.</p>
+        <div class="hairline"></div>
+
+        <div class="thread">
+          <div class="th"><span class="dot">5</span> Comments (3)</div>
+          <div class="c"><span class="av" style="background:#6e5dc6">AN</span>
+            <div><div class="who"><b>An Nguyen</b> · yesterday · Design &amp; code</div>
+            <div class="txt">Dock network caches the end time. We need to send the new one.</div></div>
+          </div>
+          <div class="c"><span class="av" style="background:#1f845a">TL</span>
+            <div><div class="who"><b>Thinh Lam</b> · 1 h ago · Design &amp; code</div>
+            <div class="txt">Agreed. Adding an "hold extended" message; the dock updates its timer.</div></div>
+          </div>
+          <div class="c"><span class="av" style="background:#1f845a">TL</span>
+            <div><div class="who"><b>Thinh Lam</b> · 5 min ago · Design &amp; code · <span class="loz done">Marked handled</span></div>
+            <div class="txt">Done in PR #42: new message, dock test added.</div></div>
+          </div>
+          <div>
+            <div class="box">Add a comment…</div>
+            <div class="boxrow"><span class="cnt">Comments stay when the question is handled or comes back</span><button class="btn" type="button">Comment</button></div>
+          </div>
+        </div>
+
+        <div class="hairline"></div>
+        <div class="foot">
+          <button class="btn subtle" type="button">Close</button>
+          <button class="btn" type="button" style="color:var(--disc); border-color:var(--disc)">Ask Phase Advisor</button>
+          <button class="btn primary" type="button"><span class="dot" style="background:var(--primary-text); color:var(--primary)">6</span> Reopen</button>
+        </div>
+      </div>
+
+      <p class="cap" style="margin-top:14px">In the question list</p>
+      <div class="panel">
+        <div class="row">
+          <span><span class="loz done">Handled</span></span>
+          <span class="t">Does the change to Reservations break what Dock network reads from it?</span>
+          <span class="m">3 comments</span>
+        </div>
+        <div class="row">
+          <span><span class="loz high">High</span></span>
+          <span class="t">Is there a test for an extension in the last seconds of a hold?</span>
+          <span class="m">—</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="notes">
+    <h2>What changes</h2>
+    <ol>
+      <li><span class="dot">1</span><span><b>Relevant here?</b> on each lesson: Relevant or Not relevant, one answer per person per CR. Choosing one also adds it as a tag on your next comment, so the reason is next to it.</span></li>
+      <li><span class="dot">2</span><span><b>Comments</b> under the lesson: name, when, text. Anyone working on the CR can add one; nobody edits someone else's. Up to 2,000 characters each.</span></li>
+      <li><span class="dot">3</span><span><b>Count on the row</b> ("2 comments"), so you see where the discussion is without opening each one.</span></li>
+      <li><span class="dot">4</span><span><b>Not relevant</b> lessons stay in the list, greyed, at the bottom, with the tag. They are not hidden, so a reviewer can disagree. The header counts both.</span></li>
+      <li><span class="dot">5</span><span><b>The same thread on design questions.</b> The Mark handled note becomes one comment with a "Marked handled" tag, so the history (who said what, in which stage) stays in one place. Old handled notes show as the first comment.</span></li>
+      <li><span class="dot">6</span><span><b>Reopen</b> a handled question; the comments stay. The Timeline and the Rovo agent also see the comments, so "Ask Phase Advisor" can take them into account.</span></li>
+    </ol>
+
+    <h2 style="margin-top:16px">Where comments are saved: please choose</h2>
+    <div class="tw">
+      <table>
+        <tr><th>Option</th><th>What it means</th><th>Trade-off</th></tr>
+        <tr><td><b>A · App storage (recommended)</b></td><td>Saved with the Jira issue in Forge storage, like the handled marks today.</td><td>No new permission, works now. Comments are seen only in the panel, Timeline and Rovo agent.</td></tr>
+        <tr><td>B · A + copy to the lesson page</td><td>A lesson comment can also be posted as a Confluence comment on the lesson page ("BIKE-5: relevant, because …").</td><td>The lesson grows with every CR that met it. Needs a new Confluence comment permission, so admins approve an app update.</td></tr>
+        <tr><td>C · Jira comments</td><td>Each comment is a normal Jira comment with a link to the lesson or question.</td><td>Everyone sees them in Jira, but the app would start writing to Jira, which it never does today.</td></tr>
+      </table>
+    </div>
+  </section>
+</div>
+</body>
+</html>

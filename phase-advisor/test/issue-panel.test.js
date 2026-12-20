@@ -252,7 +252,7 @@ test('the details of a row with code places show the lines, how sure, and links 
   const text = textOf(modal);
   // the Code tab: a table of part, file and lines, how sure, and github.dev
   const tabs = find(modal, 'Tab').map((t) => textOf(t.children));
-  assert.deepEqual(tabs.map((t) => t.replace(/ \(\d+\)$/, '')), ['What to do', 'Evidence', 'Code']);
+  assert.deepEqual(tabs.map((t) => t.replace(/ \(\d+\)$/, '')), ['What to do', 'Evidence', 'Code', 'Comments']);
   assert.equal(tabs[2], 'Code (2)');
   const table = find(modal, 'DynamicTable').find((t) => t.props.head.cells.map((c) => c.content).join('|') === 'Part|Where|Open in');
   assert.ok(table, 'the code table');

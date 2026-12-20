@@ -140,9 +140,10 @@ export function withEvent(stored, event) {
 }
 
 // the cause an effect is put down to when one event has several: the most likely first
-const CAUSE_ORDER = ['architecture', 'label', 'description', 'summary', 'attachment', 'stage', 'status', 'code', 'comment', 'answer', 'newpart', 'lesson', 'first', 'unknown'];
+const CAUSE_ORDER = ['architecture', 'label', 'description', 'summary', 'attachment', 'stage', 'status', 'code', 'comment', 'answer', 'reopen', 'remark', 'relevance', 'newpart', 'lesson', 'first', 'unknown'];
 const NEW_PART_WORDS = { yes: 'New part confirmed', no: 'New part suggestion rejected', clear: 'New part cleared' };
-const SILENT = new Set(['newpart', 'lesson']);
+const SILENT = new Set(['newpart', 'lesson', 'relevance', 'reopen']);
+const RELEVANCE_WORDS = { relevant: 'Lesson found relevant', not: 'Lesson found not relevant', clear: 'Relevance answer taken back' };
 export const mainCause = (causes) => [...list(causes)].sort((a, b) => CAUSE_ORDER.indexOf(a.cause) - CAUSE_ORDER.indexOf(b.cause))[0]?.cause ?? 'unknown';
 
 /** The log flat, newest first: one entry per question that came, went or changed, and one per change that touched none. */
@@ -185,6 +186,9 @@ export function causeLines(causes, { nameOf = (l) => l } = {}) {
     } else if (c.cause === 'answer') lines.push(`${c.skipped ? 'Skipped' : 'Answered'}: ${c.title}`);
     else if (c.cause === 'newpart') lines.push(`${NEW_PART_WORDS[c.choice] ?? 'New part'}: ${c.name}`);
     else if (c.cause === 'lesson') lines.push(`Lesson added: ${c.title}`);
+    else if (c.cause === 'remark') lines.push(`Comment on ${c.on === 'lesson' ? 'lesson' : 'question'}: ${c.title}`);
+    else if (c.cause === 'relevance') lines.push(`${RELEVANCE_WORDS[c.choice] ?? 'Relevance'}: ${c.title}`);
+    else if (c.cause === 'reopen') lines.push(`Reopened: ${c.title}`);
     else lines.push('Changed');
   }
   return lines;
@@ -197,6 +201,8 @@ export function effectLines(event, { max = 4 } = {}) {
     const c = event.causes.find((x) => x.cause === 'answer');
     return c.note ? [`“${c.note}”`] : [];
   }
+  const remark = event?.causes?.find((c) => c.cause === 'remark');
+  if (remark) return remark.text ? [`“${remark.text}”`] : [];
   if (event?.causes?.some((c) => SILENT.has(c.cause))) return [];
   if (event?.count != null) return [`${plural(event.count, 'open question')}`];
   if (!fx.length) {
