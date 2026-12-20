@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { buildExample, moduleText } from '../scripts/build-example.mjs';
 import { EXAMPLE } from '../src/examples/bike-share.js';
-import { EXAMPLE_LABEL, architectureBody, exampleCrs, exampleTitle, loadExample, viewBody, viewTitle } from '../src/example-loader.js';
+import { EXAMPLE_LABEL, architectureBody, exampleCrs, exampleTitle, loadExample, needsConsent, viewBody, viewTitle } from '../src/example-loader.js';
 import { ARCHITECTURE_LABEL, createModelReader, extractModelJson, extractSvg, sanitizeSvg, validateModel } from '../src/model-reader.js';
 import { LESSON_LABEL, lessonFromBody } from '../src/lessons.js';
 import { mapImpact } from '../src/impact-mapper.js';
@@ -144,6 +144,19 @@ test('a project that reads lessons from chosen spaces gets the example space add
   const r = await loadExample({ projectKey: 'DEMO', spaceKey: 'BIKESPACE' }, { client, readModel: (k) => reader.readModel(k), knowledgeStore: knowledge });
   assert.equal(r.addedToKnowledge, true);
   assert.deepEqual(knowledge.now().lessons.spaces, ['TEAM', 'BIKESPACE']);
+});
+
+test('when the person has not allowed access yet, the error reaches Forge so it can ask; other errors are shown', async () => {
+  const consent = Object.assign(new Error('Authentication Required'), { name: 'NEEDS_AUTHENTICATION_ERR', status: 401 });
+  assert.equal(needsConsent(consent), true);
+  assert.equal(needsConsent(new Error('Authentication Required')), false);
+  const asking = { confluence: async () => { throw consent; } };
+  await assert.rejects(loadExample({ projectKey: 'DEMO', spaceKey: 'DEMO' }, { client: asking, readModel: async () => null, knowledgeStore: memoryKnowledge([]) }), (e) => e === consent);
+  await assert.rejects(loadExample({ projectKey: 'DEMO', spaceKey: 'DEMO' }, { client: asking, readModel: async () => { throw consent; }, knowledgeStore: memoryKnowledge([]) }), (e) => e === consent);
+  const broken = { confluence: async () => { throw new Error('network down'); } };
+  const r = await loadExample({ projectKey: 'DEMO', spaceKey: 'DEMO' }, { client: broken, readModel: async () => null, knowledgeStore: memoryKnowledge([]) });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /network down/);
 });
 
 test('the resolvers: getExample says there is no architecture yet, loadExample loads it, then getExample knows it', async () => {

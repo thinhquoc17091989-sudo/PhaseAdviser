@@ -8,7 +8,7 @@ import { createModelReader } from './model-reader.js';
 import { createViewerClient } from './issue-panel-resolvers.js';
 import { createReviewState } from './review-state.js';
 import { REFRESH_CHOICES } from './refresh-choices.js';
-import { exampleCrs, exampleTitle, loadExample } from './example-loader.js';
+import { exampleCrs, exampleTitle, loadExample, needsConsent } from './example-loader.js';
 
 // @doppel:begin block=settings-page req=R15,R23,R25,R51 design=codegeist-phase-advisor/evidence
 
@@ -154,7 +154,7 @@ export function createSettingsResolvers({
       if (!projectKey) return fail('No valid Jira project in this context.');
       let current = null;
       let readError = null;
-      try { current = await modelOf(projectKey); } catch (e) { readError = e?.message ?? 'The architecture could not be read.'; }
+      try { current = await modelOf(projectKey); } catch (e) { if (needsConsent(e)) throw e; readError = e?.message ?? 'The architecture could not be read.'; }
       const link = current?.pageId ? `/wiki/pages/viewpage.action?pageId=${encodeURIComponent(current.pageId)}` : null;
       return {
         ok: true, projectKey,

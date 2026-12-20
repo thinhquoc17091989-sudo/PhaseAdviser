@@ -65,6 +65,9 @@ async function answer(r, what) {
   throw e;
 }
 
+// Forge asks the person to allow access only when this error leaves the resolver
+export const needsConsent = (e) => e?.name === 'NEEDS_AUTHENTICATION_ERR';
+
 const linkOf = (page) => (page?._links?.webui ? `/wiki${page._links.webui}` : `/wiki/pages/viewpage.action?pageId=${encodeURIComponent(String(page?.id ?? ''))}`);
 
 /**
@@ -80,6 +83,7 @@ export async function loadExample({ projectKey, spaceKey }, { client, readModel,
   // a project with its own architecture keeps it: two parent pages for one project would compete
   let current = null;
   try { current = await readModel(projectKey); } catch (e) {
+    if (needsConsent(e)) throw e;
     return { ok: false, error: `${projectKey} already has an architecture page that could not be read (${e?.message ?? 'unknown error'}). Fix or remove it before loading the example.` };
   }
   if (current && current.title !== title) {
@@ -131,6 +135,7 @@ export async function loadExample({ projectKey, spaceKey }, { client, readModel,
     }
     return { ok: true, title, link: linkOf(parent), spaceKey: key, created, kept, addedToKnowledge };
   } catch (e) {
+    if (needsConsent(e)) throw e;
     return { ok: false, error: e?.message ?? 'The example could not be loaded.' };
   }
 }
