@@ -937,7 +937,7 @@ function WhyHelper({ wizard, busy, onMode, onFiveWhy, onDraft, onAsk }) {
         {mode === 'paste' ? (
           <Stack space="space.100">
             <Text size="small">Paste the 5-why your project reviewed. The AI fills the form; you check every field.</Text>
-            <TextArea label="5-why text" value={wizard.fiveWhy ?? ''} onChange={(e) => onFiveWhy(e?.target?.value ?? '')} />
+            <TextArea label="5-why text" minimumRows={14} resize="vertical" placeholder="Paste the whole 5-why here: the problem, each why with its answer, the cause and the fix" value={wizard.fiveWhy ?? ''} onChange={(e) => onFiveWhy(e?.target?.value ?? '')} />
             <Button appearance="discovery" isDisabled={busy || !String(wizard.fiveWhy ?? '').trim()} onClick={onDraft}>✦ Fill the form</Button>
           </Stack>
         ) : (

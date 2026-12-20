@@ -107,7 +107,7 @@ function world({ lessons = true } = {}) {
   const ai = fakeAi();
   let at = Date.UTC(2026, 11, 3);
   const resolvers = createIssuePanelResolvers({
-    client, reviewState, knowledgeStore, llm: ai, now: () => (at += 3600e3),
+    client, writer: client, reviewState, knowledgeStore, llm: ai, now: () => (at += 3600e3),
     getCrRisks: (key, deps) => getCrRisks(key, { ...deps, settingsStore, knowledgeStore, readDevSummary: async () => null }),
   });
   const req = (payload, accountId = 'acc-thinh') => ({ context: { extension: { issue: { key: issue.key } }, accountId }, payload });
@@ -282,8 +282,7 @@ test('save a lesson: a missing field is named and nothing is written', async () 
 test('save a lesson: a title taken in the space gets the ticket key; a refused write says why', async () => {
   const w = world();
   let first = true;
-  const base = createIssuePanelResolvers({
-    client: {
+  const baseClient = {
       jira: async () => ok({ fields: { project: { key: 'BIKE' } } }),
       confluence: async (path, init = {}) => {
         if (init.method === 'POST' && path === '/wiki/api/v2/pages') {
@@ -293,7 +292,9 @@ test('save a lesson: a title taken in the space gets the ticket key; a refused w
         if (init.method === 'POST') return ok({});
         return ok({ spaceId: '1' });
       },
-    },
+  };
+  const base = createIssuePanelResolvers({
+    client: baseClient, writer: baseClient,
     reviewState: w.reviewState,
     knowledgeStore: createKnowledgeStore({ kvs: { get: async () => undefined, set: async () => {} } }),
     readModel: async () => ({ projectKey: 'BIKE', current: { pageId: '10', model: MODEL_V1 } }),
@@ -303,11 +304,34 @@ test('save a lesson: a title taken in the space gets the ticket key; a refused w
   assert.equal(r.page.title, `Lesson: ${DOCK_LESSON.title} (BIKE-4)`);
   const refused = createIssuePanelResolvers({
     client: { jira: async () => ok({}), confluence: async () => fail(403) },
+    writer: { confluence: async () => fail(403) },
     reviewState: w.reviewState,
     knowledgeStore: createKnowledgeStore({ kvs: { get: async () => undefined, set: async () => {} } }),
     readModel: async () => ({ projectKey: 'BIKE', current: { pageId: '10', model: MODEL_V1 } }),
   });
   assert.match((await refused.saveLesson(w.req({ lesson: { ...DOCK_LESSON, blocks: ['dock-network'] } }))).error, /you may not add pages there/);
+});
+
+test('save a lesson: the page is written as the app; a lesson space the person cannot see is refused; Forge may ask for access', async () => {
+  const { createKnowledgeStore: ks } = await import('../src/knowledge.js');
+  const writes = [];
+  const writer = { confluence: async (path, init = {}) => { writes.push(path); if (init.method === 'POST' && path === '/wiki/api/v2/pages') return ok({ id: '7', title: JSON.parse(init.body).title }); if (init.method === 'POST') return ok({}); return ok({ results: [{ id: '55' }] }); } };
+  const seen = [];
+  const viewer = (visible) => ({ jira: async () => ok({}), confluence: async (path) => { seen.push(path); return ok({ results: visible ? [{ space: { key: 'LL' } }] : [] }); } });
+  const store = ks({ kvs: { get: async () => ({ lessons: { spaces: ['LL'] } }), set: async () => {} } });
+  const make = (client, w = writer) => createIssuePanelResolvers({ client, writer: w, reviewState: world().reviewState, knowledgeStore: store,
+    readModel: async () => ({ projectKey: 'BIKE', current: { pageId: '10', model: MODEL_V1 } }), now: () => 1 });
+  const lesson = { ...DOCK_LESSON, blocks: ['dock-network'] };
+  const r = await make(viewer(true)).saveLesson(world().req({ lesson }));
+  assert.equal(r.ok, true, r.error);
+  assert.ok(writes.includes('/wiki/api/v2/pages'), 'written through the app writer');
+  assert.match(seen[0], /search\?cql=.*space/, 'the space checked as the person');
+  writes.length = 0;
+  const hidden = await make(viewer(false)).saveLesson(world().req({ lesson }));
+  assert.match(hidden.error, /cannot see the lesson space LL/);
+  assert.equal(writes.length, 0, 'nothing written');
+  const consent = Object.assign(new Error('Authentication Required'), { name: 'NEEDS_AUTHENTICATION_ERR' });
+  await assert.rejects(make({ jira: async () => ok({}), confluence: async () => { throw consent; } }).saveLesson(world().req({ lesson })), (e) => e === consent);
 });
 
 test('read a 5-why: the AI fills the form, with the ticket as source; without AI the person answers the questions', async () => {

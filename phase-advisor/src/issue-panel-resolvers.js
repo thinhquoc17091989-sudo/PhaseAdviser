@@ -7,6 +7,7 @@ import { draftLesson as defaultDraftLesson, LESSON_LABEL, LESSONS_LEARNT_LABEL, 
 import { plainText } from './marks.js';
 import { ago, DEFAULT_REFRESH_MINUTES, withLookupCache } from './lookup-cache.js';
 import { createSettingsStore } from './settings.js';
+import { needsConsent } from './example-loader.js';
 import { addComment as withComment, MAX_COMMENT, setVerdict, VERDICTS, withTalk } from './talk.js';
 
 // @doppel:begin block=issue-panel req=R35,R43,R44,R53 design=codegeist-phase-advisor/evidence/analysis
@@ -37,6 +38,26 @@ export function createViewerClient() {
     return (product === 'jira' ? as.requestJira : as.requestConfluence)(assumeTrustedRoute(path), init);
   };
   return { jira: call('jira'), confluence: call('confluence') };
+}
+
+/**
+ * Confluence as the app, for the lesson page: from a Jira issue Forge holds no user token for Confluence writes,
+ * so a write as the person asks for consent again and again. `@forge/api` is loaded on first use.
+ */
+export function createAppWriter() {
+  return {
+    confluence: async (path, init) => {
+      const { default: api, assumeTrustedRoute } = await import('@forge/api');
+      return api.asApp().requestConfluence(assumeTrustedRoute(path), init);
+    },
+  };
+}
+
+/** Whether the person can see the space `key`: one Confluence search as them. */
+export async function canSeeSpace(viewer, key) {
+  const r = await viewer.confluence(`/wiki/rest/api/search?cql=${encodeURIComponent(`type = space and space = "${key}"`)}&limit=1`, { headers: { Accept: 'application/json' } });
+  if (!r?.ok) return false;
+  return (await r.json())?.results?.length > 0;
 }
 
 /** The block ids of the published model of the issue's project, read as the viewing user. */
@@ -77,7 +98,7 @@ const readBody = async (r, what) => {
     let detail = '';
     try { const j = await r.json(); detail = j?.errors?.[0]?.title ?? j?.message ?? ''; } catch { detail = ''; }
     const status = Number.isInteger(r?.status) ? r.status : 0;
-    const why = status === 403 ? 'you may not add pages there' : status === 401 ? 'the app needs to be allowed to write pages (forge install --upgrade)' : `status ${status}`;
+    const why = status === 403 ? 'you may not add pages there: Phase Advisor needs to be allowed to add pages in that space (space settings, Permissions, Apps)' : status === 401 ? 'Phase Advisor is not allowed to write pages on this site' : `status ${status}`;
     const e = new Error(`The lesson could not be ${what}: ${why}${detail ? ` (${detail})` : ''}.`);
     e.status = status;
     throw e;
@@ -86,13 +107,15 @@ const readBody = async (r, what) => {
 };
 
 /**
- * Writes a lesson page as the viewing user: in the first lesson space of the project settings, else in the space of the
- * architecture page. A title taken in that space gets the ticket key added. Then the two labels. -> { id, title, link }
+ * Writes a lesson page as the app (`client`): in the first lesson space of the project settings, which the person must be
+ * able to see (`canSee`), else in the space of the architecture page, which the person just read. A title taken in that
+ * space gets the ticket key added. Then the two labels. -> { id, title, link }
  */
-async function defaultWriteLessonPage({ lesson, body, projectKey, current, knowledge }, { client }) {
+async function defaultWriteLessonPage({ lesson, body, projectKey, current, knowledge }, { client, canSee = null }) {
   const json = { Accept: 'application/json', 'Content-Type': 'application/json' };
   let spaceId = null;
   const key = knowledge?.lessons?.spaces?.[0];
+  if (key && canSee && !(await canSee(key))) throw new Error(`You cannot see the lesson space ${key}, so the lesson is not saved there. Pick another space under Settings, Knowledge.`);
   if (key) {
     const r = await client.confluence(`/wiki/api/v2/spaces?keys=${encodeURIComponent(key)}`, { headers: { Accept: 'application/json' } });
     spaceId = (await readBody(r, 'saved'))?.results?.[0]?.id ?? null;
@@ -138,6 +161,8 @@ export function createIssuePanelResolvers({
   readPickView = defaultReadPickView,
   readModel = defaultReadModel,
   writeLessonPage = defaultWriteLessonPage,
+  // the lesson page is written as the app (see createAppWriter); null: made on first use
+  writer = null,
   draftLesson = defaultDraftLesson,
   nextWhy = defaultNextWhy,
   knowledgeStore = createKnowledgeStore(),
@@ -398,7 +423,7 @@ export function createIssuePanelResolvers({
       }
     },
 
-    // docs/ai-strategy.html section 8 -- save a lesson as a Confluence page, written as the viewing user, then a
+    // docs/ai-strategy.html section 8 -- save a lesson as a Confluence page, written as the app after a check as the person, then a
     // Timeline line on the ticket. This and the Forge storage marks are the only writes of the panel.
     async saveLesson(req) {
       const issueKey = issueKeyOf(req);
@@ -412,12 +437,15 @@ export function createIssuePanelResolvers({
         if (checked.error) return fail(checked.error);
         const at = now();
         const knowledge = await knowledgeStore.getKnowledge(projectKey).catch(() => null);
-        const page = await writeLessonPage({ lesson: checked.lesson, body: lessonPageBody(checked.lesson, { by, at }), projectKey, current, knowledge }, { client });
+        const page = await writeLessonPage({ lesson: checked.lesson, body: lessonPageBody(checked.lesson, { by, at }), projectKey, current, knowledge },
+          { client: writer ?? createAppWriter(), canSee: (key) => canSeeSpace(client, key) });
         if (typeof reviewState.getTimeline === 'function') {
           await reviewState.saveTimeline(issueKey, withEvent(await reviewState.getTimeline(issueKey), noteEvent({ at, by, cause: 'lesson', title: checked.lesson.title, page: page.id })));
         }
         return { ok: true, issueKey, page, lesson: checked.lesson };
       } catch (e) {
+        // Forge asks the person to allow access only when this error leaves the resolver
+        if (needsConsent(e)) throw e;
         return fail(e?.message ?? 'The lesson could not be saved.');
       }
     },

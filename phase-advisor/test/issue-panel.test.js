@@ -1065,6 +1065,8 @@ test('Add a lesson: one form with every field and the 5-why helper; AI-filled fi
   assert.equal(find(start, 'Textfield').filter((t) => /^lesson-why-/.test(t.props.id)).length, 5);
   assert.deepEqual(find(start, 'Select')[0].props.value.map((o) => o.value), ['dock-network'], 'the touched parts are ticked');
   assert.equal(find(start, 'Button').find((b) => textOf(b.children) === '✦ Fill the form').props.isDisabled, true, 'nothing pasted yet');
+  const paste = find(start, 'TextArea').find((t) => t.props.label === '5-why text');
+  assert.ok(paste.props.minimumRows >= 12 && paste.props.resize === 'vertical', 'room to read the pasted 5-why, and it can grow');
   assert.equal(find(start, 'Button').find((b) => textOf(b.children) === 'Save lesson').props.isDisabled, true);
   assert.match(st, /1 of 7 needed fields · missing: Title, What went wrong, Found in, A why, When it could happen again, The check/);
   find(start, 'Button').find((b) => textOf(b.children) === 'Ask me').props.onClick();
