@@ -1124,6 +1124,14 @@ test('the refresh line shows only when held lookups were used, and Refresh now c
   // a panel that could not find the architecture also says it, so a page published a moment ago can be read at once
   const none = { status: 'no-pages', issueKey: 'BIKE-4', projectKey: 'BIKE', message: 'No architecture pages found for this project.', lookups: { readAgo: '4 minutes', everyMinutes: 15 } };
   assert.match(textOf(expand(PanelView({ panel: none, onRefresh: () => {} }))), /Refresh now/);
+  // while it runs, the press is seen: a spinner, what is read, and the button says so and waits
+  const running = expand(PanelView({ panel: { ...panel, lookups: { readAgo: '3 hours', everyMinutes: 1440 } }, onAsk: () => {}, onSources: () => {}, onRefresh: () => {}, refreshing: true }));
+  assert.match(textOf(running), /Reading the architecture and lessons again/);
+  assert.doesNotMatch(textOf(running), /Read 3 hours ago/);
+  assert.equal(find(running, 'Spinner').length, 1);
+  const wait = find(running, 'Button').find((b) => textOf(b.children) === 'Refreshing...');
+  assert.equal(wait.props.isDisabled, true);
+  assert.match(textOf(expand(PanelView({ panel: none, onRefresh: () => {}, refreshing: true }))), /Reading the architecture and lessons again[\s\S]*Refreshing/);
 });
 
 // one thin line under the Lessons learnt header; none right before the tabs, which draw their own

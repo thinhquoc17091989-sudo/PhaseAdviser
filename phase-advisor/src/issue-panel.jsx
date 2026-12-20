@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ForgeReconciler, {
   Box, Button, Checkbox, Code, DynamicTable, Em, Frame, Heading, Inline, Link, Lozenge, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle,
-  ModalTransition, Pressable, ProgressBar, RadioGroup, SectionMessage, Select, Stack, Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, Textfield, Tooltip, User, xcss,
+  ModalTransition, Pressable, ProgressBar, RadioGroup, SectionMessage, Select, Spinner, Stack, Strong, Tab, TabList, TabPanel, Tabs, Text, TextArea, Textfield, Tooltip, User, xcss,
 } from '@forge/react';
 import { events, invoke, rovo, router } from '@forge/bridge';
 import { EVENTS, nextFilter, rowsOfBlock } from './diagram-focus.js';
@@ -101,7 +101,7 @@ export async function askRovo(open, prompt, wait = (ms) => new Promise((r) => se
 // the project settings page on click (refresh, sources, rule packs). Only a missing repository gets its own line:
 // without it no code line can be opened.
 // The age of the held lookups sits at the right end of the same row: "Read 12 minutes ago · Refresh".
-export function AskLine({ onAsk = null, sources = [], onSources = null, error = null, lookups = null, busy = false, onRefresh = null }) {
+export function AskLine({ onAsk = null, sources = [], onSources = null, error = null, lookups = null, busy = false, refreshing = false, onRefresh = null }) {
   const items = list(sources);
   const held = lookups?.readAgo ? lookups : null;
   if (!onAsk && !onSources && !held) return null;
@@ -120,10 +120,10 @@ export function AskLine({ onAsk = null, sources = [], onSources = null, error = 
         </Inline>
         {held ? (
           <Inline space="space.050" alignBlock="center">
-            <Text size="small" color="color.text.subtlest">{`Read ${held.readAgo} ago`}</Text>
+            {refreshing ? <RefreshingNote /> : <Text size="small" color="color.text.subtlest">{`Read ${held.readAgo} ago`}</Text>}
             {onRefresh ? (
               <Tooltip content="Read the architecture and the lessons again now">
-                <Button appearance="subtle" spacing="compact" iconBefore="refresh" isDisabled={busy} onClick={() => onRefresh()}>Refresh</Button>
+                <Button appearance="subtle" spacing="compact" iconBefore="refresh" isDisabled={busy || refreshing} onClick={() => onRefresh()}>{refreshing ? 'Refreshing...' : 'Refresh'}</Button>
               </Tooltip>
             ) : null}
           </Inline>
@@ -1277,13 +1277,23 @@ export function ViewSwitcher({ panel, viewId, onView = () => {} }) {
 }
 
 // @doppel:req R43,R45 -- what the risks were checked against, and a warning when the diagrams do not match the approved architecture
+/** While Refresh runs: a spinner and what is happening, so a press is seen to do something (the AI makes it take seconds). */
+export function RefreshingNote() {
+  return (
+    <Inline space="space.050" alignBlock="center">
+      <Spinner size="small" label="Refreshing" />
+      <Text size="small" color="color.text.subtle">Reading the architecture and lessons again...</Text>
+    </Inline>
+  );
+}
+
 /** "Architecture and lessons read 12 minutes ago. Refresh now": shown only when this open used held lookups. */
-export function RefreshLine({ lookups = null, busy = false, onRefresh = null }) {
+export function RefreshLine({ lookups = null, busy = false, refreshing = false, onRefresh = null }) {
   if (!lookups?.readAgo) return null;
   return (
     <Inline space="space.100" alignBlock="center">
-      <Text size="small" color="color.text.subtle">{`Architecture and lessons read ${lookups.readAgo} ago.`}</Text>
-      {onRefresh ? <Button appearance="subtle" spacing="compact" isDisabled={busy} onClick={() => onRefresh()}>Refresh now</Button> : null}
+      {refreshing ? <RefreshingNote /> : <Text size="small" color="color.text.subtle">{`Architecture and lessons read ${lookups.readAgo} ago.`}</Text>}
+      {onRefresh ? <Button appearance="subtle" spacing="compact" isDisabled={busy || refreshing} onClick={() => onRefresh()}>{refreshing ? 'Refreshing...' : 'Refresh now'}</Button> : null}
     </Inline>
   );
 }
@@ -1544,7 +1554,7 @@ export function PanelView({
   showLow = false, onShowLow = () => {}, onSkip = null, onStage = null,
   onExpand = () => {}, onView = () => {}, onAsk = null, askError = null, onSources = null,
   pick = {}, onTogglePart, onSetParts, onPickView, onToggleKind, onDescription, onSave,
-  onDecideNewPart = null, onAddLesson = null, onRefresh = null, lessonWizard = null, lessonProps = {}, lessonOpenId = undefined, onLessonOpen = () => {},
+  onDecideNewPart = null, onAddLesson = null, onRefresh = null, refreshing = false, lessonWizard = null, lessonProps = {}, lessonOpenId = undefined, onLessonOpen = () => {},
   talk = null,
 }) {
   if (panel?.status === 'insufficient') {
@@ -1557,7 +1567,7 @@ export function PanelView({
           onToggleKind={onToggleKind} onDescription={onDescription} onSave={onSave}
           onDecideNewPart={onDecideNewPart}
         />
-        <RefreshLine lookups={panel?.lookups ?? null} busy={busy} onRefresh={onRefresh} />
+        <RefreshLine lookups={panel?.lookups ?? null} busy={busy} refreshing={refreshing} onRefresh={onRefresh} />
       </Stack>
     );
   }
@@ -1590,11 +1600,11 @@ export function PanelView({
           ) : <Frame resource={DIAGRAM_FRAME} />
       ) : null}
       {ok ? <ArchitectureBox panel={panel} /> : null}
-      {ok ? <AskLine onAsk={onAsk} sources={panel.sources} onSources={onSources} error={askError} lookups={panel.lookups ?? null} busy={busy} onRefresh={onRefresh} /> : null}
+      {ok ? <AskLine onAsk={onAsk} sources={panel.sources} onSources={onSources} error={askError} lookups={panel.lookups ?? null} busy={busy} refreshing={refreshing} onRefresh={onRefresh} /> : null}
       {ok ? <CodeLine panel={panel} /> : null}
       {ok ? <SnapshotLine panel={panel} /> : null}
       {/* a panel with the Ask row shows the age there; the others (no pages, an unreadable model) say it on a line */}
-      {ok ? null : <RefreshLine lookups={panel?.lookups ?? null} busy={busy} onRefresh={onRefresh} />}
+      {ok ? null : <RefreshLine lookups={panel?.lookups ?? null} busy={busy} refreshing={refreshing} onRefresh={onRefresh} />}
       {ok ? <HistoryBlock history={panel.history} /> : null}
       {list(panel?.unknownLabels).map((l, i) => (
         <SectionMessage key={i} appearance="warning"><Text>{`The CR label "${typeof l === 'string' ? l : (l.label ?? l.block ?? JSON.stringify(l))}" names a part that is not in the approved architecture. If it is a new part, the architecture needs an update and a review first.`}</Text></SectionMessage>
@@ -1666,6 +1676,7 @@ export const IssuePanel = () => {
   const [ticks, setTicks] = useState({});
   const checkedOf = (id) => list(ticks[id]);
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [markError, setMarkError] = useState(null);
   const [form, setForm] = useState(null);
   const [formError, setFormError] = useState(null);
@@ -1960,7 +1971,7 @@ export const IssuePanel = () => {
   // a saved lesson counts at once: the panel is read again when the window closes
   const closeLesson = () => { const saved = lesson?.page != null; setLesson(null); if (saved) load(true); };
   // "Refresh now": the architecture pages and lessons are read again, whatever the project holds
-  const refreshNow = async () => { setBusy(true); try { await load(true); } finally { setBusy(false); } };
+  const refreshNow = async () => { setRefreshing(true); try { await load(true); } finally { setRefreshing(false); } };
 
   const toggle = (key) => (v) => setForm((f) => {
     const cur = list(f?.[key]);
@@ -2038,6 +2049,7 @@ export const IssuePanel = () => {
       onDecideNewPart={decideNewPart}
       onAddLesson={openLesson}
       onRefresh={refreshNow}
+      refreshing={refreshing}
       lessonWizard={lesson}
       lessonProps={{ onField: lessonField, onFiveWhy: (t) => setLesson((w) => ({ ...w, fiveWhy: t.slice(0, 8000) })), onMode: (m) => setLesson((w) => ({ ...w, mode: m })), onDraft: draftFromFiveWhy, onAsk: askNextWhy, onSave: saveLesson, onClose: closeLesson }}
       lessonOpenId={lessonOpenId}
