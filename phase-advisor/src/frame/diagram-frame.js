@@ -44,6 +44,10 @@ function draw() {
     host.textContent = 'The view has no diagram image.';
     return;
   }
+  // a part's outline is its first own shape: a box, or a cylinder (store) or other path; the highlight styles it
+  svg.querySelectorAll('g[data-block]').forEach((g) => {
+    g.querySelector(':scope > rect, :scope > path, :scope > polygon, :scope > ellipse, :scope > circle')?.classList.add('shape');
+  });
   svg.addEventListener('click', (e) => {
     const g = e.target.closest('[data-block]');
     events.emit(EVENTS.block, { issueKey: state?.issueKey ?? null, block: g ? g.dataset.block : null });

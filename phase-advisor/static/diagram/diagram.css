@@ -18,24 +18,24 @@ body { font: 14px/20px -apple-system, "Segoe UI", Roboto, sans-serif; color: #17
 #diagram svg text { paint-order: stroke; }
 
 svg g[data-block] { cursor: pointer; }
-svg g[data-block]:hover > rect:first-of-type { filter: brightness(0.96); }
+svg g[data-block]:hover > .shape { filter: brightness(0.96); }
 /* Severity decides the strength: high thickest. A block the change request names directly is
    drawn a little thicker, but never as thick as a high one. */
-svg g[data-block].direct > rect:first-of-type { stroke-width: 3; }
-svg g[data-block][data-severity="medium"] > rect:first-of-type { stroke-width: 2.5; }
-svg g[data-block].direct[data-severity="medium"] > rect:first-of-type { stroke-width: 3; }
-svg g[data-block][data-severity="high"] > rect:first-of-type { stroke-width: 4.5; }
+svg g[data-block].direct > .shape { stroke-width: 3; }
+svg g[data-block][data-severity="medium"] > .shape { stroke-width: 2.5; }
+svg g[data-block].direct[data-severity="medium"] > .shape { stroke-width: 3; }
+svg g[data-block][data-severity="high"] > .shape { stroke-width: 4.5; }
 
 /* Focus: a selected risk or a clicked block; everything else fades */
 svg.focus g[data-block]:not(.hit),
 svg.focus path[data-edge]:not(.hit),
 svg.focus text[data-edge]:not(.hit) { opacity: 0.18; }
-svg g[data-block].hit > rect:first-of-type { stroke-width: 4; }
+svg g[data-block].hit > .shape { stroke-width: 4; }
 svg path[data-edge].hit { stroke: #0C66E4; stroke-width: 3; }
 
 /* Pick mode: a picked part gets a blue fill and a thick blue border; the rest stays as drawn. */
-svg.pick g[data-block].picked > rect:first-of-type { fill: #CCE0FF; stroke: #0C66E4; stroke-width: 4; }
-svg.pick g[data-block]:not(.picked):hover > rect:first-of-type { stroke: #0C66E4; stroke-width: 2; }
+svg.pick g[data-block].picked > .shape { fill: #CCE0FF; stroke: #0C66E4; stroke-width: 4; }
+svg.pick g[data-block]:not(.picked):hover > .shape { stroke: #0C66E4; stroke-width: 2; }
 
 @media (prefers-reduced-motion: no-preference) {
   svg g[data-block], svg [data-edge] { transition: opacity 120ms ease; }

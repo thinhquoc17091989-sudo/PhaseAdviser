@@ -72,3 +72,11 @@ test('the frame page loads its script and stylesheet and has the expand button',
 });
 
 // @doppel:end block=issue-panel
+
+test('a part is highlighted on its outline, also when it is a cylinder (a store) and not a box', () => {
+  const css = readFileSync(new URL('../static/diagram/diagram.css', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../src/frame/diagram-frame.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /rect:first-of-type/);
+  assert.match(css, /svg\.pick g\[data-block\]\.picked > \.shape \{ fill: #CCE0FF/);
+  assert.match(src, /:scope > rect, :scope > path/);
+});
