@@ -270,7 +270,7 @@ test('the summary line: refresh, sources connected, packs on, and a tag per sour
 
   const waiting = summaryOf({ minutes: 60, sources: null, packs: { security: false, custom: [] } });
   assert.deepEqual(waiting, { refresh: 'every hour', connected: null, total: null, packsOn: 3, warnings: [] });
-  assert.deepEqual(tabLabels(waiting), ['Refresh', 'Knowledge', 'Rule packs']);
+  assert.deepEqual(tabLabels(waiting), ['Refresh', 'Knowledge', 'Rule packs', 'Example']);
 
   const s = summaryOf({ minutes: 15, sources: SOURCES, packs: { security: true, custom: [] } });
   assert.equal(s.refresh, 'every 15 minutes');
@@ -278,7 +278,7 @@ test('the summary line: refresh, sources connected, packs on, and a tag per sour
   assert.equal(s.packsOn, 4);
   assert.ok(s.warnings.some((w) => /^Code: not set up$/.test(w)), s.warnings.join(' | '));
   assert.equal(s.connected + s.warnings.length, 4);
-  assert.deepEqual(tabLabels(s), ['Refresh', `Knowledge (${s.connected}/4)`, 'Rule packs']);
+  assert.deepEqual(tabLabels(s), ['Refresh', `Knowledge (${s.connected}/4)`, 'Rule packs', 'Example']);
 
   const tree = SettingsSummary({ summary: s });
   const text = JSON.stringify(tree);

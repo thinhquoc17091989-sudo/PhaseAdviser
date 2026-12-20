@@ -8,7 +8,8 @@ import { DEFAULT_REFRESH_MINUTES, REFRESH_CHOICES, REFRESH_LABEL } from './refre
 
 // @doppel:begin block=settings-page req=R51 design=mockups/settings-page.html
 // @doppel:req R51 -- core packs shown as always on; each pack the page switches comes from the stored PackSettings
-// Layout (mockups/settings-page.html, option A): a summary line, then three tabs: Refresh, Knowledge, Rule packs.
+// Layout (mockups/settings-page.html, option A): a summary line, then four tabs: Refresh, Knowledge, Rule packs, Example.
+// A project with no architecture gets a card above the tabs that leads to the Example tab (mockups/demo-data.html, A plus B).
 
 const CORE_PACKS_FALLBACK = ['impact', 'verification', 'interfaces'];
 const PACK_WHAT = {
@@ -417,7 +418,128 @@ export function SettingsSummary({ summary }) {
 
 /** The tab labels: text only, the knowledge tab with its count once checked. */
 export function tabLabels(summary) {
-  return ['Refresh', summary.connected === null ? 'Knowledge' : `Knowledge (${summary.connected}/${summary.total})`, 'Rule packs'];
+  return ['Refresh', summary.connected === null ? 'Knowledge' : `Knowledge (${summary.connected}/${summary.total})`, 'Rule packs', 'Example'];
+}
+
+export const EXAMPLE_TAB = 3;
+export const FORMAT_DOC = 'https://github.com/thinhquoc17091989-sudo/PhaseAdviser/blob/main/docs/architecture-format.md';
+const crStyle = xcss({ backgroundColor: 'color.background.neutral.subtle', borderRadius: 'border.radius.100', padding: 'space.150' });
+
+// @doppel:req R43,R51 -- above the tabs, only while the project has no architecture: the way to the example
+export function NoArchitectureCard({ projectKey, onExample }) {
+  return (
+    <SectionMessage appearance="discovery" title={`No architecture for ${projectKey} yet`}>
+      <Stack space="space.100">
+        <Text>Publish your own architecture (with Doppelgeist or in the exchange format), or load the bike-share example to try Phase Advisor first.</Text>
+        <Inline space="space.150" alignBlock="center">
+          <Button appearance="primary" onClick={onExample}>Load the example…</Button>
+          <Link href={FORMAT_DOC} openNewTab>How to publish your own</Link>
+        </Inline>
+      </Stack>
+    </SectionMessage>
+  );
+}
+
+/** One example change request, as text to select and copy. */
+export function CrText({ cr }) {
+  return (
+    <Box xcss={crStyle}>
+      <Stack space="space.100">
+        <Text><Strong>Summary: </Strong>{cr.summary}</Text>
+        <Text><Strong>Description:</Strong></Text>
+        {String(cr.description).split('\n').filter((l) => l.trim()).map((l, i) => <Text key={i}>{l}</Text>)}
+      </Stack>
+    </Box>
+  );
+}
+
+/** After loading: the steps to try it, with one change request at a time. */
+export function TryIt({ projectKey, crs = [], crIndex = 0, onNextCr }) {
+  const cr = crs.length ? crs[crIndex % crs.length] : null;
+  return (
+    <Stack space="space.150">
+      <Heading size="small">Now try it</Heading>
+      <Text><Strong>{`1. Create an issue in ${projectKey} with this text`}</Strong>{' (select it and copy)'}</Text>
+      {cr ? <CrText cr={cr} /> : null}
+      {crs.length > 1 ? (
+        <Inline space="space.100" alignBlock="center">
+          <Button appearance="subtle" onClick={onNextCr}>Show another change request</Button>
+          <Text size="small" color="color.text.subtlest">{`${(crIndex % crs.length) + 1} of ${crs.length}`}</Text>
+        </Inline>
+      ) : null}
+      <Text><Strong>2. Open the issue and press Phase Advisor</Strong></Text>
+      <Text>You see the parts the change touches, the questions to answer and the lessons that match. Answer "Relevant here?" on a lesson, add a comment, or press Ask Phase Advisor on it. If the panel was already open, press Refresh in it.</Text>
+      <Text><Strong>3. Your own project</Strong></Text>
+      <Text>Publish its architecture with Doppelgeist or in the exchange format. Delete the example pages in Confluence when you are done.</Text>
+    </Stack>
+  );
+}
+
+// @doppel:req R43,R51 -- the Example tab: what it creates, the space, Load; after loading the way to try it
+export function ExampleSection({ projectKey, info, spaces = [], spacesError = null, onLoad }) {
+  const [spaceKey, setSpaceKey] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState(null);
+  const [crIndex, setCrIndex] = useState(0);
+  const own = info?.architecture && !info.architecture.example;
+  const loaded = result ?? (info?.architecture?.example ? { title: info.architecture.title, link: info.architecture.link, created: null } : null);
+  const crs = result?.crs ?? info?.crs ?? [];
+  const options = spaceOptions(spaces);
+  const load = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await onLoad(spaceKey);
+      if (r?.ok) setResult(r); else setError(r?.error ?? 'The example could not be loaded.');
+    } catch (e) {
+      setError(e?.message ?? 'The example could not be loaded.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (own) {
+    return (
+      <Stack space="space.100">
+        <Heading size="small">Try Phase Advisor with an example</Heading>
+        <Text>{`${projectKey} has its own architecture, so the example is not loaded here: `}<Link href={info.architecture.link ?? FORMAT_DOC} openNewTab>{info.architecture.title}</Link></Text>
+        <Text size="small" color="color.text.subtlest">To try the example, open the settings of a project with no architecture.</Text>
+      </Stack>
+    );
+  }
+  return (
+    <Stack space="space.200">
+      {loaded ? (
+        <SectionMessage appearance="success" title={result ? `Example loaded into ${result.spaceKey}` : 'The example is loaded'}>
+          <Stack space="space.050">
+            {result ? <Text>{`${result.created.length} page${result.created.length === 1 ? '' : 's'} created${result.kept.length ? `, ${result.kept.length} already there` : ''}${result.addedToKnowledge ? `. ${result.spaceKey} was added to the lesson spaces in Knowledge.` : '.'}`}</Text> : null}
+            {loaded.link ? <Link href={loaded.link} openNewTab>{`Open ${loaded.title}`}</Link> : null}
+          </Stack>
+        </SectionMessage>
+      ) : (
+        <Stack space="space.100">
+          <Heading size="small">Try Phase Advisor with an example</Heading>
+          <Text>Loads a small bike-share system into a Confluence space you pick, so you can see Phase Advisor work before you publish your own architecture.</Text>
+          <List type="unordered">
+            <ListItem><Text><Strong>Architecture page</Strong>{` "Bike share architecture (${projectKey})": 13 parts in 2 diagrams, labelled for this project`}</Text></ListItem>
+            <ListItem><Text><Strong>5 lessons learnt</Strong>, marked as examples, for example "Ride charged twice after a payment timeout"</Text></ListItem>
+            <ListItem><Text>If the project reads lessons from chosen spaces only, the space is added to <Strong>Knowledge</Strong></Text></ListItem>
+          </List>
+        </Stack>
+      )}
+      {loaded ? <TryIt projectKey={projectKey} crs={crs} crIndex={crIndex} onNextCr={() => setCrIndex((i) => i + 1)} /> : null}
+      {spacesError ? <SectionMessage appearance="warning"><Text>{`The space list could not be read: ${spacesError}`}</Text></SectionMessage> : null}
+      <Stack space="space.050">
+        <Label labelFor="example-space">Confluence space</Label>
+        <Select inputId="example-space" isSearchable placeholder="Pick a space" options={options} value={options.find((o) => o.value === spaceKey) ?? null} onChange={(v) => setSpaceKey(v?.value ?? null)} />
+      </Stack>
+      {error ? <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage> : null}
+      <Inline space="space.100" alignBlock="center">
+        <Button appearance={loaded ? 'default' : 'primary'} isDisabled={busy || !spaceKey} onClick={load}>{busy ? 'Loading...' : loaded ? 'Load again' : 'Load the example'}</Button>
+        <Text size="small" color="color.text.subtlest">Nothing is written to Jira. Loading again adds what is missing and never makes copies.</Text>
+      </Inline>
+    </Stack>
+  );
 }
 
 // @doppel:req R43,R51 -- page: the summary line, then Refresh, Knowledge and Rule packs as tabs
@@ -429,6 +551,7 @@ export function SettingsPage() {
   const [checking, setChecking] = useState(false);
   const [checkedAt, setCheckedAt] = useState(null);
   const [tab, setTab] = useState(0);
+  const [example, setExample] = useState(null);
 
   const check = async () => {
     setChecking(true);
@@ -446,7 +569,8 @@ export function SettingsPage() {
   useEffect(() => {
     (async () => {
       try {
-        const [p, k, s] = await Promise.all([invoke('getPackSettings'), invoke('getKnowledge'), invoke('getSettings')]);
+        const [p, k, s, x] = await Promise.all([invoke('getPackSettings'), invoke('getKnowledge'), invoke('getSettings'), invoke('getExample').catch(() => null)]);
+        setExample(x?.ok ? x : null);
         if (!p?.ok) { setState({ error: p?.error ?? 'The settings could not be loaded.' }); return; }
         setPacks(p.packs);
         if (s?.ok) setMinutes(s.settings?.refreshMinutes ?? DEFAULT_REFRESH_MINUTES);
@@ -470,6 +594,7 @@ export function SettingsPage() {
   return (
     <Stack space="space.300">
       <SettingsSummary summary={summary} />
+      {example && !example.architecture && !example.readError ? <NoArchitectureCard projectKey={example.projectKey} onExample={() => setTab(EXAMPLE_TAB)} /> : null}
       <Tabs id="settings-tabs" selected={tab} onChange={setTab}>
         <TabList>{labels.map((l) => <Tab key={l}>{l}</Tab>)}</TabList>
         <TabPanel>
@@ -492,6 +617,21 @@ export function SettingsPage() {
         <TabPanel>
           <Box paddingBlock="space.200" xcss={fullWidth}>
             <PackForm initial={packs} corePacks={state.corePacks} onChange={setPacks} />
+          </Box>
+        </TabPanel>
+        <TabPanel>
+          <Box paddingBlock="space.200" xcss={fullWidth}>
+            {example ? (
+              <ExampleSection
+                projectKey={example.projectKey} info={example}
+                spaces={state.knowledge?.spaces ?? []} spacesError={state.knowledge?.spacesError ?? null}
+                onLoad={async (spaceKey) => {
+                  const r = await invoke('loadExample', { spaceKey });
+                  if (r?.ok) { setExample((x) => ({ ...x, architecture: { title: r.title, link: r.link, example: true } })); check(); }
+                  return r;
+                }}
+              />
+            ) : <Text>The example could not be prepared. Reload the page.</Text>}
           </Box>
         </TabPanel>
       </Tabs>

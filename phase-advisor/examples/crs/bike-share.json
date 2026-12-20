@@ -1,0 +1,18 @@
+{
+  "project": "bike-share",
+  "note": "Change requests for the example in Settings. Each names parts of the bike-share architecture in plain words, so Phase Advisor finds them without labels.",
+  "crs": [
+    {
+      "summary": "End the ride correctly when a bike is returned to an offline dock terminal",
+      "description": "Source: billing team, 9 refund requests last month.\n\nProblem\nWhen a dock terminal loses its connection, riders can still lock the bike, but the ride does not end. The ride service keeps the ride open until the terminal is back online, sometimes hours later. Billing then charges the rider for that time, and the rider asks for a refund.\n\nWanted\n- The dock terminal records the return time when the bike is locked, even while it is offline.\n- When the terminal is back online, it sends the stored return, and the ride service ends the ride at the real lock time, not the sync time.\n- Billing charges only up to the real lock time.\n- If the same return is sent twice, the ride is ended and billed only once.\n- The status page shows which dock terminals have returns that are not sent yet."
+    },
+    {
+      "summary": "Let riders extend a reservation by 5 minutes",
+      "description": "Source: rider support, 14 complaints in November.\n\nProblem\nRiders reserve a bike and walk to the dock, but the hold ends before they get there. The bike is released, someone else can take it, and the rider has to start again.\n\nWanted\n- While a reservation is still active, the rider can extend it once by 5 minutes.\n- Reservations keeps the bike held for the extra time, and the dock terminal shows the new end time straight away.\n- An extension that arrives after the hold has ended is refused with a clear message.\n- The bike must not be booked by someone else during the extension."
+    },
+    {
+      "summary": "Show technicians which dock terminals missed their last status report",
+      "description": "Source: maintenance team.\n\nProblem\nTechnicians find a broken dock only when riders complain. A dock terminal that stops reporting still shows its last count on the status page.\n\nWanted\n- The technician page lists every dock terminal that missed its last status report, with the time of its last report.\n- The status page marks the dock count of such a terminal as out of date instead of showing it as current.\n- A technician can mark the terminal as being repaired, so the list shows who is on it."
+    }
+  ]
+}

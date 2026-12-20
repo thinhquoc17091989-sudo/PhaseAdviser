@@ -8,6 +8,7 @@ import { createModelReader } from './model-reader.js';
 import { createViewerClient } from './issue-panel-resolvers.js';
 import { createReviewState } from './review-state.js';
 import { REFRESH_CHOICES } from './refresh-choices.js';
+import { exampleCrs, exampleTitle, loadExample } from './example-loader.js';
 
 // @doppel:begin block=settings-page req=R15,R23,R25,R51 design=codegeist-phase-advisor/evidence
 
@@ -145,6 +146,29 @@ export function createSettingsResolvers({
       } catch (e) {
         return fail(e?.message ?? 'The knowledge settings could not be saved.');
       }
+    },
+
+    // @doppel:req R43,R51 -- the example: whether the project has an architecture, and whether it is the example
+    async getExample(req) {
+      const projectKey = projectKeyOf(req);
+      if (!projectKey) return fail('No valid Jira project in this context.');
+      let current = null;
+      let readError = null;
+      try { current = await modelOf(projectKey); } catch (e) { readError = e?.message ?? 'The architecture could not be read.'; }
+      const link = current?.pageId ? `/wiki/pages/viewpage.action?pageId=${encodeURIComponent(current.pageId)}` : null;
+      return {
+        ok: true, projectKey,
+        architecture: current ? { title: current.title, link, example: current.title === exampleTitle(projectKey) } : null,
+        readError, crs: exampleCrs(),
+      };
+    },
+
+    // @doppel:req R43,R51 -- load the example into the space the person picked, as that person
+    async loadExample(req) {
+      const projectKey = projectKeyOf(req);
+      if (!projectKey) return fail('No valid Jira project in this context.');
+      const r = await loadExample({ projectKey, spaceKey: req?.payload?.spaceKey }, { client: viewer(), readModel: modelOf, knowledgeStore });
+      return r.ok ? { ...r, projectKey, crs: exampleCrs() } : r;
     },
 
     // @doppel:req R43,R45 -- what the expert is connected to now, read-only

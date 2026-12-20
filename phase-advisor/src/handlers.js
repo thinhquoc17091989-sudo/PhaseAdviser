@@ -177,7 +177,7 @@ export const analysisConsumer = (event) => real().coordinator.handle(event?.body
 const Resolver = typeof resolverModule.default === 'function' ? resolverModule.default : resolverModule.default.default;
 const resolver = new Resolver();
 const settings = () => createSettingsResolvers({ client: real().client });
-for (const name of ['getSettings', 'saveSettings', 'getPackSettings', 'savePackSettings', 'getSetupView', 'saveSetup', 'getKnowledge', 'saveKnowledge', 'checkKnowledge']) {
+for (const name of ['getSettings', 'saveSettings', 'getPackSettings', 'savePackSettings', 'getSetupView', 'saveSetup', 'getKnowledge', 'saveKnowledge', 'checkKnowledge', 'getExample', 'loadExample']) {
   resolver.define(name, (req) => settings()[name](req));
 }
 export const settingsResolver = resolver.getDefinitions();
