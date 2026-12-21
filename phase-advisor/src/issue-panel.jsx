@@ -41,7 +41,7 @@ const STAGE_ORDER = ['build', 'verify', 'timeline'];
 // the tab of the details window to open on
 const DETAIL_TAB = { todo: 0, evidence: 1, code: 2, comments: 3 };
 // No public URL of the repository is known, so the document is named by its path in the repository, not linked.
-const EXCHANGE_FORMAT_DOC = 'docs/architecture-format.md';
+const EXCHANGE_FORMAT_DOC = 'https://github.com/thinhquoc17091989-sudo/PhaseAdviser/blob/main/docs/architecture-format.md';
 
 // After the details close, Rovo opens this much later, so the modal is gone before Rovo's panel comes up.
 const ROVO_AFTER_CLOSE_MS = 400;
@@ -650,13 +650,25 @@ export function SummaryLine({ panel }) {
   );
 }
 
+/** The project key of the panel: given, else the issue key without its number. */
+const projectKeyOf = (panel) => panel?.projectKey ?? (String(panel?.issueKey ?? '').includes('-') ? panel.issueKey.slice(0, panel.issueKey.lastIndexOf('-')) : null);
+
 // @doppel:req R43,R38 -- messages for no pages, an unreadable model, unknown labels, no match and skipped rules
-export function statusMessage(panel) {
+// No architecture: what Phase Advisor needs, the two ways to get it (the example in Settings, or your own), and
+// what a published page needs to be found, for someone who published one a moment ago.
+export function statusMessage(panel, { onSettings = null } = {}) {
   if (panel?.status === 'no-pages') {
+    const key = projectKeyOf(panel);
     return (
-      <SectionMessage appearance="information" title="No architecture published">
-        <Text>{panel.message ?? 'No architecture pages were found for this project.'}</Text>
-        <Text>{`How to publish the architecture (Exchange Format): see ${EXCHANGE_FORMAT_DOC} in the repository.`}</Text>
+      <SectionMessage appearance="information" title={key ? `No architecture for ${key} yet` : 'No architecture yet'}>
+        <Stack space="space.100">
+          <Text>{`Phase Advisor checks each change against the project's architecture in Confluence, and none was found${key ? ` for ${key}` : ''}.`}</Text>
+          <Inline space="space.150" alignBlock="center" shouldWrap>
+            {onSettings ? <Button appearance="primary" spacing="compact" onClick={() => onSettings()}>Load the example in Settings</Button> : null}
+            <Link href={EXCHANGE_FORMAT_DOC} openNewTab>How to publish your own</Link>
+          </Inline>
+          <Text size="small" color="color.text.subtle">{`Published already? The page needs the label phase-advisor-architecture, and ${key ? `${key.toLowerCase()} as a second label, or ${key} in its title or as its space key` : 'the project key as a second label, in its title or as its space key'}. Then press Refresh now.`}</Text>
+        </Stack>
       </SectionMessage>
     );
   }
@@ -1571,7 +1583,7 @@ export function PanelView({
       </Stack>
     );
   }
-  const message = statusMessage(panel);
+  const message = statusMessage(panel, { onSettings: onSources });
   const ok = panel?.status === 'ok';
   const rows = list(panel?.rows);
   const open = rows.find((r) => r.id === openId) ?? null;

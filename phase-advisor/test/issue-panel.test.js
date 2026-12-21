@@ -487,13 +487,18 @@ test('diagramPayload carries what the frame draws', async () => {
   assert.equal(p.expanded, true);
 });
 
-// @doppel:req R43,R38 -- messages for no pages and an invalid model; the format document is named by path, not linked
-test('no-pages and invalid-model panels show their message; the format document is a path, not a link', async () => {
+// @doppel:req R43,R38 -- messages for no pages and an invalid model; no architecture: the example in Settings, or the guide
+test('no-pages and invalid-model panels show their message; no architecture offers the example and the guide', async () => {
   const { PanelView } = await loadPanelModule();
-  const noPages = expand(PanelView({ panel: { status: 'no-pages', message: 'No architecture pages found for this project.', risks: [] } }));
-  assert.match(textOf(noPages), /No architecture pages found/);
-  assert.match(textOf(noPages), /docs\/architecture-format\.md/);
-  assert.equal(find(noPages, 'Link').length, 0);
+  const opened = [];
+  const noPages = expand(PanelView({ panel: { status: 'no-pages', issueKey: 'BIKE-9', message: 'No architecture page was found for this project in Confluence.', risks: [] }, onSources: () => opened.push(1) }));
+  assert.equal(find(noPages, 'SectionMessage')[0].props.title, 'No architecture for BIKE yet');
+  assert.match(textOf(noPages), /checks each change against the project's architecture in Confluence, and none was found for BIKE/);
+  assert.match(textOf(noPages), /label phase-advisor-architecture, and bike as a second label, or BIKE in its title or as its space key/);
+  assert.doesNotMatch(textOf(noPages), /in the repository/);
+  find(noPages, 'Button').find((b) => textOf(b.children) === 'Load the example in Settings').props.onClick();
+  assert.deepEqual(opened, [1]);
+  assert.match(find(noPages, 'Link')[0].props.href, /^https:\/\/github\.com\/.*docs\/architecture-format\.md$/);
   const invalid = expand(PanelView({ panel: { status: 'invalid-model', message: 'Unable to validate model.', risks: [] } }));
   assert.match(find(invalid, 'SectionMessage')[0].props.title, /could not be read/);
   assert.match(textOf(invalid), /Unable to validate model/);

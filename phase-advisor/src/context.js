@@ -579,7 +579,7 @@ export async function analyzeChangeRequest(issueKey, deps = {}) {
       status: 'no-pages',
       issueKey: cr.issueKey,
       projectKey: cr.projectKey,
-      message: 'No architecture pages found for this project. See docs/architecture-format.md.',
+      message: 'No architecture page was found for this project in Confluence. Load the example from the project settings (Phase Advisor, Example), or publish one: https://github.com/thinhquoc17091989-sudo/PhaseAdviser/blob/main/docs/architecture-format.md',
     };
   }
 

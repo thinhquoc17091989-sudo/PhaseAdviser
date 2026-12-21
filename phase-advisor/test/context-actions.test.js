@@ -140,7 +140,7 @@ test('no architecture pages and an invalid model are reported and not stored', a
   const none = deps({ pages: false });
   const r1 = await analyzeChangeRequest('BIKE-1', none);
   assert.equal(r1.status, 'no-pages');
-  assert.match(r1.message, /No architecture pages found/);
+  assert.match(r1.message, /No architecture page was found for this project in Confluence. Load the example from the project settings/);
   assert.ok(!(await none.reviewState.getAnalysis('BIKE-1')));
 
   const bad = deps({ modelBody: code('{"schemaVersion":2,"views":[],"blocks":[],"edges":[]}') });
