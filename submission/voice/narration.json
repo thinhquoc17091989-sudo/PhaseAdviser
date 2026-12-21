@@ -1,0 +1,42 @@
+{
+  "voice": "af_heart",
+  "lead_in_seconds": 0.6,
+  "slides": [
+    {
+      "slide": 1,
+      "title": "The problem",
+      "seconds": 15,
+      "text": "Every team writes lessons learnt. Then they sit in pages nobody opens. You only find one if you know what to search for, and it may not even fit your product. Same mistake, next sprint."
+    },
+    {
+      "slide": 2,
+      "title": "The idea",
+      "seconds": 15,
+      "text": "Our idea: pin every lesson to the parts of the architecture it is about. This field bug is pinned to Dock network and Status page. Now the lesson has an address, not a folder."
+    },
+    {
+      "slide": 3,
+      "title": "Why the architecture",
+      "seconds": 15,
+      "text": "The lesson is pinned to a part. A new change touches the same part, so they meet. This only works if the part is true to the code. Doppelgeist keeps it that way."
+    },
+    {
+      "slide": 4,
+      "title": "The lesson finds the change",
+      "seconds": 25,
+      "text": "Now a new change request comes in: hold a reservation for fifteen minutes. Phase Advisor sees that it touches Reservations and Ride service, and shows the three lessons for those parts, right in the Jira ticket. Open one: what to watch for, what happened last time, and the check that catches it. No search. Only lessons about this software, and this change."
+    },
+    {
+      "slide": 5,
+      "title": "Close the loop",
+      "seconds": 15,
+      "text": "When a bug happens today, add the lesson right in the panel. A five-why helper fills the form, the parts come from the change, and it is saved to Confluence. Learn once, reuse on every change."
+    },
+    {
+      "slide": 6,
+      "title": "End card",
+      "seconds": 8,
+      "text": "Phase Advisor and Doppelgeist. Lessons that find the next change."
+    }
+  ]
+}

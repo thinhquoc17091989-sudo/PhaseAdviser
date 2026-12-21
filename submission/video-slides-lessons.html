@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lessons That Find the Change</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<!-- Built from submission/video-outline.md. Lesson texts come from phase-advisor/examples/lessons/bike-share.json (BIKE demo data). -->
+<style>
+/* Layout: a fixed 1920×1080 stage scaled to the window; six timed slides; diagrams are HTML boxes over SVG wires.
+   One visual world for video (dark, single theme): night navy, blue for design, violet for the app, amber for lessons, red for pain. */
+:root {
+  --bg: #0b1222; --bg-2: #0f1830; --panel: #131e38; --panel-2: #18254a; --line: #2a3a62;
+  --text: #edf2fc; --muted: #97a6c4; --faint: #5f6f90;
+  --blue: #5aa2ff; --blue-soft: rgba(90, 162, 255, .16);
+  --violet: #a594f9; --violet-soft: rgba(165, 148, 249, .16);
+  --green: #4fd1a0; --green-soft: rgba(79, 209, 160, .16);
+  --amber: #f7b84b; --amber-soft: rgba(247, 184, 75, .16);
+  --red: #ff7a70; --red-soft: rgba(255, 122, 112, .16);
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --sans: "Inter", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
+body { font-family: var(--sans); color: var(--text); }
+body.playing, body.playing * { cursor: none !important; }
+
+#stage {
+  position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: center;
+  background:
+    radial-gradient(1200px 700px at 78% 18%, rgba(90, 162, 255, .10), transparent 60%),
+    radial-gradient(900px 600px at 12% 92%, rgba(165, 148, 249, .10), transparent 60%),
+    radial-gradient(circle, rgba(151, 166, 196, .10) 1.2px, transparent 1.4px) 0 0 / 48px 48px,
+    var(--bg);
+  overflow: hidden;
+}
+
+/* slides and timed elements */
+.slide { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .8s ease, visibility 0s linear .8s; }
+.slide.active { opacity: 1; visibility: visible; transition: opacity .8s ease, visibility 0s; }
+[data-at] { opacity: 0; transform: translateY(26px); transition: opacity .7s ease, transform .7s cubic-bezier(.2, .8, .2, 1); }
+[data-at].on { opacity: 1; transform: none; }
+[data-at].fade { transform: none; }
+[data-at].pop { transform: scale(.86); }
+[data-at].pop.on { transform: none; }
+[data-at].left { transform: translateX(-60px); }
+[data-at].left.on { transform: none; }
+svg [data-at] { transform: none; }
+.draw { stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.3s cubic-bezier(.4, 0, .2, 1), opacity .3s; }
+.draw.on { stroke-dashoffset: 0; }
+body.paused * { animation-play-state: paused !important; }
+.wires { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+
+/* type */
+.eyebrow { position: absolute; left: 120px; top: 92px; font: 600 24px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--blue); }
+.eyebrow.violet { color: var(--violet); }
+.eyebrow.red { color: var(--red); }
+.eyebrow.amber { color: var(--amber); }
+.eyebrow.green { color: var(--green); }
+h1 { position: absolute; left: 120px; top: 134px; margin: 0; font: 700 72px/1.08 var(--display); letter-spacing: -.02em; max-width: 1680px; text-wrap: balance; }
+h1 em { font-style: normal; color: var(--amber); }
+.tagline { position: absolute; left: 0; right: 0; top: 968px; text-align: center; font: 500 34px/1.2 var(--display); color: var(--muted); }
+.tagline b { color: var(--text); font-weight: 700; }
+
+/* shared pieces */
+.card { position: absolute; border-radius: 24px; background: linear-gradient(180deg, var(--panel), var(--bg-2)); border: 1px solid var(--line); }
+.blk { position: absolute; width: 220px; height: 70px; border-radius: 14px; background: var(--panel-2); border: 1.5px solid rgba(90, 162, 255, .55); display: grid; place-items: center; font: 600 23px var(--sans); transition: border-color .6s, box-shadow .6s, background .6s; }
+.blk.faint { border-color: var(--line); color: var(--muted); }
+.ring-amber { position: absolute; border-radius: 18px; border: 3px solid var(--amber); box-shadow: 0 0 44px rgba(247, 184, 75, .45); }
+.ring-violet { position: absolute; border-radius: 18px; border: 3px solid var(--violet); box-shadow: 0 0 44px rgba(165, 148, 249, .45); }
+.ring-dash { position: absolute; border-radius: 18px; border: 2.5px dashed var(--violet); }
+.pin { position: absolute; width: 34px; height: 34px; border-radius: 50%; background: var(--amber); color: #1b1200; display: grid; place-items: center; font: 700 17px var(--mono); box-shadow: 0 0 24px rgba(247, 184, 75, .6); }
+.tag { display: inline-block; font: 700 15px/1 var(--mono); letter-spacing: .08em; padding: 6px 10px; border-radius: 6px; text-transform: uppercase; }
+.tag.field { background: var(--red-soft); color: var(--red); }
+.tag.test { background: var(--amber-soft); color: var(--amber); }
+.tag.review { background: var(--blue-soft); color: var(--blue); }
+.tag.ai { background: var(--violet-soft); color: var(--violet); }
+.stamp { position: absolute; display: flex; align-items: center; gap: 14px; padding: 16px 24px; border-radius: 16px; background: linear-gradient(var(--green-soft), var(--green-soft)), var(--bg); border: 2px solid var(--green); color: var(--green); font: 700 26px/1 var(--display); white-space: nowrap; }
+
+/* slide 1: pains */
+.pain { position: absolute; top: 340px; width: 520px; }
+.pain .art { position: relative; width: 520px; height: 360px; border-radius: 28px; background: linear-gradient(180deg, var(--panel), var(--bg-2)); border: 1px solid var(--line); overflow: hidden; }
+.pain h2 { margin: 30px 0 10px; font: 700 40px/1.1 var(--display); letter-spacing: -.01em; }
+.pain p { margin: 0; font: 400 26px/1.35 var(--sans); color: var(--muted); }
+.pain .num { position: absolute; left: 24px; top: 20px; font: 600 20px/1 var(--mono); color: var(--faint); }
+.doc { position: absolute; width: 330px; height: 70px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); padding: 12px 18px; }
+.doc b { display: block; font: 600 20px var(--sans); color: var(--muted); }
+.doc span { font: 500 15px var(--mono); color: var(--faint); }
+.dust { position: absolute; font: 600 17px var(--mono); color: var(--red); letter-spacing: .04em; }
+.searchbox { position: absolute; left: 40px; top: 70px; width: 440px; height: 58px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); display: flex; align-items: center; gap: 12px; padding: 0 18px; font: 500 22px var(--mono); color: var(--text); }
+.searchbox i { width: 3px; height: 26px; background: var(--blue); animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.res { position: absolute; left: 40px; width: 440px; height: 18px; border-radius: 6px; background: var(--panel-2); }
+.count { position: absolute; left: 40px; top: 146px; font: 600 18px var(--mono); color: var(--muted); }
+.qmark { position: absolute; right: 36px; bottom: 26px; font: 700 90px/1 var(--display); color: var(--red); opacity: .85; }
+.other { position: absolute; left: 50px; top: 80px; width: 420px; border-radius: 16px; background: var(--panel-2); border: 1px solid var(--line); padding: 20px 22px; }
+.other .who { font: 600 16px var(--mono); color: var(--faint); letter-spacing: .06em; }
+.other .t { margin-top: 10px; font: 600 24px/1.25 var(--sans); color: var(--muted); }
+.cross { position: absolute; left: 30px; top: 60px; width: 460px; height: 200px; }
+
+/* slide 2: lesson card pinned to the map */
+.lesson { position: absolute; left: 120px; top: 330px; width: 640px; padding: 30px 34px; border-radius: 24px; background: linear-gradient(180deg, #1d2238, var(--bg-2)); border: 2px solid rgba(247, 184, 75, .6); box-shadow: 0 0 60px rgba(247, 184, 75, .12); }
+.lesson .top { display: flex; gap: 12px; align-items: center; }
+.lesson .lbl { font: 700 16px var(--mono); letter-spacing: .1em; color: var(--amber); }
+.lesson h3 { margin: 18px 0 22px; font: 700 36px/1.15 var(--display); }
+.fact { display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.fact .k { font: 600 17px var(--mono); color: var(--faint); letter-spacing: .04em; padding-top: 3px; }
+.fact .v { font: 400 22px/1.35 var(--sans); color: var(--muted); }
+.parts { display: flex; gap: 10px; flex-wrap: wrap; }
+.chip { font: 600 18px var(--sans); padding: 6px 12px; border-radius: 8px; background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(247, 184, 75, .5); }
+.frame { position: absolute; border-radius: 24px; border: 1.5px dashed rgba(90, 162, 255, .5); background: rgba(90, 162, 255, .04); }
+.frame-h { position: absolute; font: 600 20px/1 var(--mono); letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
+
+/* slide 3: one part links the lesson to the change (variant B) */
+.s3card { position: absolute; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); padding: 20px 24px; display: grid; gap: 10px; align-content: center; }
+.s3card .k { font: 700 17px/1 var(--mono); letter-spacing: .1em; }
+.s3card .v { font: 600 27px/1.2 var(--sans); }
+.s3card .v.mono { font: 500 24px/1.2 var(--mono); color: var(--muted); }
+.amberline { border-color: rgba(247, 184, 75, .6); box-shadow: 0 0 40px rgba(247, 184, 75, .12); }
+.blk.s3hub { width: 280px; height: 90px; font-size: 30px; border: 3px solid var(--blue); box-shadow: 0 0 50px rgba(90, 162, 255, .35); }
+.s3lbl { position: absolute; font: 600 21px/1 var(--mono); letter-spacing: .06em; }
+.s3badge { position: absolute; padding: 14px 22px; border-radius: 14px; background: linear-gradient(var(--blue-soft), var(--blue-soft)), var(--bg); border: 2px solid var(--blue); color: var(--blue); font: 700 24px/1 var(--display); white-space: nowrap; box-shadow: 0 0 40px rgba(90, 162, 255, .3); }
+
+/* slide 4: the lessons find the change */
+.ticket { position: absolute; left: 120px; top: 320px; width: 540px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); padding: 24px 28px; }
+.ticket .key { font: 600 20px var(--mono); color: var(--blue); }
+.ticket .sum { margin: 12px 0 16px; font: 700 32px/1.15 var(--display); }
+.ticket .labels { display: flex; flex-wrap: wrap; gap: 8px; }
+.ticket .labels span { font: 500 16px var(--mono); padding: 5px 10px; border-radius: 6px; background: var(--bg-2); color: var(--muted); border: 1px solid var(--line); }
+.jpanel { position: absolute; left: 740px; top: 320px; width: 1060px; height: 540px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); padding: 28px 34px; }
+.jp-head { display: flex; align-items: baseline; gap: 14px; font: 700 30px var(--display); }
+.jp-head span { font: 400 22px var(--sans); color: var(--muted); }
+.jp-rule { height: 1px; background: var(--line); margin: 16px 0 6px; }
+.lrow { display: grid; grid-template-columns: 110px 1fr auto; gap: 18px; align-items: center; height: 64px; padding: 0 12px; border-radius: 10px; }
+.lrow .t { font: 600 22px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lrow .m { font: 500 16px var(--mono); color: var(--faint); white-space: nowrap; }
+.lrow.open { background: rgba(90, 162, 255, .12); }
+.lcard { margin: 6px 12px 8px 140px; border: 1px solid var(--line); border-radius: 14px; padding: 14px 20px; }
+.lcard .fact { grid-template-columns: 130px 1fr; padding: 8px 0; }
+.lcard .fact:first-child { border-top: none; }
+.lcard .fact .v { font-size: 20px; color: var(--text); }
+.smallprint { position: absolute; left: 740px; top: 876px; width: 1060px; font: 500 19px/1.4 var(--mono); color: var(--faint); }
+.smallprint b { color: var(--muted); font-weight: 600; }
+
+/* slide 5: add a lesson */
+.addbtn { position: absolute; left: 120px; top: 318px; display: inline-flex; gap: 10px; align-items: center; padding: 12px 22px; border-radius: 10px; background: var(--violet); color: #120c2a; font: 700 24px var(--sans); }
+.press { position: absolute; left: 108px; top: 306px; width: 238px; height: 74px; border-radius: 16px; border: 3px solid var(--violet); animation: press 1.2s ease-out infinite; }
+@keyframes press { from { transform: scale(1); opacity: .9; } to { transform: scale(1.25); opacity: 0; } }
+.modal { position: absolute; left: 120px; top: 410px; width: 1680px; height: 410px; border-radius: 24px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, .5); padding: 26px 32px; display: grid; grid-template-columns: 500px 1fr; gap: 32px; }
+.helper { border-radius: 18px; background: linear-gradient(var(--violet-soft), var(--violet-soft)), var(--bg-2); border: 1px solid rgba(165, 148, 249, .45); padding: 20px 22px; position: relative; }
+.helper h4 { margin: 0 0 12px; font: 700 22px var(--display); color: var(--violet); }
+.paste { font: 400 18px/1.5 var(--mono); color: var(--muted); }
+.paste div { margin-bottom: 4px; }
+.ask { margin-top: 16px; padding: 14px 16px; border-radius: 12px; background: var(--bg); border: 1px solid rgba(165, 148, 249, .45); font: 600 20px/1.3 var(--sans); }
+.ask span { color: var(--violet); }
+.form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 28px; align-content: start; }
+.fld .k { font: 600 16px var(--mono); color: var(--faint); letter-spacing: .04em; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
+.fld .v { min-height: 46px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); padding: 9px 14px; font: 500 19px/1.35 var(--sans); }
+.fld.wide { grid-column: 1 / -1; }
+.fld .tag { font-size: 12px; padding: 4px 7px; }
+.meter { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; margin-top: 4px; font: 600 18px var(--mono); color: var(--muted); }
+.meter .track { flex: 1; height: 10px; border-radius: 5px; background: var(--bg); overflow: hidden; }
+.meter .fill { height: 100%; width: 100%; background: var(--green); transform-origin: left; transform: scaleX(.14); transition: transform 6s linear; }
+.meter .fill.on { transform: scaleX(1); }
+.savebtn { padding: 10px 20px; border-radius: 10px; background: var(--blue); color: #08101f; font: 700 20px var(--sans); }
+
+/* slide 6 */
+.end { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.end .marks { display: flex; gap: 36px; align-items: center; justify-content: center; font: 700 88px/1 var(--display); letter-spacing: -.02em; }
+.end .marks .p { color: var(--violet); }
+.end .marks .d { color: var(--blue); }
+.end .marks .plus { color: var(--faint); font-weight: 500; }
+.end .lines { margin-top: 54px; display: grid; gap: 18px; font: 500 40px/1.2 var(--display); color: var(--muted); }
+.end .lines b { color: var(--amber); }
+.end .lines i { font-style: normal; color: var(--text); }
+.end .foot { margin-top: 70px; font: 600 22px var(--mono); letter-spacing: .14em; color: var(--faint); text-transform: uppercase; }
+
+/* controls: only while not playing, never in the recording */
+#start { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; background: rgba(5, 9, 20, .72); z-index: 10; color: var(--text); text-align: center; }
+#start[hidden] { display: none; }
+#start button { width: 150px; height: 150px; border-radius: 50%; border: 0; background: var(--amber); color: #1b1200; cursor: pointer; display: grid; place-items: center; box-shadow: 0 0 60px rgba(247, 184, 75, .5); }
+#start button:focus-visible { outline: 4px solid var(--text); outline-offset: 6px; }
+#start h3 { margin: 10px 0 0; font: 700 30px var(--display); }
+#start p { margin: 0; font: 400 18px/1.6 var(--sans); color: var(--muted); }
+#start kbd { font: 600 15px var(--mono); padding: 2px 8px; border-radius: 5px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); }
+#bar { position: fixed; left: 0; bottom: 0; height: 4px; background: var(--amber); z-index: 11; width: 0; }
+body.playing #bar { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .press, .searchbox i { animation: none; } }
+</style>
+</head>
+<body class="paused">
+<div id="stage">
+
+  <!-- 1 · THE PROBLEM ------------------------------------------------------------------------ -->
+  <section class="slide" data-dur="15">
+    <div class="eyebrow red" data-at="0.2">The problem</div>
+    <h1 data-at="0.6">We learn the lesson.<br><em>The next change never sees it.</em></h1>
+
+    <div class="pain" style="left:120px" data-at="2">
+      <div class="art">
+        <span class="num">01</span>
+        <div class="doc" style="left:60px; top:70px; transform:rotate(-3deg)"><b>Retro · Sprint 14</b><span>Confluence · 2025</span></div>
+        <div class="doc" style="left:110px; top:150px; transform:rotate(2deg)"><b>Postmortem · Dock outage</b><span>Confluence · 2024</span></div>
+        <div class="doc" style="left:70px; top:230px; transform:rotate(-1deg)"><b>5-why · Double booking</b><span>shared drive</span></div>
+        <div class="dust" style="right:28px; bottom:22px" data-at="3.4">last opened: never</div>
+      </div>
+      <h2>Lessons sit in pages nobody opens</h2>
+      <p>Written once, read never.</p>
+    </div>
+
+    <div class="pain" style="left:700px" data-at="4.5">
+      <div class="art">
+        <span class="num">02</span>
+        <div class="searchbox">dock status reboot<i></i></div>
+        <div class="count">40 results · which one matters?</div>
+        <div class="res" style="top:190px; width:400px"></div>
+        <div class="res" style="top:222px; width:330px"></div>
+        <div class="res" style="top:254px; width:380px"></div>
+        <div class="res" style="top:286px; width:280px"></div>
+        <div class="qmark pop" data-at="5.8">?</div>
+      </div>
+      <h2>The developer must search for them</h2>
+      <p>Only if you already know what to look for.</p>
+    </div>
+
+    <div class="pain" style="left:1280px" data-at="7">
+      <div class="art">
+        <span class="num">03</span>
+        <div class="other">
+          <div class="who">LESSON · PAYMENT APP</div>
+          <div class="t">Retry the card reader before showing an error</div>
+        </div>
+        <svg class="cross fade" viewBox="0 0 460 200" data-at="8.4">
+          <line x1="30" y1="30" x2="430" y2="170" stroke="#ff7a70" stroke-width="8" stroke-linecap="round"/>
+          <line x1="430" y1="30" x2="30" y2="170" stroke="#ff7a70" stroke-width="8" stroke-linecap="round"/>
+        </svg>
+        <div class="dust" style="left:50px; bottom:26px" data-at="8.8">another product, other parts</div>
+      </div>
+      <h2>A found lesson may not fit</h2>
+      <p>Not about the software we build now.</p>
+    </div>
+
+    <div class="tagline" data-at="10.5"><b>Same mistake, next sprint.</b></div>
+  </section>
+
+  <!-- 2 · THE IDEA --------------------------------------------------------------------------- -->
+  <section class="slide" data-dur="15">
+    <div class="eyebrow amber" data-at="0.2">The idea</div>
+    <h1 data-at="0.6">Pin every lesson to the <em>parts it is about</em></h1>
+
+    <div class="lesson left" data-at="1.6">
+      <div class="top"><span class="lbl">LESSON</span><span class="tag field">Found in field</span></div>
+      <h3>Dock count wrong after a terminal reboot</h3>
+      <div class="fact"><span class="k">Why</span><span class="v">A value not read yet looked the same as a real 0.</span></div>
+      <div class="fact"><span class="k">Again when</span><span class="v">A part reports a value it has not read yet, after a start-up.</span></div>
+      <div class="fact"><span class="k">Check</span><span class="v">Reboot a terminal during a status poll.</span></div>
+      <div class="fact" data-at="5"><span class="k">Parts</span><span class="v parts"><span class="chip">Dock network</span><span class="chip">Status page</span></span></div>
+    </div>
+
+    <div class="frame-h" style="left:900px; top:300px" data-at="2.6">Architecture · Bike Share</div>
+    <div class="frame fade" style="left:900px; top:330px; width:900px; height:540px" data-at="2.6"></div>
+    <svg class="wires" width="1920" height="1080" viewBox="0 0 1920 1080">
+      <g data-at="2.8" class="fade" stroke="#2a3a62" stroke-width="3" fill="none">
+        <line x1="1180" y1="405" x2="1240" y2="405"/>
+        <line x1="1460" y1="405" x2="1520" y2="405"/>
+        <line x1="1350" y1="440" x2="1210" y2="560"/>
+        <line x1="1320" y1="595" x2="1460" y2="595"/>
+        <line x1="1210" y1="630" x2="1210" y2="750"/>
+        <line x1="1070" y1="440" x2="1520" y2="580"/>
+      </g>
+      <path class="draw" data-at="4" pathLength="1" d="M760 610 C 900 610, 980 595, 1100 595" stroke="#f7b84b" stroke-width="4" fill="none"/>
+      <path class="draw" data-at="4.4" pathLength="1" d="M760 650 C 1000 960, 1500 960, 1570 632" stroke="#f7b84b" stroke-width="4" fill="none"/>
+    </svg>
+    <div class="blk faint" style="left:960px; top:370px" data-at="2.8">HTTP API</div>
+    <div class="blk faint" style="left:1240px; top:370px" data-at="2.9">Reservations</div>
+    <div class="blk faint" style="left:1520px; top:370px" data-at="3">Ride service</div>
+    <div class="blk" style="left:1100px; top:560px" data-at="3.1">Dock network</div>
+    <div class="blk" style="left:1460px; top:560px" data-at="3.2">Status page</div>
+    <div class="blk faint" style="left:1100px; top:750px" data-at="3.3">Dock terminals</div>
+    <div class="ring-amber pop" style="left:1092px; top:552px; width:236px; height:86px" data-at="5.2"></div>
+    <div class="ring-amber pop" style="left:1452px; top:552px; width:236px; height:86px" data-at="5.4"></div>
+    <div class="pin pop" style="left:1306px; top:540px" data-at="5.6">1</div>
+    <div class="pin pop" style="left:1666px; top:540px" data-at="5.8">1</div>
+
+    <div class="tagline" data-at="8"><b>A lesson with an address</b>, not a page in a folder.</div>
+  </section>
+
+  <!-- 3 · WHY THE ARCHITECTURE: ONE PART LINKS THE LESSON TO THE CHANGE (variant B) ---------- -->
+  <section class="slide" data-dur="15">
+    <div class="eyebrow" data-at="0.2">Why the architecture</div>
+    <h1 data-at="0.6">One part links <em>the lesson to the change</em></h1>
+
+    <div class="s3card amberline left" style="left:120px; top:440px; width:480px; height:160px" data-at="1.6"><span class="k" style="color:var(--amber)">LESSON</span><span class="v">Same bike booked by two riders</span></div>
+    <div class="blk s3hub pop" style="left:820px; top:475px" data-at="1.2">Reservations</div>
+    <div class="s3card" style="left:1320px; top:440px; width:480px; height:160px" data-at="4"><span class="k" style="color:var(--violet)">NEW CR · BIKE-3</span><span class="v">Hold a reservation for 15 minutes</span></div>
+    <div class="s3card" style="left:760px; top:740px; width:400px; height:110px" data-at="7"><span class="k" style="color:var(--green)">CODE</span><span class="v mono">src/reservations.js</span></div>
+
+    <svg class="wires" width="1920" height="1080" viewBox="0 0 1920 1080" fill="none" stroke-width="4" stroke-linecap="round">
+      <path class="draw" data-at="2.4" pathLength="1" d="M600 520 L 790 520" stroke="#f7b84b"/>
+      <path data-at="3" class="fade" d="M790 520 l -16 -10 m 16 10 l -16 10" stroke="#f7b84b"/>
+      <path class="draw" data-at="4.8" pathLength="1" d="M1320 520 L 1130 520" stroke="#a594f9"/>
+      <path data-at="5.4" class="fade" d="M1130 520 l 16 -10 m -16 10 l 16 10" stroke="#a594f9"/>
+      <path class="draw" data-at="7.6" pathLength="1" d="M960 566 L 960 736" stroke="#5aa2ff"/>
+      <path data-at="8.2" class="fade" d="M960 566 l -10 16 m 10 -16 l 10 16 M960 736 l -10 -16 m 10 16 l 10 -16" stroke="#5aa2ff"/>
+    </svg>
+    <div class="s3lbl" style="left:625px; top:478px; color:var(--amber)" data-at="2.8">pinned to</div>
+    <div class="s3lbl" style="left:1160px; top:478px; color:var(--violet)" data-at="5.2">touches</div>
+    <div class="s3badge pop" style="left:1000px; top:620px" data-at="9">Doppelgeist keeps this link true</div>
+
+    <div class="tagline" data-at="10.5">Lesson → part ← change. <b>The part must be true to the code.</b></div>
+  </section>
+
+  <!-- 4 · A NEW CR: THE LESSONS FIND IT ------------------------------------------------------ -->
+  <section class="slide" data-dur="25">
+    <div class="eyebrow violet" data-at="0.2">Phase Advisor · inside the Jira ticket</div>
+    <h1 data-at="0.6">New change, same parts: <em>the lesson finds it</em></h1>
+
+    <div class="ticket" data-at="1.4">
+      <div class="key">CR · BIKE-3</div>
+      <div class="sum">Hold a reservation for 15 minutes</div>
+      <div class="labels"><span>block:reservations</span><span>block:ride-service</span></div>
+    </div>
+
+    <div class="frame-h" style="left:120px; top:580px" data-at="2.4">Parts this change touches</div>
+    <div class="blk" style="left:120px; top:620px; width:250px" data-at="2.6">Reservations</div>
+    <div class="blk" style="left:410px; top:620px; width:250px" data-at="2.7">Ride service</div>
+    <div class="blk faint" style="left:120px; top:760px; width:250px" data-at="2.8">Dock network</div>
+    <div class="blk faint" style="left:410px; top:760px; width:250px" data-at="2.9">Dock terminals</div>
+    <div class="ring-violet pop" style="left:112px; top:612px; width:266px; height:86px" data-at="3.4"></div>
+    <div class="ring-violet pop" style="left:402px; top:612px; width:266px; height:86px" data-at="3.6"></div>
+    <div class="ring-dash pop" style="left:112px; top:752px; width:266px; height:86px" data-at="4.6"></div>
+    <div style="position:absolute; left:120px; top:860px; font:600 18px var(--mono); color:var(--violet)" data-at="4.8">solid: changed · dashed: likely path</div>
+    <div class="pin pop" style="left:346px; top:600px" data-at="6">2</div>
+    <div class="pin pop" style="left:636px; top:600px" data-at="6.2">2</div>
+
+    <div class="jpanel" data-at="6.8">
+      <div class="jp-head">Lessons learnt <span>· 3 match this change</span></div>
+      <div class="jp-rule"></div>
+      <div class="lrow open left" data-at="7.6"><span><span class="tag test">Test</span></span><span class="t">Bike unlocked without a stored ride</span><span class="m">▣ Ride service · changed part ⌄</span></div>
+      <div class="lcard" data-at="12">
+        <div class="fact"><span class="k">Watch for</span><span class="v">A device acts on a command before the system has stored what it is for.</span></div>
+        <div class="fact"><span class="k">Cause then</span><span class="v">The ride was stored after the unlock, and that write failed.</span></div>
+        <div class="fact"><span class="k">Check</span><span class="v">Make the ride write fail after an unlock; the bike must stay locked.</span></div>
+      </div>
+      <div class="lrow left" data-at="8.4"><span><span class="tag review">Review</span></span><span class="t">Reservation expired while the rider stood at the dock</span><span class="m">▣ Reservations · changed part ›</span></div>
+      <div class="lrow left" data-at="9.2"><span><span class="tag field">Field</span></span><span class="t">Same bike booked by two riders</span><span class="m">▣ Reservations · changed part ›</span></div>
+    </div>
+
+    <div class="smallprint" data-at="16"><b>How it matches:</b> a lesson on a changed part counts most, then one on the likely path, then a neighbour. The AI may add "same situation" with a quote from the CR. Top 3 only.</div>
+
+    <div class="tagline" data-at="19.5"><b>No search.</b> Only lessons about this software, this change.</div>
+  </section>
+
+  <!-- 5 · CLOSE THE LOOP --------------------------------------------------------------------- -->
+  <section class="slide" data-dur="15">
+    <div class="eyebrow green" data-at="0.2">Close the loop</div>
+    <h1 data-at="0.6">A bug today is <em>the lesson for the next CR</em></h1>
+
+    <div class="addbtn" data-at="1.2">＋ Add a lesson</div>
+    <div class="press fade" data-at="1.6" data-off="2.8"></div>
+
+    <div class="modal" data-at="2.6">
+      <div class="helper">
+        <h4>✦ 5-why helper</h4>
+        <div class="paste">
+          <div data-at="3.2">1. The dock kept counting 10 minutes.</div>
+          <div data-at="3.6">2. It had its own copy of the limit.</div>
+          <div data-at="4">3. The limit was never read from Reservations.</div>
+        </div>
+        <div class="ask" data-at="5.2"><span>Next why?</span> Why did the dock need its own copy?</div>
+      </div>
+      <div class="form">
+        <div class="fld wide" data-at="4.4"><div class="k">What went wrong <span class="tag ai">AI</span></div><div class="v">The dock released a held bike after 10 minutes, not 15.</div></div>
+        <div class="fld" data-at="5"><div class="k">Found in</div><div class="v"><span class="tag test">Test</span></div></div>
+        <div class="fld" data-at="5.4"><div class="k">Parts · ticked from the CR</div><div class="v"><span class="chip" style="font-size:16px">Reservations</span> <span class="chip" style="font-size:16px">Dock network</span></div></div>
+        <div class="fld" data-at="6"><div class="k">When it could happen again <span class="tag ai">AI</span></div><div class="v">A rule is copied into a device instead of read from one place.</div></div>
+        <div class="fld" data-at="6.6"><div class="k">The check</div><div class="v">Change the limit; the dock shows it without an update.</div></div>
+        <div class="meter fade" data-at="4.2"><span>7 of 7 needed fields</span><div class="track"><div class="fill" data-at="4.3"></div></div><span class="savebtn" data-at="9">Save lesson</span></div>
+      </div>
+    </div>
+
+    <div class="stamp pop" style="left:540px; top:848px" data-at="10.2">✓ Saved to Confluence · pinned to Reservations, Dock network</div>
+
+    <div class="tagline" data-at="11.5"><b>Learn once</b>, reused on every change to those parts.</div>
+  </section>
+
+  <!-- 6 · END -------------------------------------------------------------------------------- -->
+  <section class="slide" data-dur="8">
+    <div class="end">
+      <div class="marks" data-at="0.4"><span class="p">Phase Advisor</span><span class="plus">+</span><span class="d">Doppelgeist</span></div>
+      <div class="lines">
+        <div data-at="1.4"><b>Lessons pinned to the architecture</b> <i>find the next change by themselves.</i></div>
+        <div data-at="2.4">Doppelgeist keeps that architecture true.</div>
+      </div>
+      <div class="foot" data-at="3.4">Codegeist 2026 · Atlassian Forge + Rovo</div>
+    </div>
+  </section>
+</div>
+
+<div id="bar"></div>
+<audio id="voice" src="voice/narration.wav" preload="auto"></audio>
+<div id="start">
+  <button type="button" id="play" aria-label="Play">
+    <svg width="58" height="58" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>
+  </button>
+  <h3 id="start-title">Play</h3>
+  <p><kbd>Space</kbd> play / pause · <kbd>←</kbd> <kbd>→</kbd> slide · <kbd>R</kbd> restart · <kbd>M</kbd> voice on/off · <kbd>F</kbd> full screen</p>
+  <p id="len"></p>
+</div>
+
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const start = document.getElementById('start');
+  const bar = document.getElementById('bar');
+  const voice = document.getElementById('voice');
+  const syncVoice = () => { if (!voice) return; try { voice.currentTime = t; } catch (e) {} if (playing) voice.play().catch(() => {}); else voice.pause(); };
+  const slides = [...document.querySelectorAll('.slide')];
+  const durs = slides.map((s) => Number(s.dataset.dur));
+  const starts = durs.map((_, i) => durs.slice(0, i).reduce((a, b) => a + b, 0));
+  const total = durs.reduce((a, b) => a + b, 0);
+  const timed = slides.map((s) => [...s.querySelectorAll('[data-at]')].map((el) => ({
+    el, at: Number(el.dataset.at), off: el.dataset.off == null ? Infinity : Number(el.dataset.off),
+  })));
+  document.getElementById('len').textContent = `${slides.length} slides · ${total} seconds · 1920 × 1080`;
+
+  let t = 0;
+  let playing = false;
+  let last = performance.now();
+
+  const fit = () => {
+    const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+  };
+  window.addEventListener('resize', fit);
+  fit();
+
+  const setPlaying = (on) => {
+    playing = on && t < total;
+    document.body.classList.toggle('playing', playing);
+    document.body.classList.toggle('paused', !playing);
+    start.hidden = playing;
+    document.getElementById('start-title').textContent = t >= total ? 'Replay' : t > 0 ? 'Resume' : 'Play';
+    last = performance.now();
+    syncVoice();
+  };
+
+  const render = () => {
+    let cur = slides.length - 1;
+    for (let i = 0; i < slides.length; i++) if (t < starts[i] + durs[i]) { cur = i; break; }
+    slides.forEach((s, i) => {
+      s.classList.toggle('active', i === cur);
+      const local = i < cur ? Infinity : i > cur ? -1 : t - starts[i];
+      for (const x of timed[i]) x.el.classList.toggle('on', local >= x.at && local < x.off);
+    });
+    bar.style.width = `${(t / total) * 100}%`;
+  };
+
+  const frame = (now) => {
+    if (playing) {
+      // the narration is the clock while it plays, so voice and slides never drift apart
+      if (voice && !voice.paused && voice.readyState >= 2 && voice.currentTime < total) t = voice.currentTime;
+      else t += (now - last) / 1000;
+      if (t >= total) { t = total; setPlaying(false); }
+    }
+    last = now;
+    render();
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+
+  const toggle = () => { if (t >= total) t = 0; setPlaying(!playing); };
+  const jump = (i) => { t = starts[Math.max(0, Math.min(slides.length - 1, i))]; render(); syncVoice(); };
+  const current = () => { let c = 0; for (let i = 0; i < slides.length; i++) if (t >= starts[i]) c = i; return c; };
+
+  document.getElementById('play').addEventListener('click', toggle);
+  stage.addEventListener('click', toggle);
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); toggle(); }
+    else if (e.key === 'ArrowRight') jump(current() + 1);
+    else if (e.key === 'ArrowLeft') jump(t - starts[current()] > 1 ? current() : current() - 1);
+    else if (e.key === 'r' || e.key === 'R') { t = 0; render(); setPlaying(false); }
+    else if (e.key === 'm' || e.key === 'M') { voice.muted = !voice.muted; }
+    else if (e.key === 'f' || e.key === 'F') {
+      if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
+    }
+  });
+  setPlaying(false);
+  // #t=12 opens the deck paused at second 12; #t=12&clean also hides the start screen (for stills)
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.has('t')) { t = Math.max(0, Math.min(total, Number(h.get('t')) || 0)); render(); setPlaying(false); }
+  if (h.has('clean')) start.hidden = true;
+})();
+</script>
+</body>
+</html>

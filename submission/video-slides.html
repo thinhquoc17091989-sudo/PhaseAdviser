@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phase Advisor Pitch</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a fixed 1920×1080 stage scaled to the window; four timed slides; diagrams are HTML boxes over SVG wires.
+   One visual world for video (dark, single theme): night navy, blue for design, violet for code, amber/red for risk. */
+:root {
+  --bg: #0b1222; --bg-2: #0f1830; --panel: #131e38; --panel-2: #18254a; --line: #2a3a62;
+  --text: #edf2fc; --muted: #97a6c4; --faint: #5f6f90;
+  --blue: #5aa2ff; --blue-soft: rgba(90, 162, 255, .16);
+  --violet: #a594f9; --violet-soft: rgba(165, 148, 249, .16);
+  --green: #4fd1a0; --green-soft: rgba(79, 209, 160, .16);
+  --amber: #f7b84b; --amber-soft: rgba(247, 184, 75, .16);
+  --red: #ff7a70; --red-soft: rgba(255, 122, 112, .16);
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --sans: "Inter", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
+body { font-family: var(--sans); color: var(--text); }
+body.playing, body.playing * { cursor: none !important; }
+
+#stage {
+  position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: center;
+  background:
+    radial-gradient(1200px 700px at 78% 18%, rgba(90, 162, 255, .10), transparent 60%),
+    radial-gradient(900px 600px at 12% 92%, rgba(165, 148, 249, .10), transparent 60%),
+    radial-gradient(circle, rgba(151, 166, 196, .10) 1.2px, transparent 1.4px) 0 0 / 48px 48px,
+    var(--bg);
+  overflow: hidden;
+}
+
+/* slides and timed elements */
+.slide { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .8s ease, visibility 0s linear .8s; }
+.slide.active { opacity: 1; visibility: visible; transition: opacity .8s ease, visibility 0s; }
+[data-at] { opacity: 0; transform: translateY(26px); transition: opacity .7s ease, transform .7s cubic-bezier(.2, .8, .2, 1); }
+[data-at].on { opacity: 1; transform: none; }
+[data-at].fade { transform: none; }
+[data-at].pop { transform: scale(.86); }
+[data-at].pop.on { transform: none; }
+[data-at].left { transform: translateX(-60px); }
+[data-at].left.on { transform: none; }
+svg [data-at] { transform: none; }
+svg [data-at].pop { transform-box: fill-box; transform-origin: center; }
+.draw { stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.3s cubic-bezier(.4, 0, .2, 1), opacity .3s; }
+.draw.on { stroke-dashoffset: 0; }
+body.paused * { animation-play-state: paused !important; }
+
+/* type */
+.eyebrow { position: absolute; left: 120px; top: 92px; font: 600 24px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--blue); }
+.eyebrow.violet { color: var(--violet); }
+.eyebrow.red { color: var(--red); }
+h1 { position: absolute; left: 120px; top: 134px; margin: 0; font: 700 72px/1.08 var(--display); letter-spacing: -.02em; max-width: 1680px; text-wrap: balance; }
+h1 em { font-style: normal; color: var(--blue); }
+.tagline { position: absolute; left: 0; right: 0; top: 960px; text-align: center; font: 500 34px/1.2 var(--display); color: var(--muted); }
+.tagline b { color: var(--text); font-weight: 700; }
+
+/* shared diagram pieces */
+.dia { position: absolute; }
+.dia > svg.wires { position: absolute; left: 0; top: 0; overflow: visible; }
+.box { position: absolute; }
+.mono { font-family: var(--mono); }
+.pill { position: absolute; transform: translate(-50%, -50%); font: 600 18px/1 var(--mono); letter-spacing: .04em; padding: 9px 14px; border-radius: 999px; white-space: nowrap; }
+.pill[data-at] { transform: translate(-50%, calc(-50% + 16px)); }
+.pill[data-at].on { transform: translate(-50%, -50%); }
+.pill.blue { background: linear-gradient(var(--blue-soft), var(--blue-soft)), var(--bg); color: var(--blue); border: 1px solid rgba(90, 162, 255, .45); }
+.pill.violet { background: linear-gradient(var(--violet-soft), var(--violet-soft)), var(--bg); color: var(--violet); border: 1px solid rgba(165, 148, 249, .45); }
+.pill.amber { background: linear-gradient(var(--amber-soft), var(--amber-soft)), var(--bg); color: var(--amber); border: 1px solid rgba(247, 184, 75, .5); }
+.pill.green { background: linear-gradient(var(--green-soft), var(--green-soft)), var(--bg); color: var(--green); border: 1px solid rgba(79, 209, 160, .5); }
+.pill.red { background: linear-gradient(var(--red-soft), var(--red-soft)), var(--bg); color: var(--red); border: 1px solid rgba(255, 122, 112, .5); }
+
+/* slide 1: pains */
+.pain { position: absolute; top: 330px; width: 520px; }
+.pain .art { width: 520px; height: 380px; border-radius: 28px; background: linear-gradient(180deg, var(--panel), var(--bg-2)); border: 1px solid var(--line); }
+.pain h2 { margin: 34px 0 10px; font: 700 42px/1.1 var(--display); letter-spacing: -.01em; }
+.pain p { margin: 0; font: 400 26px/1.35 var(--sans); color: var(--muted); }
+.pain .num { position: absolute; left: 24px; top: 20px; font: 600 20px/1 var(--mono); color: var(--faint); }
+.t-lbl { font: 600 17px var(--mono); letter-spacing: .14em; fill: var(--muted); }
+.t-sm { font: 600 15px var(--mono); fill: var(--muted); }
+.ring { transform-box: fill-box; transform-origin: center; animation: ring 1.6s ease-out infinite; }
+@keyframes ring { from { transform: scale(1); opacity: .9; } to { transform: scale(2.3); opacity: 0; } }
+
+/* slide 2: Doppelgeist */
+.lane-h { position: absolute; top: 0; font: 600 20px/1 var(--mono); letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
+.req { position: absolute; left: 0; width: 420px; height: 84px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); display: flex; align-items: center; gap: 18px; padding: 0 24px; font: 500 25px/1.2 var(--sans); }
+.req b { font: 600 22px var(--mono); color: var(--green); min-width: 52px; }
+.hl-req { position: absolute; left: -6px; width: 432px; height: 96px; border-radius: 20px; border: 3px solid var(--green); box-shadow: 0 0 40px rgba(79, 209, 160, .35); }
+.frame { position: absolute; border-radius: 24px; border: 1.5px dashed rgba(90, 162, 255, .5); background: rgba(90, 162, 255, .04); }
+.blk { position: absolute; width: 170px; height: 64px; border-radius: 12px; background: var(--panel-2); border: 1.5px solid rgba(90, 162, 255, .55); display: grid; place-items: center; font: 600 22px var(--sans); }
+.hl-blk { position: absolute; width: 182px; height: 76px; border-radius: 16px; border: 3px solid var(--blue); box-shadow: 0 0 44px rgba(90, 162, 255, .5); }
+.editor { position: absolute; border-radius: 20px; background: #0a1020; border: 1px solid var(--line); overflow: hidden; }
+.editor .bar { height: 44px; display: flex; gap: 9px; align-items: center; padding: 0 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.editor .bar i { width: 12px; height: 12px; border-radius: 50%; background: var(--line); display: block; }
+.cl { position: absolute; left: 24px; font: 400 17px/34px var(--mono); color: var(--muted); white-space: nowrap; }
+.cl.dir { color: var(--faint); }
+.cl .tag { color: var(--green); }
+.cl .kw { color: var(--violet); }
+.cl.add { color: var(--amber); }
+.hl-line { position: absolute; left: 10px; width: 400px; height: 34px; border-radius: 8px; background: rgba(165, 148, 249, .18); border: 1.5px solid var(--violet); }
+.stamp { position: absolute; display: flex; align-items: center; gap: 14px; padding: 14px 22px; border-radius: 16px; background: var(--green-soft); border: 2px solid var(--green); color: var(--green); font: 700 24px/1 var(--display); white-space: nowrap; }
+
+/* slide 3: Phase Advisor */
+.ticket { position: absolute; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); padding: 26px 28px; }
+.ticket .key { font: 600 20px var(--mono); color: var(--blue); }
+.ticket .sum { margin: 14px 0 18px; font: 700 30px/1.15 var(--display); }
+.ticket .labels { display: flex; flex-wrap: wrap; gap: 8px; }
+.ticket .labels span { font: 500 16px var(--mono); padding: 5px 10px; border-radius: 6px; background: var(--bg-2); color: var(--muted); border: 1px solid var(--line); }
+.status { position: absolute; left: 28px; bottom: 24px; font: 700 16px var(--mono); letter-spacing: .06em; padding: 7px 12px; border-radius: 6px; }
+.status.prog { background: var(--blue-soft); color: var(--blue); }
+.status.rev { background: var(--violet-soft); color: var(--violet); }
+.hub { position: absolute; border-radius: 50%; display: grid; place-items: center; text-align: center;
+  background: radial-gradient(circle at 50% 35%, #233466, #121c38 70%); border: 2px solid rgba(165, 148, 249, .6); box-shadow: 0 0 80px rgba(165, 148, 249, .25); }
+.hub b { display: block; font: 700 32px/1.05 var(--display); }
+.hub span { display: block; margin-top: 8px; font: 500 17px var(--mono); color: var(--violet); }
+.hub-ring { position: absolute; border-radius: 50%; border: 2px solid var(--violet); animation: hubring 2.2s ease-out infinite; }
+@keyframes hubring { from { transform: scale(1); opacity: .7; } to { transform: scale(1.35); opacity: 0; } }
+.src { position: absolute; width: 160px; height: 52px; border-radius: 14px; display: grid; place-items: center; font: 600 19px var(--sans); background: var(--panel); border: 1px solid var(--line); }
+.src small { display: none; }
+.out { position: absolute; width: 620px; height: 165px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); padding: 22px 26px; }
+.out .k { display: inline-block; font: 700 16px var(--mono); letter-spacing: .08em; padding: 5px 10px; border-radius: 6px; margin-bottom: 12px; }
+.out .q { font: 600 25px/1.3 var(--sans); }
+.out .chk { position: relative; margin-top: 10px; font: 400 20px var(--sans); color: var(--muted); display: flex; gap: 10px; align-items: center; }
+.box-c { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; border: 2px solid var(--muted); font: 700 15px var(--sans); }
+.box-c.done { background: var(--green); border-color: var(--green); color: var(--bg); }
+.k.red { background: var(--red-soft); color: var(--red); }
+.k.blue { background: var(--blue-soft); color: var(--blue); }
+.k.violet { background: var(--violet-soft); color: var(--violet); }
+.k.green { background: var(--green-soft); color: var(--green); }
+.swap { position: absolute; left: 26px; right: 26px; top: 22px; }
+.phases { position: absolute; left: 120px; top: 932px; width: 1680px; height: 76px; }
+.phases .track { position: absolute; left: 160px; right: 160px; top: 64px; height: 3px; background: var(--line); }
+.phases .step { position: absolute; top: 0; width: 320px; transform: translateX(-50%); text-align: center; font: 600 24px var(--display); color: var(--faint); }
+.phases .step i { display: block; width: 22px; height: 22px; border-radius: 50%; margin: 26px auto 0; background: var(--bg); border: 3px solid var(--line); }
+.phases .now { color: var(--text); }
+.phases .now i { border-color: var(--violet); background: var(--violet); box-shadow: 0 0 22px var(--violet); }
+.marker { position: absolute; top: 48px; width: 34px; height: 34px; margin-left: -17px; border-radius: 50%; border: 3px solid var(--violet); transition: left 1.2s cubic-bezier(.4, 0, .2, 1); }
+
+/* slide 3: one colour per phase; the slide's "verify" class switches every phase-bound part at once */
+.pa { --ph: var(--blue); --ph-soft: var(--blue-soft); --ph-line: rgba(90, 162, 255, .55); }
+.pa.verify { --ph: var(--green); --ph-soft: var(--green-soft); --ph-line: rgba(79, 209, 160, .6); }
+.stack { display: inline-grid; }
+.stack > * { grid-area: 1 / 1; justify-self: start; transition: opacity .6s ease, transform .6s ease; }
+.pa .v { opacity: 0; transform: translateY(10px); }
+.pa.verify .v { opacity: 1; transform: none; }
+.pa.verify .d { opacity: 0; transform: translateY(-10px); }
+.out { border-color: var(--ph-line); transition: border-color .6s ease, box-shadow .6s ease; box-shadow: 0 0 0 1px transparent; }
+.pa.verify .out { box-shadow: 0 0 36px rgba(79, 209, 160, .14); }
+.out .stack { display: grid; }
+.out .row { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+.out .row .k { margin-bottom: 0; }
+.ph { font: 700 16px var(--mono); letter-spacing: .08em; padding: 5px 10px; border-radius: 6px; }
+.ph.d { background: var(--blue-soft); color: var(--blue); }
+.ph.v { background: var(--green-soft); color: var(--green); }
+.k.amber { background: var(--amber-soft); color: var(--amber); }
+.status.stack { display: inline-grid; padding: 0; background: none; }
+.status .st-d, .status .st-v { padding: 7px 12px; border-radius: 6px; }
+.status .st-d { background: var(--blue-soft); color: var(--blue); }
+.status .st-v { background: var(--green-soft); color: var(--green); }
+.hub { transition: border-color .6s ease, box-shadow .6s ease; border-color: var(--ph-line); }
+.hub .hub-ph { display: inline-grid; margin-top: 10px; font: 600 15px var(--mono); color: var(--ph); transition: color .6s ease; }
+.hub .hub-ph span { display: block; justify-self: center; margin: 0; color: inherit; font: inherit; }
+.hub-ring { border-color: var(--ph); }
+.ptabs { position: absolute; left: 1060px; top: 0; width: 620px; height: 44px; border-bottom: 2px solid var(--line); display: flex; }
+.ptab { width: 230px; font: 700 24px/40px var(--display); color: var(--faint); transition: color .6s ease; }
+.pa:not(.verify) .ptab.td, .pa.verify .ptab.tv { color: var(--ph); }
+.uline { position: absolute; left: 0; bottom: -2px; width: 190px; height: 4px; border-radius: 2px; background: var(--ph); transition: left .9s cubic-bezier(.4, 0, .2, 1), width .9s, background .6s; }
+.pa.verify .uline { left: 230px; width: 80px; }
+.flash { position: absolute; left: 0; top: 50px; width: 380px; text-align: center; padding: 14px 18px; border-radius: 14px; font: 600 22px/1.2 var(--display); color: var(--green); background: linear-gradient(var(--green-soft), var(--green-soft)), var(--bg); border: 2px solid var(--green); box-shadow: 0 0 40px rgba(79, 209, 160, .3); }
+.flash b { font-weight: 700; }
+.pa .step.sd, .pa .step.sv { transition: color .6s ease; }
+.pa:not(.verify) .step.sd, .pa.verify .step.sv { color: var(--ph); }
+.pa .step i { transition: background .6s, border-color .6s, box-shadow .6s; }
+.pa:not(.verify) .step.sd i, .pa.verify .step.sv i { background: var(--ph); border-color: var(--ph); box-shadow: 0 0 22px var(--ph); }
+.pa .marker { left: 160px; border-color: var(--ph); transition: left 1.2s cubic-bezier(.4, 0, .2, 1), border-color .6s; }
+.pa.verify .marker { left: 840px; }
+
+/* slide 4 */
+.end { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 0; }
+.end .marks { display: flex; gap: 36px; align-items: center; justify-content: center; font: 700 88px/1 var(--display); letter-spacing: -.02em; }
+.end .marks .d { color: var(--blue); }
+.end .marks .p { color: var(--violet); }
+.end .marks .plus { color: var(--faint); font-weight: 500; }
+.end .lines { margin-top: 54px; display: grid; gap: 18px; font: 500 40px/1.2 var(--display); color: var(--muted); }
+.end .lines b { color: var(--text); }
+.end .foot { margin-top: 70px; font: 600 22px var(--mono); letter-spacing: .14em; color: var(--faint); text-transform: uppercase; }
+
+/* controls: only while not playing, never in the recording */
+#start { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; background: rgba(5, 9, 20, .72); z-index: 10; color: var(--text); text-align: center; }
+#start[hidden] { display: none; }
+#start button { width: 150px; height: 150px; border-radius: 50%; border: 0; background: var(--blue); color: #08101f; cursor: pointer; display: grid; place-items: center; box-shadow: 0 0 60px rgba(90, 162, 255, .5); }
+#start button:focus-visible { outline: 4px solid var(--text); outline-offset: 6px; }
+#start h3 { margin: 10px 0 0; font: 700 30px var(--display); }
+#start p { margin: 0; font: 400 18px/1.6 var(--sans); color: var(--muted); }
+#start kbd { font: 600 15px var(--mono); padding: 2px 8px; border-radius: 5px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); }
+#bar { position: fixed; left: 0; bottom: 0; height: 4px; background: var(--blue); z-index: 11; width: 0; }
+body.playing #bar { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .ring, .hub-ring { animation: none; } }
+</style>
+</head>
+<body class="paused">
+<div id="stage">
+
+  <!-- 1 · PAIN POINTS ------------------------------------------------------------------------ -->
+  <section class="slide" data-dur="15">
+    <div class="eyebrow red" data-at="0.2">The problem</div>
+    <h1 data-at="0.6">Every change request touches more than the ticket says</h1>
+
+    <div class="pain" style="left:120px" data-at="1.6">
+      <div class="art">
+        <svg width="520" height="380" viewBox="0 0 520 380">
+          <text x="120" y="52" class="t-lbl" text-anchor="middle">DESIGN</text>
+          <text x="400" y="52" class="t-lbl" text-anchor="middle">CODE</text>
+          <rect x="30" y="70" width="180" height="270" rx="18" fill="none" stroke="#5aa2ff" stroke-opacity=".55" stroke-width="2"/>
+          <rect x="310" y="70" width="180" height="270" rx="18" fill="none" stroke="#a594f9" stroke-opacity=".55" stroke-width="2"/>
+          <rect x="60" y="100" width="120" height="44" rx="10" fill="#5aa2ff" fill-opacity=".22" stroke="#5aa2ff"/>
+          <rect x="60" y="172" width="120" height="44" rx="10" fill="#5aa2ff" fill-opacity=".22" stroke="#5aa2ff"/>
+          <rect x="60" y="244" width="120" height="44" rx="10" fill="#5aa2ff" fill-opacity=".22" stroke="#5aa2ff"/>
+          <g fill="#a594f9" fill-opacity=".6">
+            <rect x="334" y="108" width="132" height="11" rx="5"/><rect x="334" y="126" width="96" height="11" rx="5"/>
+            <rect x="334" y="180" width="132" height="11" rx="5"/><rect x="334" y="198" width="110" height="11" rx="5"/>
+            <rect x="334" y="252" width="120" height="11" rx="5"/><rect x="334" y="270" width="84" height="11" rx="5"/>
+          </g>
+          <g data-at="0" data-off="3.8" class="fade" stroke="#4fd1a0" stroke-width="3">
+            <line x1="180" y1="122" x2="334" y2="118"/><line x1="180" y1="194" x2="334" y2="190"/><line x1="180" y1="266" x2="334" y2="262"/>
+          </g>
+          <g data-at="3.8" class="fade" stroke="#ff7a70" stroke-width="3" stroke-dasharray="8 8">
+            <line x1="180" y1="122" x2="334" y2="118"/>
+            <line x1="180" y1="194" x2="236" y2="193"/><line x1="280" y1="191" x2="334" y2="190"/>
+            <line x1="180" y1="266" x2="334" y2="262"/>
+          </g>
+          <text data-at="3.8" class="fade" x="258" y="202" text-anchor="middle" fill="#ff7a70" font-family="Inter" font-weight="700" font-size="30">✕</text>
+          <g data-at="4.6" class="fade">
+            <rect x="334" y="300" width="132" height="11" rx="5" fill="#f7b84b"/>
+            <rect x="60" y="300" width="120" height="30" rx="8" fill="none" stroke="#f7b84b" stroke-dasharray="6 6" stroke-width="2"/>
+            <text x="120" y="321" text-anchor="middle" fill="#f7b84b" font-family="Inter" font-weight="700" font-size="20">?</text>
+          </g>
+        </svg>
+      </div>
+      <h2>Design and code drift apart</h2>
+      <p>The architecture page is months old.</p>
+    </div>
+
+    <div class="pain" style="left:700px" data-at="5.8">
+      <div class="art">
+        <svg width="520" height="380" viewBox="0 0 520 380">
+          <g stroke="#2a3a62" stroke-width="3">
+            <line x1="310" y1="110" x2="450" y2="110"/><line x1="310" y1="110" x2="380" y2="200"/><line x1="450" y1="110" x2="380" y2="200"/>
+            <line x1="380" y1="200" x2="310" y2="290"/><line x1="380" y1="200" x2="450" y2="290"/><line x1="310" y1="290" x2="450" y2="290"/>
+          </g>
+          <g fill="#18254a" stroke="#97a6c4" stroke-opacity=".5" stroke-width="2">
+            <circle cx="310" cy="110" r="26"/><circle cx="450" cy="110" r="26"/><circle cx="380" cy="200" r="26"/>
+            <circle cx="310" cy="290" r="26"/><circle cx="450" cy="290" r="26"/>
+          </g>
+          <rect x="24" y="104" width="186" height="172" rx="16" fill="#18254a" stroke="#2a3a62" stroke-width="2"/>
+          <text x="46" y="140" fill="#5aa2ff" font-family="JetBrains Mono" font-weight="600" font-size="19">CR-142</text>
+          <rect x="46" y="158" width="136" height="10" rx="5" fill="#97a6c4" fill-opacity=".45"/>
+          <rect x="46" y="178" width="100" height="10" rx="5" fill="#97a6c4" fill-opacity=".45"/>
+          <rect x="46" y="222" width="122" height="30" rx="8" fill="#5aa2ff" fill-opacity=".18"/>
+          <text x="107" y="243" text-anchor="middle" fill="#5aa2ff" font-family="JetBrains Mono" font-weight="600" font-size="13">IN PROGRESS</text>
+          <path data-at="6.8" class="draw" pathLength="1" d="M210,170 C250,170 260,120 284,113" fill="none" stroke="#5aa2ff" stroke-width="3"/>
+          <circle data-at="7.4" class="fade" cx="310" cy="110" r="26" fill="#5aa2ff" fill-opacity=".35" stroke="#5aa2ff" stroke-width="3"/>
+          <path data-at="8.2" class="draw" pathLength="1" d="M310,110 L380,200 L450,290" fill="none" stroke="#ff7a70" stroke-width="4"/>
+          <g data-at="9.0" class="fade">
+            <circle class="ring" cx="450" cy="290" r="26" fill="none" stroke="#ff7a70" stroke-width="3"/>
+            <circle cx="450" cy="290" r="26" fill="#ff7a70" fill-opacity=".3" stroke="#ff7a70" stroke-width="3"/>
+            <text x="450" y="300" text-anchor="middle" fill="#ff7a70" font-family="Inter" font-weight="700" font-size="28">!</text>
+            <text x="410" y="350" text-anchor="middle" class="t-sm" style="fill:#ff7a70">not in the ticket</text>
+          </g>
+        </svg>
+      </div>
+      <h2>Tickets can't see the impact</h2>
+      <p>The broken neighbour shows up in test.</p>
+    </div>
+
+    <div class="pain" style="left:1280px" data-at="9.6">
+      <div class="art">
+        <svg width="520" height="380" viewBox="0 0 520 380">
+          <rect x="30" y="70" width="200" height="140" rx="16" fill="#131e38" stroke="#2a3a62" stroke-width="2"/>
+          <rect x="50" y="100" width="200" height="140" rx="16" fill="#151f3c" stroke="#2a3a62" stroke-width="2"/>
+          <rect x="70" y="130" width="200" height="140" rx="16" fill="#18254a" stroke="#2a3a62" stroke-width="2"/>
+          <text x="92" y="166" fill="#97a6c4" font-family="JetBrains Mono" font-weight="600" font-size="17">CR-87 · done</text>
+          <circle cx="104" cy="214" r="14" fill="#ff7a70" fill-opacity=".85"/>
+          <g data-at="0" data-off="11.2" class="fade">
+            <g transform="rotate(-6 214 222)">
+              <rect x="164" y="180" width="110" height="84" rx="6" fill="#f7b84b"/>
+              <text x="219" y="210" text-anchor="middle" fill="#3a2a05" font-family="Inter" font-weight="700" font-size="17">Lesson:</text>
+              <text x="219" y="232" text-anchor="middle" fill="#3a2a05" font-family="Inter" font-size="15">update both</text>
+              <text x="219" y="251" text-anchor="middle" fill="#3a2a05" font-family="Inter" font-size="15">sides</text>
+            </g>
+          </g>
+          <rect data-at="11.2" class="fade" x="26" y="66" width="250" height="210" rx="18" fill="#0b1222" fill-opacity=".6"/>
+          <path data-at="12.0" class="draw" pathLength="1" d="M270,230 C300,300 330,300 352,262" fill="none" stroke="#5f6f90" stroke-width="3"/>
+          <g data-at="12.2" class="pop">
+            <rect x="300" y="130" width="196" height="140" rx="16" fill="#18254a" stroke="#ff7a70" stroke-width="2"/>
+            <text x="322" y="166" fill="#5aa2ff" font-family="JetBrains Mono" font-weight="600" font-size="17">CR-142 · new</text>
+            <circle class="ring" cx="334" cy="214" r="14" fill="none" stroke="#ff7a70" stroke-width="3"/>
+            <circle cx="334" cy="214" r="14" fill="#ff7a70"/>
+            <text x="362" y="221" fill="#ff7a70" font-family="Inter" font-weight="700" font-size="21">again</text>
+          </g>
+        </svg>
+      </div>
+      <h2>Lessons get lost</h2>
+      <p>Same mistake, next sprint.</p>
+    </div>
+  </section>
+
+  <!-- 2 · DOPPELGEIST ------------------------------------------------------------------------ -->
+  <section class="slide" data-dur="19">
+    <div class="eyebrow" data-at="0.2">Doppelgeist · the support product</div>
+    <h1 data-at="0.6">One living model: <em>requirement ⇄ design ⇄ code</em></h1>
+
+    <div class="dia" style="left:120px; top:300px; width:1680px; height:640px">
+      <svg class="wires" width="1680" height="640" viewBox="0 0 1680 640">
+        <defs>
+          <marker id="ah-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4fd1a0"/></marker>
+          <marker id="ah-v" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#a594f9"/></marker>
+          <marker id="ah-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f7b84b"/></marker>
+        </defs>
+        <g data-at="2.2" class="fade" stroke="#5aa2ff" stroke-opacity=".5" stroke-width="2.5">
+          <line x1="820" y1="142" x2="870" y2="142"/><line x1="735" y1="174" x2="735" y2="300"/>
+          <line x1="735" y1="364" x2="735" y2="440"/><line x1="820" y1="332" x2="870" y2="332"/>
+        </g>
+        <path id="p-req" data-at="4.2" class="draw" pathLength="1" d="M420,122 C520,122 560,28 700,28 C860,28 955,34 955,102" fill="none" stroke="#4fd1a0" stroke-width="3.5" marker-end="url(#ah-g)"/>
+        <path id="p-code" data-at="6.8" class="draw" pathLength="1" d="M1040,142 C1150,142 1150,201 1252,201" fill="none" stroke="#a594f9" stroke-width="3.5" marker-end="url(#ah-v)"/>
+        <g data-at="10.2" class="fade">
+          <path id="p-drift" d="M1262,453 C1150,453 1150,332 1048,332" fill="none" stroke="#f7b84b" stroke-width="3" stroke-dasharray="7 7" marker-end="url(#ah-a)"/>
+          <circle r="8" fill="#f7b84b"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#p-drift"/></animateMotion></circle>
+        </g>
+        <line data-at="11.2" data-off="13.4" class="fade" x1="955" y1="176" x2="955" y2="298" stroke="#f7b84b" stroke-width="3" stroke-dasharray="8 8"/>
+        <line data-at="13.4" class="fade" x1="955" y1="176" x2="955" y2="298" stroke="#4fd1a0" stroke-width="3.5"/>
+      </svg>
+
+      <div class="lane-h" style="left:0" data-at="1.6">Requirements</div>
+      <div class="lane-h" style="left:620px" data-at="2.2">Design · approved architecture</div>
+      <div class="lane-h" style="left:1260px" data-at="2.8">Code · repository</div>
+
+      <div data-at="1.6" class="left">
+        <div class="req" style="top:80px"><b>R12</b> Technician resets a slot</div>
+        <div class="req" style="top:190px"><b>R14</b> Every reset is logged</div>
+        <div class="req" style="top:300px"><b>R7</b> Status shows free slots</div>
+      </div>
+      <div class="hl-req fade" style="top:74px" data-at="4.2"></div>
+
+      <div data-at="2.2" class="fade">
+        <div class="frame" style="left:620px; top:60px; width:440px; height:490px"></div>
+        <div class="blk" style="left:650px; top:110px">HTTP API</div>
+        <div class="blk" style="left:870px; top:110px">Maintenance</div>
+        <div class="blk" style="left:650px; top:300px">Dock network</div>
+        <div class="blk" style="left:870px; top:300px">Riding</div>
+        <div class="blk" style="left:650px; top:440px">Status page</div>
+      </div>
+      <div class="hl-blk fade" style="left:864px; top:104px" data-at="5.0"></div>
+      <div class="pill green" style="left:545px; top:75px" data-at="4.8">allocated to</div>
+
+      <div class="editor" style="left:1260px; top:60px; width:420px; height:490px" data-at="2.8">
+        <div class="bar"><i></i><i></i><i></i></div>
+        <div class="cl dir" style="top:56px">src/</div>
+        <div class="cl" style="top:90px">&nbsp;&nbsp;http-api.js</div>
+        <div class="cl" style="top:124px">&nbsp;&nbsp;maintenance/reset.js</div>
+        <div class="cl" style="top:158px">&nbsp;&nbsp;dock-network.js</div>
+        <div class="cl dir" style="top:192px">test/reset.test.js</div>
+        <div class="cl" style="top:240px"><span class="tag">// @doppel:begin block=maintenance</span></div>
+        <div class="cl" style="top:274px"><span class="tag">// @doppel:req R12</span></div>
+        <div class="cl" style="top:308px"><span class="kw">export function</span> reset(slot) {</div>
+        <div class="cl" style="top:342px">&nbsp;&nbsp;freeSlot(slot)</div>
+        <div class="cl add" style="top:376px" data-at="9.2">+ notifyRiding(slot)</div>
+        <div class="cl" style="top:410px">}</div>
+        <div class="hl-line fade" style="top:124px" data-at="7.6"></div>
+        <div class="hl-line fade" style="top:240px; height:68px" data-at="8.0"></div>
+      </div>
+      <div class="pill violet" style="left:1150px; top:168px" data-at="7.4">implemented in</div>
+      <div class="pill amber" style="left:1150px; top:398px" data-at="10.4">code changed</div>
+      <div class="pill amber" style="left:1040px; top:238px" data-at="11.6" data-off="13.4">proposed</div>
+
+      <div class="stamp" style="left:668px; top:572px" data-at="13.4">✓ Reviewed &amp; approved · v4 on Confluence</div>
+    </div>
+
+    <div class="tagline" data-at="15.6"><b>Traced both ways</b>, and always current.</div>
+  </section>
+
+  <!-- 3 · PHASE ADVISOR ---------------------------------------------------------------------- -->
+  <!-- the slide gets the class "verify" at 13.5 s: tabs, colours, questions and the phase strip switch together -->
+  <section class="slide pa" data-dur="24" data-verify-at="13.5">
+    <div class="eyebrow violet" data-at="0.2">Phase Advisor · our Codegeist app on Forge + Rovo</div>
+    <h1 data-at="0.6">The right question, <em>at the right phase</em></h1>
+
+    <div class="dia" style="left:120px; top:300px; width:1680px; height:610px">
+      <svg class="wires" width="1680" height="610" viewBox="0 0 1680 610">
+        <defs>
+          <marker id="ah-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5aa2ff"/></marker>
+          <marker id="ah-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#a594f9"/></marker>
+        </defs>
+        <g data-at="2.8" class="fade" fill="none" stroke="#2a3a62" stroke-width="3">
+          <path id="s1" d="M420,538 C420,480 640,480 664,414"/>
+          <path id="s2" d="M600,538 C600,490 680,480 690,420"/>
+          <path id="s3" d="M780,538 C780,490 720,480 710,420"/>
+          <path id="s4" d="M960,538 C960,480 760,480 736,414"/>
+        </g>
+        <g data-at="3.2" class="fade">
+          <circle r="7" fill="#5aa2ff"><animateMotion dur="1.8s" repeatCount="indefinite"><mpath href="#s1"/></animateMotion></circle>
+          <circle r="7" fill="#4fd1a0"><animateMotion dur="2.1s" repeatCount="indefinite"><mpath href="#s2"/></animateMotion></circle>
+          <circle r="7" fill="#a594f9"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#s3"/></animateMotion></circle>
+          <circle r="7" fill="#f7b84b"><animateMotion dur="2.7s" repeatCount="indefinite"><mpath href="#s4"/></animateMotion></circle>
+        </g>
+        <path data-at="4.2" class="draw" pathLength="1" d="M384,300 L572,300" fill="none" stroke="#5aa2ff" stroke-width="3.5" marker-end="url(#ah-b)"/>
+        <path data-at="5.8" class="draw" pathLength="1" d="M822,286 C940,286 940,141 1052,141" fill="none" stroke="#a594f9" stroke-width="3" marker-end="url(#ah-p)"/>
+        <path data-at="7.4" class="draw" pathLength="1" d="M824,302 C940,302 940,321 1052,321" fill="none" stroke="#a594f9" stroke-width="3" marker-end="url(#ah-p)"/>
+        <path data-at="9.0" class="draw" pathLength="1" d="M822,316 C940,316 940,501 1052,501" fill="none" stroke="#a594f9" stroke-width="3" marker-end="url(#ah-p)"/>
+      </svg>
+
+      <div class="ticket left" style="left:0; top:150px; width:380px; height:300px" data-at="1.6">
+        <div class="key">CR · BIKE-6</div>
+        <div class="sum">Technician login with a session</div>
+        <div class="labels"><span>block:http-api</span><span>block:technician-page</span></div>
+        <div class="status stack"><span class="d st-d">IN PROGRESS</span><span class="v st-v">IN REVIEW</span></div>
+      </div>
+      <div class="flash" data-at="13.5" data-off="17">In Review → questions switch to <b>Verify</b></div>
+
+      <div class="hub-ring" style="left:580px; top:180px; width:240px; height:240px" data-at="4.8"></div>
+      <div class="hub pop" style="left:580px; top:180px; width:240px; height:240px" data-at="2.4">
+        <div><b>Phase<br>Advisor</b><span class="stack hub-ph"><span class="d">asks for Design &amp; code</span><span class="v">asks for Verify</span></span></div>
+      </div>
+
+      <div class="src" style="left:340px; top:540px; color:#5aa2ff" data-at="2.8">Design</div>
+      <div class="src" style="left:520px; top:540px; color:#4fd1a0" data-at="2.9">Requirements</div>
+      <div class="src" style="left:700px; top:540px; color:#a594f9" data-at="3.0">Code</div>
+      <div class="src" style="left:880px; top:540px; color:#f7b84b" data-at="3.1">Past tickets</div>
+
+      <div class="ptabs" data-at="5.6">
+        <span class="ptab td">Design &amp; code</span><span class="ptab tv">Verify</span><i class="uline"></i>
+      </div>
+      <div class="out" style="left:1060px; top:56px" data-at="6.0">
+        <div class="row"><span class="k red">RISK</span><span class="stack"><span class="ph d">DESIGN &amp; CODE</span><span class="ph v">VERIFY</span></span></div>
+        <div class="stack">
+          <div class="d">
+            <div class="q">Is the Dock terminals side of signed requests planned?</div>
+            <div class="chk"><span class="box-c fade" data-at="0" data-off="11.0"></span><span class="box-c done fade" data-at="11.0" style="position:absolute; left:0; top:50%; margin-top:-11px">✓</span><span>Plan the change with the terminal team</span></div>
+          </div>
+          <div class="v">
+            <div class="q">Was HTTP API tested with old Dock terminals too?</div>
+            <div class="chk"><span class="box-c"></span><span>Test old and new terminal versions</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="out" style="left:1060px; top:236px" data-at="7.6">
+        <div class="row"><span class="k violet">DESIGN HINT</span><span class="stack"><span class="ph d">DESIGN &amp; CODE</span><span class="ph v">VERIFY</span></span></div>
+        <div class="stack">
+          <div class="q d">What does the Technician page show when the session check fails?</div>
+          <div class="q v">Was a failed session check tried on the Technician page?</div>
+        </div>
+      </div>
+      <div class="out" style="left:1060px; top:416px" data-at="9.2">
+        <div class="row"><span class="k amber">LESSON · BIKE-4</span><span class="stack"><span class="ph d">DESIGN &amp; CODE</span><span class="ph v">VERIFY</span></span></div>
+        <div class="stack">
+          <div class="q d">A dock message changed and the status page broke. Update both sides.</div>
+          <div class="q v">Test the status page together with the dock change.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="phases" data-at="1.6" data-off="19.6">
+      <div class="track"></div>
+      <div class="step sd" style="left:160px">Design &amp; code<i></i></div>
+      <div class="step sv" style="left:840px">Verify<i></i></div>
+      <div class="step" style="left:1520px">Done<i></i></div>
+      <div class="marker"></div>
+    </div>
+    <div class="tagline" data-at="20"><b>Inside Jira.</b> Grounded in your own design, requirements and code.</div>
+  </section>
+
+  <!-- 4 · CLOSE -------------------------------------------------------------------------------- -->
+  <section class="slide" data-dur="8">
+    <div class="end">
+      <div class="marks pop" data-at="0.4">
+        <span class="d">Doppelgeist</span><span class="plus">+</span><span class="p">Phase Advisor</span>
+      </div>
+      <div class="lines">
+        <div data-at="1.6"><b>Doppelgeist</b> keeps the design true.</div>
+        <div data-at="2.8"><b>Phase Advisor</b> asks what matters, at every phase.</div>
+      </div>
+      <div class="foot" data-at="4.2">Codegeist 2026 · Atlassian Forge + Rovo</div>
+    </div>
+  </section>
+</div>
+
+<div id="bar"></div>
+<div id="start">
+  <button type="button" id="play" aria-label="Play">
+    <svg width="58" height="58" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>
+  </button>
+  <h3 id="start-title">Play</h3>
+  <p><kbd>Space</kbd> play / pause · <kbd>←</kbd> <kbd>→</kbd> slide · <kbd>R</kbd> restart · <kbd>F</kbd> full screen</p>
+  <p id="len"></p>
+</div>
+
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const start = document.getElementById('start');
+  const bar = document.getElementById('bar');
+  const slides = [...document.querySelectorAll('.slide')];
+  const durs = slides.map((s) => Number(s.dataset.dur));
+  const starts = durs.map((_, i) => durs.slice(0, i).reduce((a, b) => a + b, 0));
+  const total = durs.reduce((a, b) => a + b, 0);
+  const timed = slides.map((s) => [...s.querySelectorAll('[data-at]')].map((el) => ({
+    el, at: Number(el.dataset.at), off: el.dataset.off == null ? Infinity : Number(el.dataset.off),
+  })));
+  document.getElementById('len').textContent = `${slides.length} slides · ${total} seconds · 1920 × 1080`;
+
+  let t = 0;
+  let playing = false;
+  let last = performance.now();
+
+  const fit = () => {
+    const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+  };
+  window.addEventListener('resize', fit);
+  fit();
+
+  const svgs = [...document.querySelectorAll('svg')];
+  const setPlaying = (on) => {
+    playing = on && t < total;
+    document.body.classList.toggle('playing', playing);
+    document.body.classList.toggle('paused', !playing);
+    start.hidden = playing;
+    document.getElementById('start-title').textContent = t >= total ? 'Replay' : t > 0 ? 'Resume' : 'Play';
+    for (const s of svgs) { if (playing) s.unpauseAnimations?.(); else s.pauseAnimations?.(); }
+    last = performance.now();
+  };
+
+  const render = () => {
+    let cur = slides.length - 1;
+    for (let i = 0; i < slides.length; i++) if (t < starts[i] + durs[i]) { cur = i; break; }
+    slides.forEach((s, i) => {
+      s.classList.toggle('active', i === cur);
+      const local = i < cur ? Infinity : i > cur ? -1 : t - starts[i];
+      for (const x of timed[i]) x.el.classList.toggle('on', local >= x.at && local < x.off);
+    });
+    // a slide with data-verify-at switches to its Verify look at that second
+    slides.forEach((sl, i) => {
+      if (sl.dataset.verifyAt == null) return;
+      const local = i < cur ? Infinity : i > cur ? -1 : t - starts[i];
+      sl.classList.toggle('verify', local >= Number(sl.dataset.verifyAt));
+    });
+    bar.style.width = `${(t / total) * 100}%`;
+  };
+
+  const frame = (now) => {
+    if (playing) {
+      t += (now - last) / 1000;
+      if (t >= total) { t = total; setPlaying(false); }
+    }
+    last = now;
+    render();
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+
+  const toggle = () => { if (t >= total) t = 0; setPlaying(!playing); };
+  const jump = (i) => { t = starts[Math.max(0, Math.min(slides.length - 1, i))]; render(); };
+  const current = () => { let c = 0; for (let i = 0; i < slides.length; i++) if (t >= starts[i]) c = i; return c; };
+
+  document.getElementById('play').addEventListener('click', toggle);
+  stage.addEventListener('click', toggle);
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); toggle(); }
+    else if (e.key === 'ArrowRight') jump(current() + 1);
+    else if (e.key === 'ArrowLeft') jump(t - starts[current()] > 1 ? current() : current() - 1);
+    else if (e.key === 'r' || e.key === 'R') { t = 0; render(); setPlaying(false); }
+    else if (e.key === 'f' || e.key === 'F') {
+      if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
+    }
+  });
+  setPlaying(false);
+  // #t=12 opens the deck paused at second 12; #t=12&clean also hides the start screen (for stills)
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.has('t')) { t = Math.max(0, Math.min(total, Number(h.get('t')) || 0)); render(); setPlaying(false); }
+  if (h.has('clean')) start.hidden = true;
+})();
+</script>
+</body>
+</html>

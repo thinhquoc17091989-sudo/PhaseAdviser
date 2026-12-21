@@ -1,0 +1,150 @@
+{
+  "video": "PhaseAdviser.mp4",
+  "voice": "af_heart",
+  "note": "at = second in the video the line starts; room = seconds it may take before the next scene; speed below 1 is calmer. Three slides at the start, Jira from 38.9 s.",
+  "slides": [
+    {
+      "file": "slide-5.wav",
+      "at": 234.5
+    },
+    {
+      "file": "slide-6.wav",
+      "at": 293.7
+    }
+  ],
+  "lines": [
+    {
+      "at": 0.8,
+      "room": 10.5,
+      "speed": 0.95,
+      "text": "Every team writes lessons learnt. Then they sit in pages nobody opens. Same mistake, next sprint."
+    },
+    {
+      "at": 12.8,
+      "room": 10.0,
+      "speed": 0.95,
+      "text": "Our idea: pin every lesson to the parts of the architecture it is about. Now the lesson has an address."
+    },
+    {
+      "at": 24.2,
+      "room": 10.5,
+      "speed": 0.95,
+      "text": "A new change touches the same part, so it meets the lesson. This only works if the architecture is true to the code."
+    },
+    {
+      "at": 36.0,
+      "room": 3.0,
+      "text": "Live demo, in Jira: a new change request."
+    },
+    {
+      "at": 40.1,
+      "room": 11.2,
+      "text": "Member support asks us to refund the fare when a member reports a broken bike right after the ride. We paste their request into a new ticket."
+    },
+    {
+      "at": 51.7,
+      "room": 9.5,
+      "text": "Phase Advisor opens on the ticket by itself, and marks the parts of the architecture this change touches."
+    },
+    {
+      "at": 61.7,
+      "room": 19,
+      "text": "Open the diagram. The change reaches the payment gateway, and Maintenance, Dock network and Riding around it. Click a part to see its open questions, then step into the Riding view."
+    },
+    {
+      "at": 81.7,
+      "room": 5.5,
+      "text": "The AI hints that this may need a new component. You decide."
+    },
+    {
+      "at": 87.7,
+      "room": 9.5,
+      "text": "One lesson learnt matches: a ride charged twice after a payment timeout, on the same payment gateway."
+    },
+    {
+      "at": 97.7,
+      "room": 12.5,
+      "text": "Ask Phase Advisor explains why this lesson applies here: a refund that is retried can go out twice, just like that charge did."
+    },
+    {
+      "at": 110.7,
+      "room": 11.5,
+      "text": "It reads the lesson against this change. Last time, a rider was charged twice: the provider was slow, and the retry looked like a new charge."
+    },
+    {
+      "at": 123.2,
+      "room": 12,
+      "text": "Then it gives what the team learnt, and what you should check in the requirements and the tests before this refund goes out."
+    },
+    {
+      "at": 135.7,
+      "room": 6.5,
+      "text": "The lesson itself is a normal Confluence page."
+    },
+    {
+      "at": 142.7,
+      "room": 12.5,
+      "text": "Under design and code, the architecture rules raise a concern, with a checklist of what to update and test together."
+    },
+    {
+      "at": 155.7,
+      "room": 15,
+      "text": "Code trace opens the exact lines in the repository behind this concern."
+    },
+    {
+      "at": 172.1,
+      "room": 10.3,
+      "text": "Maintaining the architecture. Phase Advisor is only as good as the architecture it reads, so it must stay true to the code. That is Doppelgeist's job."
+    },
+    {
+      "at": 182.7,
+      "room": 10,
+      "text": "This is Doppelgeist, in the repository. Map the architecture from existing code, or design first and let Kiro write the code."
+    },
+    {
+      "at": 192.7,
+      "room": 8,
+      "text": "Select a block to see its connections, its code, and its requirements."
+    },
+    {
+      "at": 200.7,
+      "room": 6,
+      "text": "Each requirement is traced to the blocks that serve it."
+    },
+    {
+      "at": 207.2,
+      "room": 6.5,
+      "text": "A block opens into its behaviour, drawn from the code."
+    },
+    {
+      "at": 213.7,
+      "room": 7,
+      "text": "When the code or the design changes, Doppelgeist asks you for a review."
+    },
+    {
+      "at": 221.2,
+      "room": 13,
+      "text": "Review it with the team, and approve. Only the approved architecture is published to Confluence, where Phase Advisor reads it."
+    },
+    {
+      "at": 247.2,
+      "room": 8.5,
+      "text": "The AI fills the form from the five-why. Check it, then save."
+    },
+    {
+      "at": 256.2,
+      "room": 4.5,
+      "text": "Saved. It now counts for every change on these parts."
+    },
+    {
+      "at": 263.7,
+      "room": 13,
+      "text": "Each Jira space has its own Phase Advisor settings: where it reads the architecture, the lessons learnt, and the code."
+    },
+    {
+      "at": 278.2,
+      "room": 15,
+      "text": "For a project that has no architecture yet, Phase Advisor says so, and you can load the demo data to try it out."
+    }
+  ]
+}

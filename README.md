@@ -8,6 +8,18 @@ Phase Advisor pins every lesson to the parts of the architecture it is about. Wh
 
 It is a Forge app for Jira and Confluence Cloud, built for [Atlassian Codegeist 2026](https://codegeist2026.devpost.com).
 
+## Demo video
+
+**[Watch the demo (5 min, with voice)](submission/phase-advisor-demo.mp4)**. On GitHub, open the file and press *View raw* to play it in the browser.
+
+| Time | Scene |
+|---|---|
+| 0:00 | The problem, the idea, and why the architecture links a lesson to a change |
+| 0:36 | **Live demo in Jira:** a new change request, the parts it touches, the matching lesson, Ask Phase Advisor, and code trace |
+| 2:51 | **Appendix A:** keeping the architecture in step with the code, with Doppelgeist; the team reviews and approves before it is published to Confluence |
+| 3:54 | **Appendix B:** adding a lesson learnt with the 5-why helper |
+| 4:18 | **Appendix C:** settings, and loading the demo data for a project with no architecture yet |
+
 ## What it does
 
 Open a CR in Jira and the Phase Advisor panel shows:
