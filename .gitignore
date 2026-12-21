@@ -32,7 +32,7 @@ test-env/results/*
 !test-env/results/latest.md
 !test-env/results/latest.json
 
-# The full-quality demo video (over GitHub's 100 MB limit); submission/phase-advisor-demo.mp4 is the committed copy.
+# The original recording (142 MB, over GitHub's 100 MB limit); submission/phase-advisor-demo.mp4 is the same video at upload quality.
 /PhaseAdviser.mp4
 # Voice: each line's clip is rebuilt by make_demo_voice.py; the voice samples are for choosing a voice only.
 submission/voice/demo-line-*.wav
