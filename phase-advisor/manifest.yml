@@ -372,6 +372,8 @@ permissions:
     # Lessons learnt: a person saves a lesson as a Confluence page from the issue panel (pages, labels, the space)
     - read:space:confluence
     - write:page:confluence
+    # adding a label needs both: without read:label the label call fails and the pages are never found
+    - read:label:confluence
     - write:label:confluence
     # Forge storage: review state, settings, flag markers
     - storage:app

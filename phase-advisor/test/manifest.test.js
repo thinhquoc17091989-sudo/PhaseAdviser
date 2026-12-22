@@ -32,6 +32,7 @@ const ALLOWED_SCOPES = [
   // lessons learnt: a person saves a lesson as a Confluence page (docs/ai-strategy.html section 8)
   'read:space:confluence',
   'write:page:confluence',
+  'read:label:confluence',
   'write:label:confluence',
 ];
 

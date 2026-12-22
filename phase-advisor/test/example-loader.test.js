@@ -158,6 +158,16 @@ test('the app writes, so a space the person cannot see is refused before anythin
   assert.equal(pages.length, 0);
 });
 
+test('a label the site refuses is an error: a page without its labels is never found', async () => {
+  const { client } = fakeConfluence();
+  const refusing = { ...client, confluence: async (path, init = {}) => (/\/label$/.test(path.split('?')[0]) && init.method === 'POST'
+    ? { ok: false, status: 403, json: async () => ({ message: 'scope does not match' }) }
+    : client.confluence(path, init)) };
+  const r = await loadExample({ projectKey: 'DEMO', spaceKey: 'BIKESPACE' }, { client: refusing, readModel: async () => null, knowledgeStore: memoryKnowledge([]) });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /label "Bike share architecture \(DEMO\)"/);
+});
+
 test('when the person has not allowed access yet, the error reaches Forge so it can ask; other errors are shown', async () => {
   const consent = Object.assign(new Error('Authentication Required'), { name: 'NEEDS_AUTHENTICATION_ERR', status: 401 });
   assert.equal(needsConsent(consent), true);

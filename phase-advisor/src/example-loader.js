@@ -119,9 +119,10 @@ export async function loadExample({ projectKey, spaceKey }, { client, canSee = n
         }), `create "${pageTitle}"`);
         created.push(pageTitle);
       }
-      await client.confluence(`/wiki/rest/api/content/${encodeURIComponent(String(page.id))}/label`, {
+      // without its labels the page is there but never found: a failed label call is an error, not a quiet pass
+      await answer(await client.confluence(`/wiki/rest/api/content/${encodeURIComponent(String(page.id))}/label`, {
         method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(labels.map((name) => ({ prefix: 'global', name }))),
-      });
+      }), `label "${pageTitle}"`);
       return page;
     };
 
